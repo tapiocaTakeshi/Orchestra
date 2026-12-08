@@ -3,25 +3,30 @@
  *  Licensed under the MIT License. See LICENSE.txt for more information.
  *--------------------------------------------------------------------------------------*/
 
-// クラウドエージェントのパネル。エディタ領域にマウントされる (cloudAgentsPane.ts)。
-// Cursor の Agents 画面 (エージェントモード) のような 3 列のレイアウト:
+// エージェントの画面。タイトルバーの下を覆い、cloudAgentsPane.ts (AgentWorkspaceHost) が 1 回だけマウントする。
+// クラウドで動かすスレッドも、手元 (ローカル) で動かすスレッドも、この 1 つの画面で扱う。
+// 違うのは「エージェントがどこで動くか (実行環境)」だけで、切り替えても列の形は変わらない:
 //
-//   左   (約 260px): 「＋ 新しいエージェント」・検索欄・エージェントの一覧 (実行中 / 完了 / 停止・失敗)・
-//                   ワークスペースの道具 (Division プロジェクト / コスト管理 / ソーシャル / カンバン)・表示中の料金の合計・アカウント
-//   中央          : 選んだエージェントとの会話 (指示・発言・ツールの実行・完了カード) と、下に固定した入力欄。
-//                   「新しいエージェント」のときは「何を任せますか？」の画面と、作業する場所・並列数・プロジェクト・モデルを選べる入力欄
-//   右   (約 360px): 変更ファイルの一覧と差分。「すべて取り込む」/ ファイルごとの「取り込む」。ヘッダーのボタンで開閉
+//   左   (260px): 「新しいスレッド」・検索欄・スレッドの一覧 (クラウドとローカルを混ぜて、実行中 / 完了 / 停止・失敗)・
+//                アカウントと、コードの画面・設定へのボタン
+//   中央        : 手前のスレッドの会話と入力欄。まだ何も送っていなければ「新しいスレッド」の画面 (見出しのすぐ下に入力欄)
+//   右   (360px): 手前のスレッドの変更。クラウドは ReviewPanel (取り込む)、ローカルは LocalChangesPanel (採用 / 元に戻す)
+//
+// 何が手前に出るかは、別に持たずに毎回導く:
+//   実行環境がクラウド → ICloudAgentService の selectedId があればその会話、なければ新しいスレッドの画面
+//   実行環境がローカル → IChatThreadService の今のスレッドにメッセージがあればその会話、なければ新しいスレッドの画面
+// ローカルの会話と入力欄 (SidebarChat) は、実行環境がクラウドのあいだも隠したままマウントし続ける
+// (スレッドごとの送信待ちがその中の state にあり、chatThreadService の mountedInfo もそこが解決するため)。
 //
 // 幅が狭いとき (1000px 未満) は右の変更パネルを最初は閉じ、開いたときは上に重ねる。
-// さらに狭いとき (700px 未満) は左の一覧も畳み、中央ヘッダーのボタンで重ねて出す。
+// さらに狭いとき (700px 未満) は左の一覧も畳み、中央のヘッダーのボタンで重ねて出す。
 //
-// 状態はすべて ICloudAgentService 側にあり、このコンポーネントは表示と操作だけを受け持つ
-// (入力中の下書きと、どのパネルを開いているかだけはこのコンポーネントが持つ)。
-// スタイルはカンバンと同じく inline style + VS Code のテーマ変数 (ダーク / ライトどちらにも追従する)。
-// :hover / :focus-within が要るものだけ、PANEL_CSS の oca- で始まるクラスで書く。
+// クラウドの状態は ICloudAgentService、ローカルのスレッドは IChatThreadService、実行環境は IAgentWorkspaceService にある。
+// このコンポーネントが持つのは、クラウドの入力中の下書きと、どのパネルを開いているかだけ。
+// スタイルは inline style + テーマの色 (shared.tsx の C。ダーク / ライトどちらにも追従する)。
+// :hover / :focus-within が要るものだけ、PANEL_CSS (と shared.tsx の SHARED_CSS) の oca- で始まるクラスで書く。
 //
-// クラウドエージェントモードでは右のチャットが隠れるので、チャットや IDE から使っていた Division プロジェクト・
-// コスト管理・カンバンへは、左の列の「ワークスペース」から開く (どれもエディタ領域に開く既存の画面)。
+// Division プロジェクト・コスト管理・ソーシャル・カンバンへは、タイトルバーの「⋯」メニューから開く。
 
 import '../styles.css'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -34,12 +39,11 @@ import {
 	CheckCircle2,
 	ChevronDown,
 	ClipboardCheck,
+	CodeXml,
 	CornerUpLeft,
 	Circle,
 	Coins,
-	Users,
 	ChevronRight,
-	Cloud,
 	Cpu,
 	Download,
 	FilePen,
@@ -55,11 +59,9 @@ import {
 	GitPullRequest,
 	Github,
 	Inbox,
-	Kanban,
 	Layers,
 	ListChecks,
 	Link,
-	Loader2,
 	Lock,
 	LogIn,
 	PanelLeft,
@@ -68,10 +70,12 @@ import {
 	RefreshCw,
 	Repeat,
 	Search,
+	Settings,
 	SlidersHorizontal,
 	Square,
 	SquareTerminal,
 	Target,
+	Trash2,
 	Undo2,
 	Workflow,
 	Wrench,
@@ -83,7 +87,8 @@ import {
 	Sparkles,
 } from 'lucide-react';
 
-import { useAccessor, useCloudAgentState, useDivisionProjectConfig, useDivisionProjects, useIsDark, useOrchestraUiMode, useRefreshModelState, useSettingsState } from '../util/services.js';
+import { CommandsRegistry } from '../../../../../../../platform/commands/common/commands.js';
+import { useAccessor, useAgentEnv, useAgentWorkspaceState, useCloudAgentState, useDivisionProjectConfig, useDivisionProjects, useIsDark, useRefreshModelState, useSettingsState } from '../util/services.js';
 import { TranslationKey, useTranslation } from '../util/i18n.js';
 import { ButtonVoiceInput } from '../util/VoiceInput.js';
 import { appendVoiceTranscript } from '../../../../common/voiceInput.js';
@@ -135,64 +140,26 @@ import {
 import type { CloudChangesState, CloudGitHubPick, CloudModelPick, CloudPullRequestState, CloudSessionSource } from '../../../cloudAgentServiceInterface.js';
 import type { DivisionProjectConfig } from '../../../divisionProjectService.js';
 import type { CloudDocument, CloudDocumentKind } from '../../../cloudDocumentFileSystem.js';
-import { ORCHESTRA_OPEN_COST_MANAGEMENT_ACTION_ID, ORCHESTRA_OPEN_DIVISION_PROJECTS_ACTION_ID, ORCHESTRA_OPEN_SOCIAL_ACTION_ID, VOID_OPEN_KANBAN_ACTION_ID } from '../../../actionIDs.js';
+import { ORCHESTRA_CHAT_SHOW_LOGIN_COMMAND_ID, ORCHESTRA_OPEN_DIVISION_PROJECTS_ACTION_ID } from '../../../actionIDs.js';
+import { ORCHESTRA_AGENT_STOP_ACTION_ID, ORCHESTRA_UI_TOGGLE_CODE_VIEW_ACTION_ID } from '../../../orchestraUiModeTypes.js';
+import type { AgentEnv } from '../../../orchestraUiModeTypes.js';
 import { WorkflowDiagram, WorkflowReview } from '../workflow-tsx/WorkflowReview.js';
 import { normalizeWorkflow } from '../../../../common/divisionWorkflow.js';
 import { scopedCss } from '../util/scopedCss.js';
+import { SidebarChat, OrchestraUpdateBanner } from '../sidebar-tsx/SidebarChat.js';
+import { LoginScreen } from '../void-login-tsx/LoginScreen.js';
+import { C, COLUMN_MAX_WIDTH, DiffView, EnvBadge, EnvIcon, EnvSwitch, HEADER_HEIGHT, NewThreadHero, SHARED_CSS, Spinner, buttonStyle, ellipsis, newThreadColumnStyle, newThreadPageStyle, tint, useRelativeTime } from './shared.js';
+import { LocalChangesPanel, LocalThreadHeader, useCurrentLocalThread, useLocalThreadRows } from './LocalThreads.js';
+import type { LocalThreadRow } from './LocalThreads.js';
 
+/** Orchestra の設定画面。voidSettingsPane.ts の VOID_OPEN_SETTINGS_ACTION_ID と同じ (あちらは React の出力を読み込む側なので、ここからは読み込まず文字列で持つ) */
+const VOID_OPEN_SETTINGS_COMMAND_ID = 'workbench.action.openVoidSettings';
+/** ログインを始める。sidebarActions.ts の 'orchestra.chat.logIn' と同じ (この画面を前に出して、下の LoginScreen を開く) */
+const ORCHESTRA_CHAT_LOG_IN_COMMAND_ID = 'orchestra.chat.logIn';
 
 // ---------------------------------------------------------------------------
 // 見た目の共通部品
 // ---------------------------------------------------------------------------
-
-// 色は IDE / エージェントモードのチャット (SidebarChat・Sidebar・styles.css) と同じトークンを使う。
-// void-* は styles.css が VS Code のテーマ変数から作る色 (Orchestra Dark / Light / Sun Red のどれにも追従する)。
-//   背景: チャットと同じ void-bg-2 (サイドバーの背景)、入力欄とポップオーバーは void-bg-1
-//   文字: void-fg-1 / 補足は void-fg-3 / さらに弱いものは void-fg-4
-//   枠: void-border-2〜3 (チャットの区切り線と同じ 60% の混ぜ方)
-//   ホバー・選択: 文字色を 6% / 10% 混ぜる (チャットのチップ・メニューと同じ)
-//   主ボタン: テーマのボタン色 (Orchestra のテーマでは赤)。送信 ↑ / 停止 ■ はチャットと同じく文字色の丸ボタン
-//   強調 (実行中・フォーカス): テーマの focusBorder / リンク色 (Orchestra のテーマでは金)
-const C = {
-	fg: 'var(--void-fg-1)',
-	fgMuted: 'var(--void-fg-3)',
-	fgFaint: 'var(--void-fg-4)',
-	bg: 'var(--void-bg-2)',
-	bgSide: 'var(--void-bg-2-alt)',
-	bgWidget: 'var(--void-bg-1)',
-	bgInput: 'var(--void-bg-1)',
-	fgInput: 'var(--void-fg-1)',
-	border: 'color-mix(in srgb, var(--void-border-2) 60%, transparent)',
-	borderInput: 'var(--void-border-3)',
-	hover: 'color-mix(in srgb, var(--void-fg-1) 6%, transparent)',
-	selected: 'color-mix(in srgb, var(--void-fg-1) 10%, transparent)',
-	selectedFg: 'var(--void-fg-1)',
-	link: 'var(--void-link-color)',
-	accent: 'var(--void-link-color)',
-	codeBg: 'color-mix(in srgb, var(--void-fg-1) 5%, var(--void-bg-1))',
-	error: 'var(--vscode-errorForeground)',
-	warning: 'var(--void-warning)',
-	success: 'var(--vscode-charts-green)',
-	focus: 'color-mix(in srgb, var(--vscode-focusBorder) 60%, var(--void-border-1) 40%)',
-	buttonBg: 'var(--vscode-button-background)',
-	buttonFg: 'var(--vscode-button-foreground)',
-	buttonHoverBg: 'var(--vscode-button-hoverBackground)',
-	button2Bg: 'var(--vscode-button-secondaryBackground, var(--void-bg-1))',
-	button2Fg: 'var(--vscode-button-secondaryForeground, var(--void-fg-1))',
-	/** チャットの送信 ↑ / 停止 ■ と同じ (文字色の丸ボタン) */
-	sendBg: 'var(--void-fg-1)',
-	sendFg: 'var(--void-bg-1)',
-	sendDisabledBg: 'color-mix(in srgb, var(--void-fg-1) 12%, transparent)',
-	shadow: 'rgba(0, 0, 0, 0.35)',
-	added: 'var(--vscode-gitDecoration-addedResourceForeground)',
-	deleted: 'var(--vscode-gitDecoration-deletedResourceForeground)',
-	addedBg: 'var(--vscode-diffEditor-insertedLineBackground)',
-	deletedBg: 'var(--vscode-diffEditor-removedLineBackground)',
-	monoFont: 'var(--vscode-editor-font-family, monospace)',
-};
-
-/** 色に透明度を付ける (テーマ変数でも使えるよう color-mix で) */
-const tint = (color: string, percent: number) => `color-mix(in srgb, ${color} ${percent}%, transparent)`;
 
 /** :hover / :focus-within / ::placeholder が要るものだけ CSS で書く (クラス名は oca- で始める) */
 const PANEL_CSS = `
@@ -202,8 +169,8 @@ const PANEL_CSS = `
 .oca-row:focus-visible { box-shadow: inset 0 0 0 1px ${C.focus}; }
 .oca-row[data-selected="true"] { background: ${C.selected}; color: ${C.selectedFg}; }
 .oca-row .oca-row-actions { display: none; }
-.oca-row:hover .oca-row-actions, .oca-row:focus-within .oca-row-actions { display: inline-flex; }
-.oca-row:hover .oca-row-hide-on-hover { display: none; }
+.oca-row:hover .oca-row-actions, .oca-row:focus-visible .oca-row-actions, .oca-row .oca-row-actions:focus-within { display: inline-flex; }
+.oca-row:hover .oca-row-hide-on-hover, .oca-row:focus-visible .oca-row-hide-on-hover, .oca-row:has(.oca-row-actions:focus-within) .oca-row-hide-on-hover { display: none; }
 .oca-iconbtn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; border: none; background: transparent; color: ${C.fgMuted}; border-radius: 5px; cursor: pointer; font-family: inherit; }
 .oca-iconbtn:hover:not(:disabled) { background: ${C.hover}; color: ${C.fg}; }
 .oca-iconbtn:disabled { opacity: 0.45; cursor: default; }
@@ -212,9 +179,10 @@ const PANEL_CSS = `
 .oca-chip:hover:not(:disabled), .oca-chip[data-active="true"] { background: ${C.hover}; color: ${C.fg}; }
 .oca-chip[data-warn="true"] { color: ${C.warning}; }
 .oca-chip:disabled { cursor: default; }
-.oca-composer { border: 1px solid ${C.borderInput}; transition: border-color 0.1s; }
-.oca-composer:focus-within { border-color: ${C.focus}; }
 .oca-textarea::placeholder, .oca-input::placeholder { color: ${C.fgMuted}; }
+.oca-example { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; min-width: 0; padding: 6px 8px; border: none; border-radius: 8px; background: transparent; color: ${C.fgMuted}; font-size: 12.5px; font-family: inherit; text-align: left; cursor: pointer; }
+.oca-example:hover { background: ${C.hover}; color: ${C.fg}; }
+.oca-example:focus-visible { outline: none; box-shadow: inset 0 0 0 1px ${C.focus}; }
 .oca-tool { border-radius: 6px; }
 .oca-tool:hover { background: ${C.hover}; }
 .oca-option { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; padding: 6px 8px; border: none; border-radius: 5px; background: transparent; color: ${C.fg}; font-size: 12px; font-family: inherit; cursor: pointer; text-align: left; }
@@ -222,9 +190,6 @@ const PANEL_CSS = `
 .oca-option:disabled { opacity: 0.5; cursor: default; }
 .oca-option[data-selected="true"] { background: ${C.selected}; color: ${C.selectedFg}; }
 .oca-option[data-focused="true"] { box-shadow: inset 0 0 0 1px ${C.focus}; }
-.oca-nav { display: flex; align-items: center; gap: 8px; width: calc(100% - 12px); box-sizing: border-box; margin: 0 6px; padding: 5px 8px; border: none; border-radius: 6px; background: transparent; color: ${C.fg}; font-size: 12.5px; font-family: inherit; cursor: pointer; text-align: left; }
-.oca-nav:hover { background: ${C.hover}; }
-.oca-nav:focus-visible { outline: none; box-shadow: inset 0 0 0 1px ${C.focus}; }
 .oca-link { border: none; background: transparent; padding: 0; color: ${C.link}; font-size: inherit; font-family: inherit; cursor: pointer; }
 .oca-link:hover { text-decoration: underline; }
 .oca-md p:first-child { margin-top: 0; }
@@ -270,39 +235,6 @@ const inputStyle: React.CSSProperties = {
 	outline: 'none',
 };
 
-const buttonStyle = (variant: 'primary' | 'secondary' | 'ghost' | 'danger', disabled?: boolean): React.CSSProperties => ({
-	display: 'inline-flex', alignItems: 'center', gap: '5px',
-	padding: '4px 10px', borderRadius: '5px',
-	cursor: disabled ? 'default' : 'pointer',
-	opacity: disabled ? 0.5 : 1,
-	fontSize: '12px', fontWeight: 600, fontFamily: 'inherit',
-	whiteSpace: 'nowrap',
-	...(variant === 'primary'
-		? { background: C.buttonBg, color: C.buttonFg, border: '1px solid transparent' }
-		: variant === 'secondary'
-			? { background: C.button2Bg, color: C.button2Fg, border: `1px solid ${C.borderInput}` }
-			: variant === 'danger'
-				? { background: 'transparent', color: C.error, border: `1px solid ${C.borderInput}` }
-				: { background: 'transparent', color: C.fgMuted, border: '1px solid transparent' }),
-});
-
-const ellipsis: React.CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
-
-const Spinner = ({ size = 12, color }: { size?: number; color?: string }) => (
-	<Loader2 size={size} style={{ animation: 'orchestra-cloud-spin 1s linear infinite', color, flexShrink: 0 }} />
-);
-
-/** ステータスの丸 (動いているものはくるくる) */
-const StatusDot = ({ status }: { status: CloudSessionStatus }) => {
-	const color = statusColor[status] ?? C.fgFaint;
-	if (isCloudSessionActive(status)) return <AiLoading size={12} />;
-	return (
-		<span style={{ width: '11px', height: '11px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-			<span style={{ width: '7px', height: '7px', borderRadius: '50%', background: color }} />
-		</span>
-	);
-};
-
 const StatusPill = ({ status }: { status: CloudSessionStatus }) => {
 	const { t } = useTranslation();
 	const color = statusColor[status] ?? C.fgFaint;
@@ -318,33 +250,6 @@ const StatusPill = ({ status }: { status: CloudSessionStatus }) => {
 			{t(statusKey(status))}
 		</span>
 	);
-};
-
-/** 「3 分前」などを定期的に更新するための現在時刻 */
-const useNow = (intervalMs: number) => {
-	const [now, setNow] = useState(() => Date.now());
-	useEffect(() => {
-		const h = setInterval(() => setNow(Date.now()), intervalMs);
-		return () => clearInterval(h);
-	}, [intervalMs]);
-	return now;
-};
-
-const useRelativeTime = () => {
-	const { t } = useTranslation();
-	const now = useNow(30_000);
-	return useCallback((iso: string | null | undefined) => {
-		if (!iso) return '';
-		const ms = Date.parse(iso);
-		if (!Number.isFinite(ms)) return '';
-		const diff = Math.max(0, now - ms);
-		const min = Math.floor(diff / 60_000);
-		if (min < 1) return t('cloudAgents.time.justNow');
-		if (min < 60) return t('cloudAgents.time.minutes').replace('{n}', String(min));
-		const h = Math.floor(min / 60);
-		if (h < 24) return t('cloudAgents.time.hours').replace('{n}', String(h));
-		return t('cloudAgents.time.days').replace('{n}', String(Math.floor(h / 24)));
-	}, [now, t]);
 };
 
 /** リポジトリから始めたセッションなら「owner/name @ branch」、そうでなければ null */
@@ -535,19 +440,24 @@ const dirname = (p: string) => {
 	return i > 0 ? norm.slice(0, i) : '';
 };
 
-/** 要素の幅 (レスポンシブの切り替えに使う)。別ウィンドウに移しても動くよう、要素のウィンドウの ResizeObserver を使う */
+/**
+ * 要素の幅 (レスポンシブの切り替えに使う)。別ウィンドウに移しても動くよう、要素のウィンドウの ResizeObserver を使う。
+ * まだ測れていない間は 0。コードの画面が前面のあいだ (この画面は display:none) も幅は 0 になるが、そのときは前の幅を持ち続ける
+ * (戻ってきたときに、狭い幅用のたたみ方が既定に戻ってしまわないように)。
+ */
 const useElementWidth = (ref: React.RefObject<HTMLElement | null>) => {
 	const [width, setWidth] = useState(0);
 	useEffect(() => {
 		const el = ref.current;
 		if (!el) return;
+		const update = (w: number) => { if (w > 0) setWidth(Math.round(w)); };
 		const RO = (el.ownerDocument.defaultView as (Window & typeof globalThis) | null)?.ResizeObserver ?? ResizeObserver;
 		const ro = new RO(entries => {
 			const w = entries[0]?.contentRect.width;
-			if (typeof w === 'number') setWidth(Math.round(w));
+			if (typeof w === 'number') update(w);
 		});
 		ro.observe(el);
-		setWidth(Math.round(el.getBoundingClientRect().width));
+		update(el.getBoundingClientRect().width);
 		return () => ro.disconnect();
 	}, [ref]);
 	return width;
@@ -964,13 +874,28 @@ const UrlSourceFields = ({ url, setUrl, branch, setBranch }: { url: string; setU
 
 
 // ---------------------------------------------------------------------------
-// 入力欄 (Cursor 風の角丸の箱)。会話の追加の指示と、新しいエージェントの両方で使う
+// クラウドの入力欄。新しいスレッドの画面と、会話の下 (追加の指示) の両方で使う
 //
+// 外枠 (oca-composer-shell)・文字の大きさ・下段の並び・丸ボタンの大きさは、ローカルの入力欄
+// (SidebarChat の VoidChatArea shell='workspace') と同じにしてある。実行環境を切り替えても入力欄の位置と形が変わらないようにするため。
 // Enter で送信、Shift+Enter で改行 (Ctrl / Cmd+Enter でも送信)。
 // 日本語入力の変換確定の Enter (isComposing / keyCode 229) では送信しない。
 // ---------------------------------------------------------------------------
 
 const COMPOSER_MAX_HEIGHT = 240;
+/** テキスト欄の最小の高さ: 新しいスレッドの画面では広め、会話の下では低め (ローカルの入力欄と同じ) */
+const COMPOSER_MIN_HEIGHT_NEW = 72;
+const COMPOSER_MIN_HEIGHT_FOLLOW_UP = 44;
+
+/** 会話の下に置く入力欄の外側の余白と、会話の列と同じ幅の箱 (ローカルの会話と同じ寸法) */
+const composerWrapperStyle: React.CSSProperties = { padding: '6px 20px 14px', flexShrink: 0 };
+const conversationColumnStyle: React.CSSProperties = { width: '100%', maxWidth: `${COLUMN_MAX_WIDTH}px`, margin: '0 auto' };
+
+/** 送信・停止・マイクの丸ボタン (28px) */
+const roundButtonStyle: React.CSSProperties = {
+	width: '28px', height: '28px', borderRadius: '50%', border: 'none', flexShrink: 0,
+	display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+};
 
 /** 音声入力の結果を入力欄の最新の値の末尾に足し、フォーカスしてカーソルを末尾へ (送信はしない) */
 const appendVoiceToComposer = (textareaRef: React.MutableRefObject<HTMLTextAreaElement | null>, fallback: string, setValue: (v: string) => void, text: string) => {
@@ -983,18 +908,18 @@ const appendVoiceToComposer = (textareaRef: React.MutableRefObject<HTMLTextAreaE
 	});
 };
 
-/** クラウドの入力欄に並べるマイクボタン (IDE と同じ共通コンポーネント) */
+/** クラウドの入力欄に並べるマイクボタン (ローカルの入力欄と同じ共通コンポーネント) */
 const ComposerVoiceButton = ({ onTranscript, disabled, ownerKey }: { onTranscript: (text: string) => void; disabled?: boolean; ownerKey: string }) => (
 	<ButtonVoiceInput
 		onTranscript={onTranscript}
 		disabled={disabled}
 		ownerKey={ownerKey}
 		className='oca-iconbtn'
-		style={{ width: '26px', height: '26px', borderRadius: '50%', flexShrink: 0 }}
+		style={{ width: '28px', height: '28px', borderRadius: '50%', flexShrink: 0 }}
 	/>
 );
 
-const ComposerBox = ({ value, onChange, onSubmit, placeholder, disabled, textareaRef, toolbar, actions, hintLeft, hintRight, above }: {
+const ComposerBox = ({ value, onChange, onSubmit, placeholder, disabled, textareaRef, toolbar, actions, hint, popover, minHeight = COMPOSER_MIN_HEIGHT_FOLLOW_UP }: {
 	value: string;
 	onChange: (v: string) => void;
 	onSubmit: () => void;
@@ -1003,10 +928,12 @@ const ComposerBox = ({ value, onChange, onSubmit, placeholder, disabled, textare
 	textareaRef?: React.MutableRefObject<HTMLTextAreaElement | null>;
 	toolbar?: React.ReactNode;
 	actions?: React.ReactNode;
-	hintLeft?: React.ReactNode;
-	hintRight?: React.ReactNode;
-	/** 入力欄の上に重ねて出すもの (ポップオーバー) */
-	above?: React.ReactNode;
+	/** 箱の下に出す 1 行。出すと下のものが動くので、本当に知らせる必要があるもの (進み具合・足りない設定) だけにする */
+	hint?: React.ReactNode;
+	/** 入力欄に重ねて出すもの (ポップオーバー) */
+	popover?: React.ReactNode;
+	/** テキスト欄の最小の高さ (px) */
+	minHeight?: number;
 }) => {
 	const localRef = useRef<HTMLTextAreaElement | null>(null);
 	const setRef = (el: HTMLTextAreaElement | null) => {
@@ -1019,14 +946,20 @@ const ComposerBox = ({ value, onChange, onSubmit, placeholder, disabled, textare
 		const el = localRef.current;
 		if (!el) return;
 		el.style.height = 'auto';
-		el.style.height = `${Math.min(el.scrollHeight, COMPOSER_MAX_HEIGHT)}px`;
-	}, [value]);
+		// 画面が隠れている間は測れない (scrollHeight が 0)。そのときは最小の高さに任せる
+		if (el.scrollHeight > 0) el.style.height = `${Math.min(el.scrollHeight, COMPOSER_MAX_HEIGHT)}px`;
+	}, [value, minHeight]);
 
 	return (
-		<div style={{ padding: '6px 16px 12px', flexShrink: 0 }}>
-			<div style={{ position: 'relative', maxWidth: '860px', margin: '0 auto' }}>
-				{above}
-				<div className='oca-composer' style={{ borderRadius: '12px', background: `linear-gradient(to bottom, ${C.bgInput}, color-mix(in srgb, var(--void-bg-1) 92%, var(--vscode-focusBorder) 8%))`, display: 'flex', flexDirection: 'column' }}>
+		<div style={{ minWidth: 0 }}>
+			<div style={{ position: 'relative' }}>
+				{popover}
+				<div
+					className='oca-composer-shell'
+					// 箱の余白を押しても書き始められるように (ボタンやチップを押したときは何もしない)
+					onClick={e => { if (!(e.target as Element).closest('button, input, select, textarea, a')) localRef.current?.focus(); }}
+					style={{ display: 'flex', flexDirection: 'column', padding: '10px 10px 8px' }}
+				>
 					<textarea
 						ref={setRef}
 						className='oca-textarea'
@@ -1045,22 +978,20 @@ const ComposerBox = ({ value, onChange, onSubmit, placeholder, disabled, textare
 						spellCheck={false}
 						style={{
 							resize: 'none', border: 'none', outline: 'none', background: 'transparent',
-							color: C.fgInput, fontFamily: 'inherit', fontSize: '13px', lineHeight: 1.5,
-							padding: '10px 12px 4px', minHeight: '44px', maxHeight: `${COMPOSER_MAX_HEIGHT}px`, boxSizing: 'border-box', width: '100%',
+							color: C.fgInput, fontFamily: 'inherit', fontSize: '13.5px', lineHeight: 1.55,
+							padding: '2px 4px', minHeight: `${minHeight}px`, maxHeight: `${COMPOSER_MAX_HEIGHT}px`, boxSizing: 'border-box', width: '100%',
 						}}
 					/>
-					<div style={{ display: 'flex', alignItems: 'center', gap: '2px', padding: '2px 6px 6px', minWidth: 0 }}>
-						<div style={{ display: 'flex', alignItems: 'center', gap: '2px', flex: 1, minWidth: 0, flexWrap: 'wrap' }}>{toolbar}</div>
-						<div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>{actions}</div>
+					{/* 下段: 左に実行環境・場所・モデルなど、右に送信。上に区切り線は引かない */}
+					<div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px', paddingTop: '4px', minWidth: 0 }}>
+						<div style={{ display: 'flex', alignItems: 'center', gap: '4px', flex: 1, minWidth: 0, flexWrap: 'wrap' }}>{toolbar}</div>
+						<div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>{actions}</div>
 					</div>
 				</div>
-				{(hintLeft || hintRight) && (
-					<div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '5px', fontSize: '10.5px', color: C.fgMuted, minWidth: 0 }}>
-						<span style={{ flex: 1, minWidth: 0, ...ellipsis }}>{hintLeft}</span>
-						{hintRight && <span style={{ flexShrink: 1, minWidth: 0, ...ellipsis }}>{hintRight}</span>}
-					</div>
-				)}
 			</div>
+			{hint ? (
+				<div style={{ marginTop: '6px', padding: '0 4px', fontSize: '11px', lineHeight: '16px', color: C.fgMuted, minWidth: 0, ...ellipsis }}>{hint}</div>
+			) : null}
 		</div>
 	);
 };
@@ -1074,13 +1005,12 @@ const SendButton = ({ disabled, busy, title, onClick }: { disabled: boolean; bus
 		disabled={disabled}
 		onClick={onClick}
 		style={{
-			width: '26px', height: '26px', borderRadius: '50%', border: 'none', flexShrink: 0,
-			display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+			...roundButtonStyle,
 			background: disabled ? C.sendDisabledBg : C.sendBg, color: disabled ? C.fgMuted : C.sendFg,
 			cursor: disabled ? 'default' : 'pointer', opacity: disabled && !busy ? 0.6 : 1,
 		}}
 	>
-		{busy ? <Spinner size={13} /> : <ArrowUp size={14} strokeWidth={2.5} />}
+		{busy ? <Spinner size={14} /> : <ArrowUp size={16} strokeWidth={2.25} />}
 	</button>
 );
 
@@ -1091,26 +1021,25 @@ const StopButton = ({ title, onClick }: { title: string; onClick: () => void }) 
 		title={title}
 		aria-label={title}
 		onClick={onClick}
-		style={{
-			width: '26px', height: '26px', borderRadius: '50%', border: 'none', flexShrink: 0,
-			display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-			background: C.sendBg, color: C.sendFg, cursor: 'pointer',
-		}}
+		style={{ ...roundButtonStyle, background: C.sendBg, color: C.sendFg, cursor: 'pointer' }}
 	>
 		<Square size={10} fill='currentColor' strokeWidth={0} />
 	</button>
 );
 
-/** 入力欄の上に出すポップオーバーの枠 */
+/**
+ * 入力欄に重ねて出すポップオーバーの枠。使うのは新しいスレッドの画面の入力欄だけで、そこでは入力欄が画面の上のほうにあるので、
+ * 下へ開く (上へ開くと、スクロールする枠の外にはみ出して見えなくなる)。出しても入力欄の位置は動かない。
+ */
 const Popover = React.forwardRef<HTMLDivElement, { children: React.ReactNode; width?: string; onClose: () => void }>(({ children, width = '420px', onClose }, ref) => (
 	<div
 		ref={ref}
 		role='dialog'
 		onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}
 		style={{
-			position: 'absolute', bottom: 'calc(100% + 6px)', left: 0, zIndex: 30,
-			width: `min(${width}, 100%)`, maxHeight: '60vh', overflowY: 'auto', boxSizing: 'border-box',
-			background: C.bgWidget, color: C.fg, border: `1px solid ${C.border}`, borderRadius: '8px',
+			position: 'absolute', top: 'calc(100% + 6px)', left: 0, zIndex: 30,
+			width: `min(${width}, 100%)`, maxHeight: 'min(50vh, 440px)', overflowY: 'auto', boxSizing: 'border-box',
+			background: C.bgWidget, color: C.fg, border: `1px solid ${C.border}`, borderRadius: '10px',
 			boxShadow: `0 6px 24px ${C.shadow}`, padding: '8px', display: 'flex', flexDirection: 'column', gap: '8px',
 		}}
 	>
@@ -1125,7 +1054,7 @@ const PopoverTitle = ({ children }: { children: React.ReactNode }) => (
 
 
 // ---------------------------------------------------------------------------
-// 新しいエージェント: 入力欄 (作業する場所・並列数・プロジェクト・モデルのチップ付き)
+// 新しいスレッド (クラウド): 入力欄 (実行環境のスイッチと、作業する場所・並列数・プロジェクト・モデルのチップ付き)
 // ---------------------------------------------------------------------------
 
 export type NewAgentDraft = {
@@ -1373,7 +1302,7 @@ const NewAgentComposer = ({ draft, setDraft, textareaRef }: {
 	/** GitHub: 選んだリポジトリがあっても一覧から選び直している (「変更」) */
 	const [choosingRepo, setChoosingRepo] = useState(false);
 	const [menu, setMenu] = useState<ComposerMenu>(null);
-	/** 並列数・プロジェクト・目標ループ・承認モードを出しているか (普段は「場所」と「モデル」だけ) */
+	/** 並列数とプロジェクトのチップも出しているか (普段は「場所」と「モデル」だけ) */
 	const [moreOpen, setMoreOpen] = useState(false);
 	const popoverRef = useRef<HTMLDivElement | null>(null);
 	const toolbarRef = useRef<HTMLDivElement | null>(null);
@@ -1585,6 +1514,8 @@ const NewAgentComposer = ({ draft, setDraft, textareaRef }: {
 	const needsRepo = effectiveSource === 'github' && gh.connected && !state.githubPicks.length;
 	const sourceWarn = !sourceReady && (effectiveSource === 'github' || (effectiveSource === 'url' && !!repoUrl.trim()));
 
+	const launchLabel = state.creating ? t('cloudAgents.new.launching') : count > 1 ? t('cloudAgents.new.launchN').replace('{count}', String(count)) : t('cloudAgents.new.launch');
+
 	return (
 		<ComposerBox
 			value={prompt}
@@ -1592,9 +1523,12 @@ const NewAgentComposer = ({ draft, setDraft, textareaRef }: {
 			onSubmit={() => { void launch(); }}
 			placeholder={t('cloudAgents.new.placeholder')}
 			textareaRef={textareaRef}
-			above={popover}
+			minHeight={COMPOSER_MIN_HEIGHT_NEW}
+			popover={popover}
 			toolbar={
-				<div ref={toolbarRef} style={{ display: 'flex', alignItems: 'center', gap: '2px', flexWrap: 'wrap', minWidth: 0 }}>
+				<div ref={toolbarRef} style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap', minWidth: 0 }}>
+					{/* 実行環境のスイッチは、ローカルの入力欄と同じく下段の先頭 */}
+					<EnvSwitch />
 					<button type='button' className='oca-chip' data-active={menu === 'source'} data-warn={sourceWarn} title={`${t('cloudAgents.source.label')}: ${sourceChip.label}`} onClick={() => toggleMenu('source')}>
 						{sourceChip.icon}
 						<span style={ellipsis}>{sourceChip.label}</span>
@@ -1659,25 +1593,21 @@ const NewAgentComposer = ({ draft, setDraft, textareaRef }: {
 					<SendButton
 						disabled={!canLaunch}
 						busy={state.creating}
-						title={state.creating ? t('cloudAgents.new.launching') : count > 1 ? t('cloudAgents.new.launchN').replace('{count}', String(count)) : t('cloudAgents.new.launch')}
+						// クレジットを使うことは、押す前に分かるようボタンのツールチップに出す (箱の下に常に出しておくほどのことではない)
+						title={`${launchLabel}\n${t('cloudAgents.billing')}`}
 						onClick={() => { void launch(); }}
 					/>
 				</>
 			}
-			hintLeft={state.creatingProgress
+			hint={state.creatingProgress
 				? <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}><Spinner size={10} /> {state.creatingProgress}</span>
 				: needsRepo ? <span style={{ color: C.warning }}>{t('cloudAgents.github.pickRepo')}</span>
 					: !modelReady ? <span style={{ color: C.warning }}>{t('cloudAgents.model.needsProject')}</span>
 						: null}
-			hintRight={t('cloudAgents.billing')}
 		/>
 	);
 };
 
-
-// ---------------------------------------------------------------------------
-// 中央: 新しいエージェント (何を任せますか？)
-// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // Decision Inbox: 人間の判断が要るものだけを、セッションを横断して 1 か所に
@@ -1781,6 +1711,32 @@ const DecisionInboxSection = () => {
 	);
 };
 
+
+// ---------------------------------------------------------------------------
+// 中央: 新しいスレッド (クラウド)
+// ---------------------------------------------------------------------------
+
+/**
+ * 一覧を畳んでいるとき (幅が狭いとき) に、会話のヘッダーが無い画面の上へ出す帯。一覧を開くボタンだけを置く。
+ * 高さと余白は会話のヘッダーと同じにして、実行環境を切り替えても下のものが動かないようにする。
+ */
+const ListToggleBar = ({ children }: { children: React.ReactNode }) => (
+	<div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0 10px 0 16px', height: `${HEADER_HEIGHT}px`, flexShrink: 0 }}>
+		{children}
+	</div>
+);
+
+/** 新しいスレッドの画面で、入力欄の下に並べる依頼の例 (ローカルの画面の例と同じ形の行) */
+const CLOUD_EXAMPLES: { id: string; icon: React.ReactNode; label: TranslationKey; prompt: TranslationKey }[] = [
+	{ id: 'tests', icon: <ListChecks size={13} />, label: 'cloudAgents.hero.example1.label', prompt: 'cloudAgents.hero.example1.prompt' },
+	{ id: 'explain', icon: <BookOpen size={13} />, label: 'cloudAgents.hero.example2.label', prompt: 'cloudAgents.hero.example2.prompt' },
+	{ id: 'readme', icon: <FilePen size={13} />, label: 'cloudAgents.hero.example3.label', prompt: 'cloudAgents.hero.example3.prompt' },
+];
+
+/**
+ * クラウドの「新しいスレッド」の画面。枠・見出し・入力欄の位置はローカル (SidebarChat) と同じ (shared.tsx)。
+ * 場所を取るもの (判断が必要な項目・例) は入力欄より下に置くので、量が違っても入力欄は動かない。
+ */
 const NewAgentView = ({ leftSlot, draft, setDraft }: {
 	leftSlot?: React.ReactNode;
 	draft: NewAgentDraft;
@@ -1788,28 +1744,40 @@ const NewAgentView = ({ leftSlot, draft, setDraft }: {
 }) => {
 	const { t } = useTranslation();
 	const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-	const decisions = useCloudAgentState().decisions;
-	const hasInbox = !decisions.unsupported && decisions.items.length > 0;
 	return (
 		<div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-			{/* 見出しは一覧を畳んでいるとき (一覧を開くボタンが要るとき) だけ */}
-			{leftSlot ? (
-				<div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0 14px', height: '44px', flexShrink: 0 }}>
-					{leftSlot}
+			{leftSlot ? <ListToggleBar>{leftSlot}</ListToggleBar> : null}
+			<div style={newThreadPageStyle}>
+				<div style={newThreadColumnStyle}>
+					<NewThreadHero />
+					<NewAgentComposer draft={draft} setDraft={setDraft} textareaRef={textareaRef} />
+					<div style={{ display: 'flex', flexDirection: 'column', gap: '12px', paddingTop: '12px' }}>
+						<DecisionInboxSection />
+						<div style={{ display: 'flex', flexDirection: 'column', userSelect: 'none' }}>
+							{CLOUD_EXAMPLES.map(ex => (
+								<button
+									key={ex.id}
+									type='button'
+									className='oca-example'
+									title={t(ex.prompt)}
+									// クラウドは起動するとクレジットを使うので、押しても入力欄に入れるだけにする (場所やモデルを確かめてから送れる)
+									onClick={() => { setDraft({ prompt: t(ex.prompt) }); textareaRef.current?.focus(); }}
+								>
+									<span style={{ display: 'inline-flex', flexShrink: 0, color: C.fgFaint }}>{ex.icon}</span>
+									<span style={ellipsis}>{t(ex.label)}</span>
+								</button>
+							))}
+						</div>
+					</div>
 				</div>
-			) : null}
-			<div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: hasInbox ? 'flex-start' : 'center', gap: '28px', padding: '24px 20px' }}>
-				{hasInbox ? <div style={{ maxWidth: '620px', width: '100%' }}><DecisionInboxSection /></div> : null}
-				<div style={{ maxWidth: '620px', width: '100%', textAlign: 'center', fontSize: '20px', fontWeight: 600, color: C.fg }}>{t('cloudAgents.hero.title')}</div>
 			</div>
-			<NewAgentComposer draft={draft} setDraft={setDraft} textareaRef={textareaRef} />
 		</div>
 	);
 };
 
 
 // ---------------------------------------------------------------------------
-// 左: エージェントの一覧
+// 左: スレッドの一覧 (クラウドとローカルを 1 つの一覧に混ぜる)
 // ---------------------------------------------------------------------------
 
 type SectionId = 'running' | 'done' | 'stopped';
@@ -1818,202 +1786,296 @@ const SECTIONS: { id: SectionId; label: TranslationKey }[] = [
 	{ id: 'done', label: 'cloudAgents.section.done' },
 	{ id: 'stopped', label: 'cloudAgents.section.stopped' },
 ];
-// 承認待ちは手を動かす必要があるので、実行中と一緒に上に出す
-const sectionOf = (s: CloudSessionStatus): SectionId => isCloudSessionActive(s) || s === 'awaiting_approval' ? 'running' : s === 'idle' ? 'done' : 'stopped';
 
-/** 変更の小さなチップ: 読み込み済みなら +N / −M、まだなら「N ファイル」 */
-const ChangesChip = ({ session, changes }: { session: CloudSession; changes: CloudChangesState | undefined }) => {
-	const { t } = useTranslation();
-	const list = changes?.changes;
-	if (list && list.length > 0) {
-		const { additions, deletions } = sumChanges(list);
-		return (
-			<span title={t('cloudAgents.filesChanged').replace('{count}', String(list.length))} style={{ fontFamily: C.monoFont, fontSize: '10.5px', flexShrink: 0 }}>
-				<span style={{ color: C.added }}>+{additions}</span>{' '}
-				<span style={{ color: C.deleted }}>−{deletions}</span>
-			</span>
-		);
-	}
-	if (session.changedFiles > 0) {
-		return (
-			<span style={{ fontSize: '10px', padding: '0 5px', borderRadius: '8px', border: `1px solid ${C.border}`, flexShrink: 0, whiteSpace: 'nowrap' }}>
-				{t('cloudAgents.detail.workspaceFiles').replace('{count}', String(session.changedFiles))}
-			</span>
-		);
-	}
-	return null;
+/** 行の先頭の印。クラウドとローカルで同じ 4 つにそろえる (ローカルのスレッドの状態と同じ) */
+type ThreadMark = LocalThreadRow['status'];
+
+// 承認待ちは手を動かす必要があるので、実行中と一緒に上に出す
+const cloudSectionOf = (s: CloudSessionStatus): SectionId => isCloudSessionActive(s) || s === 'awaiting_approval' ? 'running' : s === 'idle' ? 'done' : 'stopped';
+const localSectionOf = (s: ThreadMark): SectionId => s === 'running' || s === 'awaiting' ? 'running' : s === 'error' ? 'stopped' : 'done';
+const cloudMarkOf = (s: CloudSessionStatus): ThreadMark => isCloudSessionActive(s) ? 'running' : s === 'awaiting_approval' ? 'awaiting' : s === 'failed' ? 'error' : 'idle';
+
+const LOCAL_MARK_KEY: Record<ThreadMark, TranslationKey> = {
+	running: 'workspace.status.running',
+	awaiting: 'workspace.status.awaiting',
+	error: 'workspace.status.error',
+	idle: 'workspace.status.done',
 };
 
-const AgentRow = ({ session, selected, time, changes, projectLabel, onSelect }: {
-	session: CloudSession;
-	selected: boolean;
-	time: string;
-	changes: CloudChangesState | undefined;
-	/** Division プロジェクトの名前 (起動時に指定したとき) */
-	projectLabel: string | null;
-	onSelect: () => void;
-}) => {
+const ThreadStatusMark = ({ mark, title }: { mark: ThreadMark; title: string }) => (
+	<span title={title} style={{ width: '12px', height: '12px', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+		{mark === 'running'
+			? <Spinner size={11} color={C.accent} />
+			: <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: mark === 'awaiting' ? C.warning : mark === 'error' ? C.error : C.fgFaint, opacity: mark === 'idle' ? 0.55 : 1 }} />}
+	</span>
+);
+
+/** クラウドの行の変更量 (+N −M)。変更の一覧を読み込んであるときだけ出す */
+const ChangesChip = ({ changes }: { changes: CloudChange[] }) => {
 	const { t } = useTranslation();
-	const accessor = useAccessor();
-	const cloudAgentService = accessor.get('ICloudAgentService');
-	const active = isCloudSessionActive(session.status);
+	const { additions, deletions } = sumChanges(changes);
 	return (
-		<div
-			role='button'
-			tabIndex={0}
-			className='oca-row'
-			data-selected={selected}
-			aria-current={selected}
-			onClick={onSelect}
-			onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(); } }}
-			style={{ display: 'flex', flexDirection: 'column', gap: '3px', padding: '7px 10px', margin: '0 6px', borderRadius: '6px' }}
-		>
-			<div style={{ display: 'flex', alignItems: 'center', gap: '7px', minWidth: 0 }}>
-				<span title={t(statusKey(session.status))} style={{ display: 'inline-flex' }}><StatusDot status={session.status} /></span>
-				<span title={session.prompt} style={{ flex: 1, minWidth: 0, fontSize: '12.5px', fontWeight: selected ? 600 : 500, ...ellipsis }}>{sessionTitle(session)}</span>
-				{typeof session.costUsd === 'number' && <span className='oca-row-hide-on-hover' style={{ display: 'inline-flex', color: selected ? C.selectedFg : C.fgMuted, opacity: 0.85 }}><CostTag costUsd={session.costUsd} /></span>}
-				<span className='oca-row-actions' style={{ alignItems: 'center', gap: '1px', flexShrink: 0 }}>
-					{active && (
-						<button type='button' className='oca-iconbtn' title={t('cloudAgents.detail.stop')} aria-label={t('cloudAgents.detail.stop')} onClick={e => { e.stopPropagation(); void cloudAgentService.stop(session.id); }} style={{ width: '20px', height: '20px' }}>
-							<Square size={11} />
-						</button>
-					)}
-					<button type='button' className='oca-iconbtn' title={t('cloudAgents.detail.archive')} aria-label={t('cloudAgents.detail.archive')} onClick={e => { e.stopPropagation(); void cloudAgentService.archive(session.id); }} style={{ width: '20px', height: '20px' }}>
-						<Archive size={11} />
-					</button>
-				</span>
-			</div>
-			<div style={{ display: 'flex', alignItems: 'center', gap: '6px', paddingLeft: '18px', fontSize: '11px', color: selected ? C.selectedFg : C.fgMuted, opacity: selected ? 0.85 : 1, minWidth: 0 }}>
-				<span style={{ flex: 1, minWidth: 0, display: 'flex', gap: '6px' }}>
-					<span style={{ flex: '0 1 auto', minWidth: '24px', display: 'flex' }}><SessionSource session={session} size={10} /></span>
-					{projectLabel && <span style={{ flex: '0 3 auto', minWidth: '24px', display: 'flex' }}><ProjectTag label={projectLabel} /></span>}
-				</span>
-				<span style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>{time}</span>
-				<ChangesChip session={session} changes={changes} />
-			</div>
-		</div>
+		<span title={t('cloudAgents.filesChanged').replace('{count}', String(changes.length))} style={{ fontFamily: C.monoFont, fontSize: '10.5px', color: C.fgMuted, flexShrink: 0, whiteSpace: 'nowrap' }}>
+			+{additions} −{deletions}
+		</span>
 	);
 };
 
 /**
- * 左の列の下に置く「ワークスペース」: Division プロジェクト / コスト管理 / カンバン。
- * クラウドエージェントモードではチャット (プロジェクトの選択・コスト調整・カンバンの開閉がある) が隠れるので、
- * ここから IDE モードと同じ画面 (設定画面のタブ・カンバンのボード) をエディタ領域に開く。
+ * 一覧の列の、押せる 1 行 (「新しいスレッド」・スレッド・「あと N 件」)。
+ * 背景は oca-row の :hover と data-selected に任せる (inline で付けると CSS より強く、ホバーしても色が変わらなくなる)。
  */
-const WorkspaceNav = ({ compact }: { compact?: boolean }) => {
+const SidebarRow = ({ selected, title, onClick, children }: {
+	selected?: boolean;
+	title?: string;
+	onClick: () => void;
+	children: React.ReactNode;
+}) => (
+	<div
+		role='button'
+		tabIndex={0}
+		className='oca-row'
+		data-selected={selected}
+		aria-current={selected ? true : undefined}
+		title={title}
+		onClick={onClick}
+		onKeyDown={e => {
+			// 行の中のボタン (止める・削除) で押した Enter は、そのボタンのもの
+			if (e.target !== e.currentTarget) return;
+			if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); }
+		}}
+		style={{ display: 'flex', alignItems: 'center', gap: '8px', height: '30px', boxSizing: 'border-box', padding: '0 8px 0 10px', margin: '0 6px', borderRadius: '6px', minWidth: 0, fontSize: '12.5px', color: C.fg }}
+	>
+		{children}
+	</div>
+);
+
+/**
+ * スレッドの 1 行。クラウドでもローカルでも同じ形: [状態] [見出し] [変更量 (クラウド)] [実行環境] [時刻]。
+ * ホバーしている間は、時刻の場所に操作 (止める・アーカイブ / 削除) を出す。
+ * 一覧はクラウドの状態が変わるたびに描き直されるので、行は文字列と変わらない関数だけを受け取って memo にする。
+ */
+const ThreadRow = React.memo(({ kind, id, title, tooltip, mark, markTitle, selected, time, changes, onSelect, onStop, onRemove }: {
+	kind: AgentEnv;
+	id: string;
+	title: string;
+	tooltip: string;
+	mark: ThreadMark;
+	markTitle: string;
+	selected: boolean;
+	time: string;
+	/** クラウドの変更の一覧 (読み込んであるときだけ) */
+	changes: CloudChange[] | undefined;
+	onSelect: (kind: AgentEnv, id: string) => void;
+	onStop: (kind: AgentEnv, id: string) => void;
+	onRemove: (kind: AgentEnv, id: string, title: string) => void;
+}) => {
 	const { t } = useTranslation();
-	const accessor = useAccessor();
-	const commandService = accessor.get('ICommandService');
-	const items: { id: string; icon: React.ReactNode; label: string; hint: string; command: string }[] = [
-		{ id: 'division', icon: <Layers size={13} />, label: t('cloudAgents.nav.divisionProjects'), hint: t('cloudAgents.nav.divisionProjectsHint'), command: ORCHESTRA_OPEN_DIVISION_PROJECTS_ACTION_ID },
-		{ id: 'cost', icon: <Coins size={13} />, label: t('cloudAgents.nav.cost'), hint: t('cloudAgents.nav.costHint'), command: ORCHESTRA_OPEN_COST_MANAGEMENT_ACTION_ID },
-		{ id: 'social', icon: <Users size={13} />, label: t('cloudAgents.nav.social'), hint: t('cloudAgents.nav.socialHint'), command: ORCHESTRA_OPEN_SOCIAL_ACTION_ID },
-		{ id: 'kanban', icon: <Kanban size={13} />, label: t('cloudAgents.nav.kanban'), hint: t('cloudAgents.nav.kanbanHint'), command: VOID_OPEN_KANBAN_ACTION_ID },
-	];
-	if (compact) {
-		return (
-			<div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', justifyContent: 'center' }}>
-				{items.map(it => (
-					<button key={it.id} type='button' className='oca-chip' title={it.hint} onClick={() => { void commandService.executeCommand(it.command); }}>
-						{it.icon}
-						<span>{it.label}</span>
-					</button>
-				))}
-			</div>
-		);
-	}
+	const removeLabel = t(kind === 'cloud' ? 'cloudAgents.detail.archive' : 'workspace.deleteThread');
 	return (
-		<nav aria-label={t('cloudAgents.nav.label')} style={{ borderTop: `1px solid ${C.border}`, padding: '6px 0', display: 'flex', flexDirection: 'column', gap: '1px', flexShrink: 0 }}>
-			{items.map(it => (
-				<button key={it.id} type='button' className='oca-nav' title={it.hint} onClick={() => { void commandService.executeCommand(it.command); }}>
-					<span style={{ display: 'inline-flex', color: C.fgMuted, flexShrink: 0 }}>{it.icon}</span>
-					<span style={{ flex: 1, minWidth: 0, ...ellipsis }}>{it.label}</span>
+		<SidebarRow selected={selected} title={tooltip} onClick={() => onSelect(kind, id)}>
+			<ThreadStatusMark mark={mark} title={markTitle} />
+			<span style={{ flex: 1, minWidth: 0, fontWeight: selected ? 600 : 400, ...ellipsis }}>{title}</span>
+			{changes && changes.length > 0 ? <ChangesChip changes={changes} /> : null}
+			<EnvIcon env={kind} size={11} style={{ color: C.fgFaint }} />
+			<span className='oca-row-hide-on-hover' style={{ fontSize: '10.5px', color: C.fgMuted, flexShrink: 0, whiteSpace: 'nowrap' }}>{time}</span>
+			<span className='oca-row-actions' style={{ alignItems: 'center', gap: '1px', flexShrink: 0 }}>
+				{mark === 'running' && (
+					<button type='button' className='oca-iconbtn' title={t('workspace.stop')} aria-label={t('workspace.stop')} onClick={e => { e.stopPropagation(); onStop(kind, id); }} style={{ width: '20px', height: '20px' }}>
+						<Square size={11} />
+					</button>
+				)}
+				<button type='button' className='oca-iconbtn' title={removeLabel} aria-label={removeLabel} onClick={e => { e.stopPropagation(); onRemove(kind, id, title); }} style={{ width: '20px', height: '20px' }}>
+					{kind === 'cloud' ? <Archive size={11} /> : <Trash2 size={11} />}
 				</button>
-			))}
-		</nav>
+			</span>
+		</SidebarRow>
 	);
+});
+
+type ThreadItem =
+	| { kind: 'cloud'; id: string; time: number; session: CloudSession }
+	| { kind: 'local'; id: string; time: number; row: LocalThreadRow };
+
+const timeOf = (iso: string | null | undefined): number => {
+	const ms = iso ? Date.parse(iso) : NaN;
+	return Number.isFinite(ms) ? ms : 0;
 };
 
-/** これ以上エージェントがあるときだけ、一覧の上に検索欄を出す */
-const SEARCH_MIN_SESSIONS = 8;
+/** これ以上スレッドがあるときだけ、一覧の上に検索欄を出す */
+const SEARCH_MIN_THREADS = 8;
+/** 「完了」は増え続けるので、最初はここまで出す (残りは「あと N 件を表示」で) */
+const DONE_PAGE_SIZE = 30;
+/** 行のツールチップに出す指示の長さ */
+const TOOLTIP_PROMPT_CHARS = 300;
 
-const AgentSidebar = ({ width, onNew, onSelect, style }: {
+const ThreadSidebar = ({ width, onNew, onSelectCloud, onSelectLocal, onOpenInbox, style }: {
 	width: number | string;
 	onNew: () => void;
-	onSelect: (id: string) => void;
+	onSelectCloud: (id: string) => void;
+	onSelectLocal: (id: string) => void;
+	/** 判断が必要な項目 (クラウドの「新しいスレッド」の画面にある) を開く */
+	onOpenInbox: () => void;
 	style?: React.CSSProperties;
 }) => {
 	const { t } = useTranslation();
 	const accessor = useAccessor();
 	const cloudAgentService = accessor.get('ICloudAgentService');
+	const chatThreadService = accessor.get('IChatThreadService');
+	const commandService = accessor.get('ICommandService');
+	const dialogService = accessor.get('IDialogService');
 	const state = useCloudAgentState();
 	const settings = useSettingsState();
+	const env = useAgentEnv();
+	const localRows = useLocalThreadRows();
+	const currentLocal = useCurrentLocalThread();
 	// 行ごとにタイマーを持たせないよう、「◯分前」はここで 1 つだけ
 	const relTime = useRelativeTime();
 	const projectLabel = useProjectLabel();
 	const [query, setQuery] = useState('');
 	const [collapsed, setCollapsed] = useState<Record<SectionId, boolean>>({ running: false, done: false, stopped: false });
+	const [showAllDone, setShowAllDone] = useState(false);
 
+	const untitled = t('workspace.untitled');
 	const q = query.trim().toLowerCase();
-	const filtered = q
-		? state.sessions.filter(s => [sessionTitle(s), s.prompt, sessionRepoLabel(s) ?? '', s.workspaceName ?? '', projectLabel(s.projectId) ?? ''].some(v => v.toLowerCase().includes(q)))
-		: state.sessions;
-	const sections = SECTIONS.map(sec => ({ ...sec, items: filtered.filter(s => sectionOf(s.status) === sec.id) })).filter(sec => sec.items.length > 0);
-	const running = state.sessions.filter(s => isCloudSessionActive(s.status)).length;
-	// 一覧に表示中 (検索で絞ったもの) の料金の合計。サーバーが料金を付けていなければ出さない
-	const totalCost = sumCloudCostUsd(filtered);
-	const email = settings.globalSettings.divisionUserEmail;
-	const newSelected = state.selectedId === null;
-	// 検索欄はエージェントが多いときだけ出す (少ないうちは一覧を見れば足りる)
-	const showSearch = state.sessions.length >= SEARCH_MIN_SESSIONS || !!query;
-	// 判断が必要な項目 (押すと「新しいエージェント」の画面の上に受信箱を出す)
+
+	// クラウドとローカルを混ぜて、新しい順に 3 つの区分へ分ける
+	const sections = useMemo(() => {
+		const items: ThreadItem[] = [];
+		for (const s of state.sessions) {
+			if (q && ![sessionTitle(s), s.prompt, sessionRepoLabel(s) ?? '', s.workspaceName ?? '', projectLabel(s.projectId) ?? ''].some(v => v.toLowerCase().includes(q))) continue;
+			items.push({ kind: 'cloud', id: s.id, time: timeOf(s.updatedAt || s.createdAt), session: s });
+		}
+		for (const r of localRows) {
+			if (q && !(r.title || untitled).toLowerCase().includes(q)) continue;
+			items.push({ kind: 'local', id: r.id, time: timeOf(r.updatedAt), row: r });
+		}
+		items.sort((a, b) => b.time - a.time);
+		const bySection: Record<SectionId, ThreadItem[]> = { running: [], done: [], stopped: [] };
+		for (const it of items) bySection[it.kind === 'cloud' ? cloudSectionOf(it.session.status) : localSectionOf(it.row.status)].push(it);
+		return SECTIONS.map(sec => ({ ...sec, items: bySection[sec.id] })).filter(sec => sec.items.length > 0);
+	}, [state.sessions, localRows, q, projectLabel, untitled]);
+
+	const totalThreads = state.sessions.length + localRows.length;
+	const runningCloud = state.sessions.filter(s => isCloudSessionActive(s.status)).length;
+	const running = runningCloud + localRows.filter(r => r.status === 'running').length;
+	// クラウドの料金の合計。サーバーが料金を付けていなければ出さない
+	const totalCost = sumCloudCostUsd(state.sessions);
+	const loggedIn = settings.globalSettings.isLoggedIn;
+	const email = loggedIn ? settings.globalSettings.divisionUserEmail : '';
+	// 「新しいスレッド」の画面が手前にあるか (実行環境ごとに、選んでいるスレッドが無いとき)
+	const newSelected = env === 'cloud' ? state.selectedId === null : !currentLocal.hasMessages;
+	const selectedKey = newSelected ? null : env === 'cloud' ? `cloud:${state.selectedId}` : `local:${currentLocal.id}`;
+	// 検索欄はスレッドが多いときだけ出す (少ないうちは一覧を見れば足りる)
+	const showSearch = totalThreads >= SEARCH_MIN_THREADS || !!query;
+	// 判断が必要な項目 (押すとクラウドの「新しいスレッド」の画面で一覧を見られる)
 	const inboxOpen = state.decisions.unsupported ? 0 : state.decisions.items.filter(d => d.status === 'open').length;
+
+	const selectThread = useCallback((kind: AgentEnv, id: string) => {
+		if (kind === 'cloud') onSelectCloud(id); else onSelectLocal(id);
+	}, [onSelectCloud, onSelectLocal]);
+
+	const stopThread = useCallback((kind: AgentEnv, id: string) => {
+		if (kind === 'cloud') void cloudAgentService.stop(id); else void chatThreadService.abortRunning(id);
+	}, [cloudAgentService, chatThreadService]);
+
+	const removeThread = useCallback(async (kind: AgentEnv, id: string, title: string) => {
+		// クラウドのアーカイブは、サービスが確認してから行う
+		if (kind === 'cloud') { void cloudAgentService.archive(id); return; }
+		// window.confirm はメインウィンドウに出てしまうので IDialogService を使う (ヘッダーの削除と同じ文面)
+		const { confirmed } = await dialogService.confirm({
+			type: 'warning',
+			// 見出しに $& などが入っていても置き換えの記号として読まれないよう、関数で渡す
+			message: t('workspace.deleteThread.confirm').replace('{title}', () => title),
+			detail: t('workspace.deleteThread.detail'),
+			primaryButton: t('workspace.deleteThread.confirmButton'),
+			cancelButton: t('workspace.deleteThread.cancel'),
+		});
+		if (confirmed) chatThreadService.deleteThread(id);
+	}, [cloudAgentService, chatThreadService, dialogService, t]);
+
+	const stopAll = () => {
+		// クラウドとローカルは止め方が別 (ローカルはワークベンチのコマンドが、動いているスレッドをすべて止める)
+		if (runningCloud > 0) void cloudAgentService.stopAll();
+		if (running > runningCloud) void commandService.executeCommand(ORCHESTRA_AGENT_STOP_ACTION_ID);
+	};
+
+	const renderItem = (it: ThreadItem) => {
+		if (it.kind === 'local') {
+			const title = it.row.title || untitled;
+			return (
+				<ThreadRow
+					key={`local:${it.id}`}
+					kind='local'
+					id={it.id}
+					title={title}
+					tooltip={title}
+					mark={it.row.status}
+					markTitle={t(LOCAL_MARK_KEY[it.row.status])}
+					selected={selectedKey === `local:${it.id}`}
+					time={relTime(it.row.updatedAt)}
+					changes={undefined}
+					onSelect={selectThread}
+					onStop={stopThread}
+					onRemove={removeThread}
+				/>
+			);
+		}
+		const s = it.session;
+		const title = sessionTitle(s);
+		const project = projectLabel(s.projectId);
+		// 作業している場所・プロジェクト・料金は行に並べず、ツールチップで見られるようにする (行は 1 行に保つ)
+		const tooltip = [
+			s.prompt.length > TOOLTIP_PROMPT_CHARS ? `${s.prompt.slice(0, TOOLTIP_PROMPT_CHARS)}…` : s.prompt,
+			sessionRepoLabel(s) ?? s.workspaceName ?? t('cloudAgents.source.empty'),
+			project ? `${t('cloudAgents.project.label')}: ${project}` : '',
+			typeof s.costUsd === 'number' ? `${t('cloudAgents.cost.label')}: ${formatCloudCostUsd(s.costUsd)}` : '',
+		].filter(Boolean).join('\n');
+		return (
+			<ThreadRow
+				key={`cloud:${it.id}`}
+				kind='cloud'
+				id={it.id}
+				title={title}
+				tooltip={tooltip}
+				mark={cloudMarkOf(s.status)}
+				markTitle={t(statusKey(s.status))}
+				selected={selectedKey === `cloud:${it.id}`}
+				time={relTime(s.updatedAt || s.createdAt)}
+				changes={state.changesById[it.id]?.changes}
+				onSelect={selectThread}
+				onStop={stopThread}
+				onRemove={removeThread}
+			/>
+		);
+	};
 
 	return (
 		<div style={{ width, flexShrink: 0, display: 'flex', flexDirection: 'column', borderRight: `1px solid ${C.border}`, background: C.bgSide, minHeight: 0, ...style }}>
-			<div style={{ display: 'flex', alignItems: 'center', gap: '7px', padding: '0 8px 0 14px', height: '44px', flexShrink: 0 }}>
-				<Cloud size={14} style={{ color: C.fg, flexShrink: 0 }} />
-				<span style={{ flex: 1, minWidth: 0, fontSize: '13px', fontWeight: 600, color: C.fg, ...ellipsis }}>{t('cloudAgents.title')}</span>
-				{state.loading ? <Spinner size={12} /> : null}
-			</div>
-			<div style={{ padding: '0 10px 8px', display: 'flex', flexDirection: 'column', gap: '8px', flexShrink: 0 }}>
-				<button
-					type='button'
-					onClick={onNew}
-					style={{
-						display: 'flex', alignItems: 'center', gap: '7px', width: '100%', boxSizing: 'border-box',
-						padding: '7px 10px', borderRadius: '7px', cursor: 'pointer', fontFamily: 'inherit', fontSize: '12.5px', fontWeight: 600,
-						background: newSelected ? C.buttonBg : C.button2Bg, color: newSelected ? C.buttonFg : C.button2Fg,
-						border: `1px solid ${newSelected ? 'transparent' : C.borderInput}`,
-					}}
-				>
-					<Plus size={14} />
-					<span style={{ flex: 1, textAlign: 'left' }}>{t('cloudAgents.sidebar.newAgent')}</span>
-					<span style={{ fontSize: '10.5px', fontWeight: 400, opacity: 0.75 }}>{isMac ? '⌘N' : 'Ctrl+N'}</span>
-				</button>
+			{/* 上の余白 7px + 行 30px + 7px で、「新しいスレッド」が中央のヘッダー (44px) と同じ高さに並ぶ */}
+			<div style={{ padding: '7px 0', display: 'flex', flexDirection: 'column', gap: '2px', flexShrink: 0 }}>
+				<SidebarRow selected={newSelected} onClick={onNew}>
+					<Plus size={14} style={{ flexShrink: 0, color: C.fgMuted }} />
+					<span style={{ flex: 1, minWidth: 0, fontWeight: newSelected ? 600 : 400, ...ellipsis }}>{t('workspace.newThread')}</span>
+					<span style={{ fontSize: '10.5px', color: C.fgFaint, flexShrink: 0 }}>{isMac ? '⌘N' : 'Ctrl+N'}</span>
+				</SidebarRow>
 				{inboxOpen > 0 ? (
-					<button
-						type='button'
-						className='oca-row'
-						onClick={onNew}
-						title={state.decisions.headline}
-						style={{ display: 'flex', alignItems: 'center', gap: '7px', width: '100%', boxSizing: 'border-box', padding: '5px 10px', borderRadius: '7px', border: 'none', background: 'transparent', color: C.fg, cursor: 'pointer', fontFamily: 'inherit', fontSize: '12.5px' }}
-					>
-						<Inbox size={14} style={{ color: C.error }} />
-						<span style={{ flex: 1, textAlign: 'left' }}>{t('cloudAgents.inbox.open')}</span>
-						<span style={{ fontSize: '10.5px', fontWeight: 600, padding: '0 6px', borderRadius: '8px', background: tint(C.error, 18), color: C.error }}>{inboxOpen}</span>
-					</button>
+					<SidebarRow title={state.decisions.headline || undefined} onClick={onOpenInbox}>
+						<Inbox size={14} style={{ flexShrink: 0, color: C.error }} />
+						<span style={{ flex: 1, minWidth: 0, ...ellipsis }}>{t('cloudAgents.inbox.open')}</span>
+						<span style={{ fontSize: '10.5px', fontWeight: 600, padding: '0 6px', borderRadius: '8px', background: tint(C.error, 18), color: C.error, flexShrink: 0 }}>{inboxOpen}</span>
+					</SidebarRow>
 				) : null}
 				{showSearch ? (
-					<div style={{ position: 'relative' }}>
+					<div style={{ position: 'relative', margin: '5px 10px 0' }}>
 						<Search size={12} style={{ position: 'absolute', left: '8px', top: '50%', transform: 'translateY(-50%)', color: C.fgMuted, pointerEvents: 'none' }} />
 						<input
 							className='oca-input'
 							value={query}
 							onChange={e => setQuery(e.target.value)}
 							onKeyDown={e => { if (e.key === 'Escape') setQuery(''); }}
-							placeholder={t('cloudAgents.sidebar.search')}
-							aria-label={t('cloudAgents.sidebar.search')}
+							placeholder={t('workspace.search')}
+							aria-label={t('workspace.search')}
 							spellCheck={false}
 							style={{ ...inputStyle, paddingLeft: '26px', borderRadius: '6px' }}
 						/>
@@ -2021,58 +2083,82 @@ const AgentSidebar = ({ width, onNew, onSelect, style }: {
 				) : null}
 			</div>
 			<div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: '8px' }}>
-				{state.sessions.length === 0 ? (
+				{totalThreads === 0 ? (
 					<div style={{ padding: '10px 16px', fontSize: '12px', color: C.fgMuted, display: 'flex', alignItems: 'center', gap: '6px' }}>
-						{state.loading ? <><Spinner size={11} /> {t('cloudAgents.list.loading')}</> : t('cloudAgents.list.empty')}
+						{state.loading ? <><Spinner size={11} /> {t('cloudAgents.list.loading')}</> : t('workspace.empty')}
 					</div>
 				) : sections.length === 0 ? (
-					<div style={{ padding: '10px 16px', fontSize: '12px', color: C.fgMuted }}>{t('cloudAgents.sidebar.noMatch').replace('{q}', query.trim())}</div>
-				) : sections.map(sec => (
-					<div key={sec.id} style={{ marginBottom: '4px' }}>
-						<button
-							type='button'
-							onClick={() => setCollapsed(prev => ({ ...prev, [sec.id]: !prev[sec.id] }))}
-							style={{
-								display: 'flex', alignItems: 'center', gap: '4px', width: '100%', boxSizing: 'border-box',
-								padding: '6px 14px 4px', border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit',
-								fontSize: '11px', fontWeight: 600, color: C.fgMuted, textAlign: 'left',
-							}}
-						>
-							{collapsed[sec.id] ? <ChevronRight size={11} /> : <ChevronDown size={11} />}
-							<span>{t(sec.label)}</span>
-							<span style={{ fontWeight: 400, opacity: 0.8 }}>{sec.items.length}</span>
-						</button>
-						{!collapsed[sec.id] && sec.items.map(s => (
-							<AgentRow
-								key={s.id}
-								session={s}
-								selected={s.id === state.selectedId}
-								time={relTime(s.updatedAt || s.createdAt)}
-								changes={state.changesById[s.id]}
-								projectLabel={projectLabel(s.projectId)}
-								onSelect={() => onSelect(s.id)}
-							/>
-						))}
-					</div>
-				))}
+					<div style={{ padding: '10px 16px', fontSize: '12px', color: C.fgMuted }}>{t('workspace.noMatch').replace('{q}', () => query.trim())}</div>
+				) : sections.map(sec => {
+					// 「完了」だけは最初の DONE_PAGE_SIZE 件まで (検索中は全部)。手前のスレッドがその先にあれば、そこまでは出す
+					let visible = sec.items;
+					if (sec.id === 'done' && !showAllDone && !q && sec.items.length > DONE_PAGE_SIZE) {
+						const selectedIndex = selectedKey === null ? -1 : sec.items.findIndex(it => `${it.kind}:${it.id}` === selectedKey);
+						visible = sec.items.slice(0, Math.max(DONE_PAGE_SIZE, selectedIndex + 1));
+					}
+					const hidden = sec.items.length - visible.length;
+					return (
+						<div key={sec.id} style={{ marginBottom: '4px' }}>
+							<button
+								type='button'
+								aria-expanded={!collapsed[sec.id]}
+								onClick={() => setCollapsed(prev => ({ ...prev, [sec.id]: !prev[sec.id] }))}
+								style={{
+									display: 'flex', alignItems: 'center', gap: '4px', width: '100%', boxSizing: 'border-box',
+									padding: '6px 14px 4px', border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit',
+									fontSize: '11px', fontWeight: 600, color: C.fgMuted, textAlign: 'left',
+								}}
+							>
+								{collapsed[sec.id] ? <ChevronRight size={11} /> : <ChevronDown size={11} />}
+								<span>{t(sec.label)}</span>
+								<span style={{ fontWeight: 400, opacity: 0.8 }}>{sec.items.length}</span>
+							</button>
+							{!collapsed[sec.id] && visible.map(renderItem)}
+							{!collapsed[sec.id] && hidden > 0 ? (
+								<SidebarRow onClick={() => setShowAllDone(true)}>
+									<span style={{ width: '12px', flexShrink: 0 }} />
+									<span style={{ flex: 1, minWidth: 0, fontSize: '11.5px', color: C.fgMuted, ...ellipsis }}>{t('workspace.showMore').replace('{n}', String(hidden))}</span>
+								</SidebarRow>
+							) : null}
+						</div>
+					);
+				})}
 			</div>
-			<div style={{ borderTop: `1px solid ${C.border}`, padding: '8px 10px 8px 14px', display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, minWidth: 0 }}>
-				<span style={{ width: '20px', height: '20px', borderRadius: '50%', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: C.hover, color: C.fg, fontSize: '10px', fontWeight: 700 }}>
-					{(email || 'O').slice(0, 1).toUpperCase()}
-				</span>
-				<span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-					<span title={email} style={{ fontSize: '11.5px', color: C.fg, ...ellipsis }}>{email || 'Orchestra'}</span>
-					<span style={{ fontSize: '10px', color: running > 0 ? statusColor.running : C.fgMuted }}>
-						{running > 0 ? t('cloudAgents.list.running').replace('{count}', String(running))
-							: totalCost !== null ? `${t('cloudAgents.cost.total').replace('{cost}', formatCloudCostUsd(totalCost))}` : t('cloudAgents.sidebar.account')}
+			<div style={{ borderTop: `1px solid ${C.border}`, flexShrink: 0, minWidth: 0 }}>
+				{/* 動いているものがあるあいだだけ: いくつ動いているかと、まとめて止めるボタン */}
+				{running > 0 ? (
+					<div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 8px 0 16px', fontSize: '11px', color: C.fgMuted, minWidth: 0 }}>
+						<Spinner size={11} color={C.accent} />
+						<span style={{ flex: 1, minWidth: 0, ...ellipsis }}>{t('cloudAgents.list.running').replace('{count}', String(running))}</span>
+						<button type='button' className='oca-iconbtn' onClick={stopAll} style={{ padding: '3px 6px', fontSize: '11px', color: C.error, flexShrink: 0 }}>
+							<Square size={10} />
+							{t('workspace.stopAll')}
+						</button>
+					</div>
+				) : null}
+				<div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 8px 8px 14px', minWidth: 0 }}>
+					<span style={{ width: '20px', height: '20px', borderRadius: '50%', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: C.hover, color: C.fg, fontSize: '10px', fontWeight: 700 }}>
+						{(email || 'O').slice(0, 1).toUpperCase()}
 					</span>
-				</span>
-				{running > 0 && (
-					<button type='button' className='oca-iconbtn' title={t('cloudAgents.list.stopAll')} onClick={() => { void cloudAgentService.stopAll(); }} style={{ padding: '3px 6px', fontSize: '11px', color: C.error, flexShrink: 0 }}>
-						<Square size={10} />
-						{t('cloudAgents.list.stopAll')}
+					<span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+						<span title={email || undefined} style={{ maxWidth: '100%', fontSize: '11.5px', color: C.fg, ...ellipsis }}>{loggedIn ? (email || 'Orchestra') : t('workspace.loggedOut')}</span>
+						{loggedIn ? (
+							<span style={{ maxWidth: '100%', fontSize: '10px', color: C.fgMuted, ...ellipsis }}>
+								{totalCost !== null ? t('cloudAgents.cost.total').replace('{cost}', formatCloudCostUsd(totalCost)) : t('cloudAgents.sidebar.account')}
+							</span>
+						) : (
+							<button type='button' className='oca-link' style={{ fontSize: '10.5px' }} onClick={() => { void commandService.executeCommand(ORCHESTRA_CHAT_LOG_IN_COMMAND_ID); }}>
+								{t('workspace.logIn')}
+							</button>
+						)}
+					</span>
+					<button type='button' className='oca-iconbtn' title={t('workspace.codeView.hint')} aria-label={t('workspace.codeView')} onClick={() => { void commandService.executeCommand(ORCHESTRA_UI_TOGGLE_CODE_VIEW_ACTION_ID); }} style={{ width: '24px', height: '24px', flexShrink: 0 }}>
+						<CodeXml size={14} />
 					</button>
-				)}
+					<button type='button' className='oca-iconbtn' title={t('workspace.settings')} aria-label={t('workspace.settings')} onClick={() => { void commandService.executeCommand(VOID_OPEN_SETTINGS_COMMAND_ID); }} style={{ width: '24px', height: '24px', flexShrink: 0 }}>
+						<Settings size={14} />
+					</button>
+				</div>
 			</div>
 		</div>
 	);
@@ -4133,9 +4219,6 @@ const Conversation = ({ session, leftSlot, reviewOpen, onToggleReview, onReview,
 // 右: 変更 (ファイル一覧と差分)
 // ---------------------------------------------------------------------------
 
-/** 1 ファイルの差分で表示する行数の上限 (巨大な差分で固まらないように) */
-const MAX_DIFF_LINES = 4000;
-
 /** git diff の出力をファイルごとに分ける (キーは新しいほうのパス) */
 const splitPatch = (patch: string): Map<string, string[]> => {
 	const map = new Map<string, string[]>();
@@ -4151,71 +4234,6 @@ const splitPatch = (patch: string): Map<string, string[]> => {
 		current?.push(line);
 	}
 	return map;
-};
-
-type DiffLine = { type: 'add' | 'del' | 'ctx' | 'hunk' | 'meta'; text: string; oldNo?: number; newNo?: number };
-
-const parseDiffLines = (lines: string[]): DiffLine[] => {
-	const out: DiffLine[] = [];
-	let oldNo = 0, newNo = 0, inHunk = false;
-	for (const line of lines) {
-		if (line.startsWith('@@')) {
-			const m = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
-			if (m) { oldNo = Number(m[1]); newNo = Number(m[2]); }
-			inHunk = true;
-			out.push({ type: 'hunk', text: line });
-			continue;
-		}
-		if (!inHunk) {
-			// ヘッダー (index / --- / +++ / new file mode …) は「Binary files … differ」だけ見せる
-			if (/^Binary files /.test(line)) out.push({ type: 'meta', text: line });
-			continue;
-		}
-		if (line.startsWith('+')) out.push({ type: 'add', text: line.slice(1), newNo: newNo++ });
-		else if (line.startsWith('-')) out.push({ type: 'del', text: line.slice(1), oldNo: oldNo++ });
-		else if (line.startsWith('\\')) out.push({ type: 'meta', text: line });
-		else if (line === '') continue;
-		else out.push({ type: 'ctx', text: line.slice(1), oldNo: oldNo++, newNo: newNo++ });
-	}
-	return out;
-};
-
-const DiffView = ({ lines }: { lines: string[] | undefined }) => {
-	const { t } = useTranslation();
-	const parsed = useMemo(() => parseDiffLines(lines ?? []), [lines]);
-	if (!parsed.length) {
-		return <div style={{ padding: '14px', fontSize: '12px', color: C.fgMuted, lineHeight: 1.5 }}>{t('cloudAgents.review.noDiff')}</div>;
-	}
-	const shown = parsed.length > MAX_DIFF_LINES ? parsed.slice(0, MAX_DIFF_LINES) : parsed;
-	const gutter: React.CSSProperties = { display: 'inline-block', width: '34px', textAlign: 'right', paddingRight: '6px', color: C.fgMuted, opacity: 0.6, userSelect: 'none', flexShrink: 0 };
-	return (
-		<div style={{ fontFamily: C.monoFont, fontSize: '11.5px', lineHeight: '18px', minWidth: 'max-content', paddingBottom: '8px' }}>
-			{shown.map((l, i) => (
-				<div
-					key={i}
-					style={{
-						display: 'flex', whiteSpace: 'pre', paddingRight: '12px',
-						background: l.type === 'add' ? C.addedBg : l.type === 'del' ? C.deletedBg : l.type === 'hunk' ? C.codeBg : 'transparent',
-						color: l.type === 'hunk' || l.type === 'meta' ? C.fgMuted : C.fg,
-					}}
-				>
-					{l.type === 'hunk' || l.type === 'meta' ? (
-						<span style={{ paddingLeft: '10px' }}>{l.text}</span>
-					) : (
-						<>
-							<span style={gutter}>{l.oldNo ?? ''}</span>
-							<span style={gutter}>{l.newNo ?? ''}</span>
-							<span style={{ width: '14px', flexShrink: 0, color: l.type === 'add' ? C.added : l.type === 'del' ? C.deleted : C.fgMuted, userSelect: 'none' }}>{l.type === 'add' ? '+' : l.type === 'del' ? '−' : ' '}</span>
-							<span>{l.text}</span>
-						</>
-					)}
-				</div>
-			))}
-			{parsed.length > MAX_DIFF_LINES && (
-				<div style={{ padding: '6px 10px', color: C.warning, fontFamily: 'inherit' }}>{t('cloudAgents.review.diffTruncated').replace('{n}', String(MAX_DIFF_LINES))}</div>
-			)}
-		</div>
-	);
 };
 
 const ReviewPanel = ({ session, onClose, style }: { session: CloudSession; onClose: () => void; style?: React.CSSProperties }) => {
@@ -4585,7 +4603,7 @@ export const CloudAgentsPanel = () => {
 			className={`@@void-scope ${isDark ? 'dark' : ''}`}
 			style={{ height: '100%', width: '100%', overflow: 'hidden', background: C.bg, color: C.fg, fontSize: '13px' }}
 		>
-			<style>{scopedCss(PANEL_CSS)}</style>
+			<style>{scopedCss(PANEL_CSS + SHARED_CSS)}</style>
 			<ErrorBoundary>
 				<CloudAgentsPanelInner width={width} />
 			</ErrorBoundary>

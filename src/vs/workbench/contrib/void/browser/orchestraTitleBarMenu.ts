@@ -5,7 +5,7 @@
 
 import { MenuId } from '../../../../platform/actions/common/actions.js';
 
-// タイトルバーの「⋯」(クラウドエージェントモードのときだけ出す) の中身。
-// タイトルバーにボタンを並べすぎないよう、Division プロジェクト・カンバンなどはここにまとめる
-// (登録は orchestraUiMode.ts、項目は voidSettingsPane.ts / kanbanPane.ts)。
+// タイトルバーの「⋯」の中身。
+// タイトルバーにボタンを並べすぎないよう、Division プロジェクト・カンバン・コードの画面の部品の開閉などはここにまとめる
+// (登録は orchestraUiMode.ts、項目は orchestraUiMode.ts / voidSettingsPane.ts / kanbanPane.ts)。
 export const OrchestraTitleBarMoreMenu = new MenuId('OrchestraTitleBarMore');

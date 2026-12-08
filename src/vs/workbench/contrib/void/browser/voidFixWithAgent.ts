@@ -20,16 +20,14 @@ import { CodeActionKind } from '../../../../editor/contrib/codeAction/common/typ
 
 import { localize2 } from '../../../../nls.js';
 import { Action2, registerAction2 } from '../../../../platform/actions/common/actions.js';
-import { ICommandService } from '../../../../platform/commands/common/commands.js';
 import { IInstantiationService, ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
 import { IMarker, IMarkerService, MarkerSeverity } from '../../../../platform/markers/common/markers.js';
 
 import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
-import { IViewsService } from '../../../services/views/common/viewsService.js';
 
 import { VOID_FIX_WITH_AGENT_ACTION_ID } from './actionIDs.js';
 import { IChatThreadService } from './chatThreadServiceInterface.js';
-import { VOID_OPEN_SIDEBAR_ACTION_ID, VOID_VIEW_CONTAINER_ID } from './sidebarPane.js';
+import { IAgentWorkspaceService } from './agentWorkspaceServiceInterface.js';
 import { IVoidSettingsService } from '../common/voidSettingsService.js';
 import { FeatureName } from '../common/voidSettingsTypes.js';
 
@@ -135,7 +133,7 @@ class FixWithAgentCodeActionProvider implements CodeActionProvider {
 
 // ----------------------------------------------------------------------------
 // Action: 押下時に呼ばれるコマンド本体
-// 1) Sidebar を開く
+// 1) ローカルのエージェントの会話を前面に出す
 // 2) Staging Selection に該当範囲を追加
 // 3) チャット履歴に user message を積んでストリーム開始
 // ----------------------------------------------------------------------------
@@ -154,8 +152,7 @@ registerAction2(class extends Action2 {
 	}
 
 	async run(accessor: ServicesAccessor, args?: FixWithAgentArgs): Promise<void> {
-		const commandService = accessor.get(ICommandService);
-		const viewsService = accessor.get(IViewsService);
+		const agentWorkspaceService = accessor.get(IAgentWorkspaceService);
 		const chatThreadService = accessor.get(IChatThreadService);
 		const modelService = accessor.get(IModelService);
 		const settingsService = accessor.get(IVoidSettingsService);
@@ -168,11 +165,8 @@ registerAction2(class extends Action2 {
 		try { uri = URI.parse(uriStr); } catch { uri = undefined; }
 		if (!uri) return;
 
-		// 1) Sidebar を開く
-		const wasOpen = viewsService.isViewContainerVisible(VOID_VIEW_CONTAINER_ID);
-		if (!wasOpen) {
-			await commandService.executeCommand(VOID_OPEN_SIDEBAR_ACTION_ID);
-		}
+		// 1) ローカルのエージェントの会話を前面に出す (修正の経過はそこに流れる)
+		agentWorkspaceService.reveal({ env: 'local' });
 
 		// 2) Staging Selection に該当ファイル/範囲を追加
 		const model = modelService.getModel(uri);
@@ -219,8 +213,6 @@ registerAction2(class extends Action2 {
 		lines.push('原因の特定 → 修正案の提示 → 適切な範囲のみ書き換える、の順でお願いします。');
 
 		const userMessage = lines.join('\n');
-
-		await chatThreadService.focusCurrentChat();
 
 		const threadId = chatThreadService.state.currentThreadId;
 		if (!threadId) return;

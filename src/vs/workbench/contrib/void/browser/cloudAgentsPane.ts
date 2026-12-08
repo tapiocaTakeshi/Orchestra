@@ -3,49 +3,43 @@
  *  Licensed under the MIT License. See LICENSE.txt for more information.
  *--------------------------------------------------------------------------------------*/
 
-// クラウドエージェントのパネル (エディタ領域) とコマンド。
+// エージェントの画面 (タイトルバーの下を覆う全画面の画面) の置き場所と、クラウドエージェントのコマンド。
 //
-// Cursor の Agents 画面のような 3 列: 左にエージェントの一覧 (実行中 / 完了 / 停止・失敗)、
-// 中央に選んだエージェントとの会話と入力欄、右に変更ファイルと差分 (React: react/src/cloud-agents-tsx)。
+// 画面は 3 列: 左にスレッドの一覧 (クラウドもローカルも同じ一覧)、中央に選んだスレッドの会話と入力欄、
+// 右に変更ファイルと差分 (React: react/src/cloud-agents-tsx)。クラウドで動かすときもローカルで動かすときも
+// 同じ画面で、どちらを手前に出すか・前面かどうかは IAgentWorkspaceService が持つ。
 //
-// 出し方はモードで変わる:
-//  - クラウドエージェントモード: エディタのタブではなく、タイトルバーの下の画面全体をクラウドエージェントの画面にする
-//    (CloudAgentsFullscreen)。カンバンや取り込んだ差分などエディタ領域に何かが開いたら、その間だけ画面を下げ、
-//    右下の「クラウドエージェントに戻る」か、タイトルバーのスイッチの「クラウド」(Ctrl+Alt+A) で戻る。
-//  - 上級者モード (IDE 表示): これまでどおりエディタのタブとして開く。
-// タイトルバーに専用のボタンは置かない。モード切り替えスイッチ (orchestraModeSwitch.ts) が
-// 切り替えと「この画面を前面に出す」を兼ねる。
+// その下にある VS Code の画面 (エディタ・ファイル一覧・ターミナル) は「コードの画面」として残してある。
+// エディタ領域に何かが開いたら (ファイル・設定・カンバン・取り込んだ差分など) コードの画面を前面に出し、
+// タイトルバーの「エージェントに戻る」(orchestraModeSwitch.ts) か実行環境のスイッチでエージェントの画面に戻る。
 
 import { IInstantiationService } from '../../../../platform/instantiation/common/instantiation.js';
-import { EditorInput } from '../../../common/editor/editorInput.js';
 import * as nls from '../../../../nls.js';
-import { EditorExtensions } from '../../../common/editor.js';
-import { EditorPane } from '../../../browser/parts/editor/editorPane.js';
-import { IEditorGroup, IEditorGroupsService } from '../../../services/editor/common/editorGroupsService.js';
-import { ITelemetryService } from '../../../../platform/telemetry/common/telemetry.js';
-import { IThemeService } from '../../../../platform/theme/common/themeService.js';
-import { IStorageService } from '../../../../platform/storage/common/storage.js';
-import { Dimension } from '../../../../base/browser/dom.js';
-import { EditorPaneDescriptor, IEditorPaneRegistry } from '../../../browser/editor.js';
-import { SyncDescriptor } from '../../../../platform/instantiation/common/descriptors.js';
+import { IEditorGroupsService } from '../../../services/editor/common/editorGroupsService.js';
+import { IStorageService, StorageScope, StorageTarget } from '../../../../platform/storage/common/storage.js';
+import { $, append, isAncestor } from '../../../../base/browser/dom.js';
+import { mainWindow } from '../../../../base/browser/window.js';
 import { Action2, registerAction2 } from '../../../../platform/actions/common/actions.js';
-import { Registry } from '../../../../platform/registry/common/platform.js';
 import { ServicesAccessor } from '../../../../editor/browser/editorExtensions.js';
 import { IEditorService } from '../../../services/editor/common/editorService.js';
-import { URI } from '../../../../base/common/uri.js';
 import { Codicon } from '../../../../base/common/codicons.js';
-import { Disposable, DisposableStore, toDisposable } from '../../../../base/common/lifecycle.js';
+import { Disposable, toDisposable } from '../../../../base/common/lifecycle.js';
 import { KeyCode, KeyMod } from '../../../../base/common/keyCodes.js';
 import { KeybindingWeight } from '../../../../platform/keybinding/common/keybindingsRegistry.js';
 import { IContextKeyService, RawContextKey } from '../../../../platform/contextkey/common/contextkey.js';
 import { INotificationService } from '../../../../platform/notification/common/notification.js';
 import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
-import { IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
-import { IWorkbenchLayoutService } from '../../../services/layout/browser/layoutService.js';
+import { IWorkbenchLayoutService, Parts } from '../../../services/layout/browser/layoutService.js';
+import { ILifecycleService, LifecyclePhase } from '../../../services/lifecycle/common/lifecycle.js';
+import { IWorkbenchEnvironmentService } from '../../../services/environment/common/environmentService.js';
+import { IPaneCompositePartService } from '../../../services/panecomposite/browser/panecomposite.js';
+import { ViewContainerLocation } from '../../../common/views.js';
+import { IWorkspaceContextService, WorkbenchState } from '../../../../platform/workspace/common/workspace.js';
+import { FileOperation, IFileService } from '../../../../platform/files/common/files.js';
 
 import { mountCloudAgents } from './react/out/cloud-agents-tsx/index.js';
 import { ICloudAgentService } from './cloudAgentServiceInterface.js';
-import { ORCHESTRA_UI_MODE_SETTING, parseOrchestraUiMode } from './orchestraUiModeTypes.js';
+import { IAgentWorkspaceService } from './agentWorkspaceServiceInterface.js';
 import {
 	CLOUD_AGENTS_NEW_ACTION_ID,
 	CLOUD_AGENTS_OPEN_ACTION_ID,
@@ -57,234 +51,178 @@ import {
 /** 動いているクラウドエージェントがあるか (「すべて止める」の有効 / 無効に使う) */
 const CloudAgentsActiveContext = new RawContextKey<boolean>('orchestra.cloudAgentsActive', false);
 
+/** エージェントの画面に隠れているあいだ、操作もフォーカスも受け付けないようにする VS Code の部品 */
+const COVERED_PARTS = [Parts.ACTIVITYBAR_PART, Parts.SIDEBAR_PART, Parts.EDITOR_PART, Parts.PANEL_PART, Parts.AUXILIARYBAR_PART, Parts.STATUSBAR_PART] as const;
 
-class CloudAgentsInput extends EditorInput {
+/** コードの画面の初期化 (下記 prepareCodeView) を済ませたワークスペースの印 */
+const CODE_VIEW_PREPARED_KEY = 'orchestra.agentWorkspace.codeViewPrepared';
+/** 以前の「クラウドエージェントモード」が、入る前のサイドバー・パネルの表示状態を覚えていたキー */
+const LEGACY_SAVED_LAYOUT_KEY = 'orchestra.ui.cloudMode.savedLayout';
 
-	static readonly ID: string = 'workbench.input.void.cloudAgents';
-
-	static readonly RESOURCE = URI.from({
-		scheme: 'void',
-		path: 'cloud-agents'
-	});
-	readonly resource = CloudAgentsInput.RESOURCE;
-
-	override get typeId(): string {
-		return CloudAgentsInput.ID;
-	}
-
-	override getName(): string {
-		return nls.localize('cloudAgentsInputName', 'クラウドエージェント');
-	}
-
-	override getIcon() {
-		return Codicon.cloud;
-	}
-}
-
-
-class CloudAgentsPane extends EditorPane {
-	static readonly ID = 'workbench.pane.void.cloudAgents';
-
-	constructor(
-		group: IEditorGroup,
-		@ITelemetryService telemetryService: ITelemetryService,
-		@IThemeService themeService: IThemeService,
-		@IStorageService storageService: IStorageService,
-		@IInstantiationService private readonly instantiationService: IInstantiationService,
-		@ICloudAgentService private readonly cloudAgentService: ICloudAgentService,
-	) {
-		super(CloudAgentsPane.ID, group, telemetryService, themeService, storageService);
-	}
-
-	protected createEditor(parent: HTMLElement): void {
-		parent.style.height = '100%';
-		parent.style.width = '100%';
-
-		// 別ウィンドウ (auxiliary window) に移したときも壊れないよう、親の document から作る
-		const container = parent.ownerDocument.createElement('div');
-		container.style.height = '100%';
-		container.style.width = '100%';
-		parent.appendChild(container);
-
-		this.instantiationService.invokeFunction(accessor => {
-			const disposeFn = mountCloudAgents(container, accessor)?.dispose;
-			this._register(toDisposable(() => disposeFn?.()));
-		});
-		this._register(toDisposable(() => this.cloudAgentService.setPaneVisible(false)));
-	}
-
-	protected override setEditorVisible(visible: boolean): void {
-		super.setEditorVisible(visible);
-		// 表示中はポーリングを速くする
-		this.cloudAgentService.setPaneVisible(visible);
-	}
-
-	layout(_dimension: Dimension): void {
-		// React handles its own layout
-	}
-
-	override get minimumWidth() { return 480; }
-}
-
-Registry.as<IEditorPaneRegistry>(EditorExtensions.EditorPane).registerEditorPane(
-	EditorPaneDescriptor.create(CloudAgentsPane, CloudAgentsPane.ID, nls.localize('CloudAgentsPane', "クラウドエージェント")),
-	[new SyncDescriptor(CloudAgentsInput)]
-);
+/** ファイルの移動に伴うタブの差し替えを「ユーザーが開いた」と数えない時間 (ミリ秒) */
+const FILE_MOVE_GRACE_MS = 1000;
 
 
 // ---------------------------------------------------------------------------
-// クラウドエージェントモード: 画面全体をクラウドエージェントの画面にする
+// エージェントの画面: タイトルバーの下を覆う
 // ---------------------------------------------------------------------------
 
-/** 起動中の全画面表示 (クラウドエージェントモードのあいだだけある) */
-let fullscreen: CloudAgentsFullscreen | undefined;
+class AgentWorkspaceHost extends Disposable implements IWorkbenchContribution {
+	static readonly ID = 'workbench.contrib.orchestraAgentWorkspace';
 
-class CloudAgentsFullscreen extends Disposable implements IWorkbenchContribution {
-	static readonly ID = 'workbench.contrib.orchestraCloudAgentsFullscreen';
+	/** タイトルバーの下を覆う画面 */
+	private readonly root: HTMLElement;
 
-	/** タイトルバーの下を覆う画面。クラウドエージェントモードのあいだだけ作る */
-	private root: HTMLElement | undefined;
-	/** エディタ領域に何かを開いて画面を下げているときに出す「クラウドエージェントに戻る」 */
-	private backButton: HTMLElement | undefined;
-	private readonly mounted = this._register(new DisposableStore());
-	private shown = false;
+	/** 復元が終わって、中身 (React) とイベントの監視を始めたか */
+	private started = false;
+	/** エディタが閉じて次のタブが前に出ただけの「開く」を見分けるための印 (同じ処理の中だけ立つ) */
+	private closingEditor = false;
+	private lastFileMoveAt = 0;
 
 	constructor(
-		@IConfigurationService private readonly configurationService: IConfigurationService,
 		@IWorkbenchLayoutService private readonly layoutService: IWorkbenchLayoutService,
 		@IInstantiationService private readonly instantiationService: IInstantiationService,
 		@IEditorService private readonly editorService: IEditorService,
 		@IEditorGroupsService private readonly editorGroupsService: IEditorGroupsService,
 		@ICloudAgentService private readonly cloudAgentService: ICloudAgentService,
+		@IAgentWorkspaceService private readonly agentWorkspaceService: IAgentWorkspaceService,
+		@IPaneCompositePartService private readonly paneCompositeService: IPaneCompositePartService,
+		@IStorageService private readonly storageService: IStorageService,
+		@IWorkspaceContextService private readonly contextService: IWorkspaceContextService,
+		@IFileService private readonly fileService: IFileService,
+		@ILifecycleService lifecycleService: ILifecycleService,
+		@IWorkbenchEnvironmentService environmentService: IWorkbenchEnvironmentService,
 	) {
 		super();
-		fullscreen = this;
-		this._register(toDisposable(() => { if (fullscreen === this) fullscreen = undefined; }));
-		this.sync();
-		this._register(this.configurationService.onDidChangeConfiguration(e => {
-			if (e.affectsConfiguration(ORCHESTRA_UI_MODE_SETTING)) this.sync();
-		}));
+
+		// ファイルを指定して起動したとき (「このアプリで開く」など) は、そのファイルが見えるようにコードの画面から始める
+		if (environmentService.filesToOpenOrCreate?.length || environmentService.filesToDiff?.length || environmentService.filesToMerge?.length) {
+			this.agentWorkspaceService.showCodeView();
+		}
+
+		// 画面そのものは、最初の描画より前に置く (起動時に VS Code の画面が一瞬見えないように)。
+		// 中身 (React) とイベントの監視は、エディタの復元が終わってから (start)
+		// エディタ・サイドバーなどの上、メニュー・クイック入力・通知・ダイアログの下
+		this.root = append(this.layoutService.mainContainer, $('.orchestra-agent-workspace'));
+		Object.assign(this.root.style, {
+			position: 'absolute', left: '0', right: '0', bottom: '0', zIndex: '40',
+			background: 'var(--vscode-sideBar-background)',
+		});
+		this._register(toDisposable(() => this.root.remove()));
+
+		this.applyVisibility(false);
 		// タイトルバーの高さが変わったら (全画面表示・ズームなど) 合わせる
 		this._register(this.layoutService.onDidLayoutMainContainer(() => this.position()));
-		// エディタ領域に何かが開いたら (カンバン・コスト管理・取り込んだ差分など)、それが見えるよう画面を下げる
-		// (既に開いているものを開き直したときは active が変わらないので、開く前のイベントも見る)
-		this._register(this.editorService.onWillOpenEditor(e => {
-			if (this.shown && e.editor.typeId !== CloudAgentsInput.ID) this.hide();
-		}));
-		this._register(this.editorService.onDidActiveEditorChange(() => {
-			const active = this.editorService.activeEditor;
-			if (this.shown && active && active.typeId !== CloudAgentsInput.ID) this.hide();
-		}));
-	}
 
-	get isActive(): boolean { return !!this.root; }
-
-	private isCloudMode(): boolean {
-		return parseOrchestraUiMode(this.configurationService.getValue(ORCHESTRA_UI_MODE_SETTING)) === 'cloud';
-	}
-
-	private sync(): void {
-		if (this.isCloudMode()) {
-			this.create();
-			this.show();
-		} else {
-			this.destroy();
-		}
-	}
-
-	private create(): void {
-		if (this.root) return;
-		const doc = this.layoutService.mainContainer.ownerDocument;
-		const root = doc.createElement('div');
-		root.className = 'orchestra-cloud-agents-fullscreen';
-		// エディタ・サイドバーなどの上、メニュー・クイック入力・通知・ダイアログの下
-		Object.assign(root.style, { position: 'absolute', left: '0', right: '0', bottom: '0', zIndex: '40', display: 'none' });
-		this.layoutService.mainContainer.appendChild(root);
-		this.root = root;
-
-		const back = doc.createElement('button');
-		back.type = 'button';
-		back.textContent = nls.localize('cloudAgentsFullscreen.back', "☁ クラウドエージェントに戻る");
-		Object.assign(back.style, {
-			position: 'absolute', right: '20px', bottom: '20px', zIndex: '40', display: 'none',
-			padding: '8px 14px', borderRadius: '999px', border: '1px solid var(--vscode-contrastBorder, transparent)', cursor: 'pointer',
-			background: 'var(--vscode-button-background)', color: 'var(--vscode-button-foreground)', font: 'inherit', fontSize: '12.5px',
-			boxShadow: '0 4px 14px rgba(0, 0, 0, 0.3)',
+		void lifecycleService.when(LifecyclePhase.Restored).then(() => {
+			if (!this._store.isDisposed) this.start();
 		});
-		back.addEventListener('click', () => this.show());
-		this.layoutService.mainContainer.appendChild(back);
-		this.backButton = back;
+	}
 
-		this.position();
+	private start(): void {
+		this.started = true;
+		// VS Code の部品ができたので、隠れている部品を先に「操作不可」にする (この後の処理がフォーカスを奪わないように)
+		this.applyVisibility(false);
+		this.prepareCodeView();
+
 		this.instantiationService.invokeFunction(accessor => {
-			const disposeFn = mountCloudAgents(root, accessor)?.dispose;
-			this.mounted.add(toDisposable(() => disposeFn?.()));
+			const disposeFn = mountCloudAgents(this.root, accessor)?.dispose;
+			this._register(toDisposable(() => disposeFn?.()));
 		});
-		// 前回タブとして開いていたものは閉じる (同じ画面が 2 つにならないように)
-		for (const { editor, groupId } of this.editorService.findEditors(CloudAgentsInput.RESOURCE)) {
-			void this.editorGroupsService.getGroup(groupId)?.closeEditor(editor);
-		}
+		this._register(toDisposable(() => this.cloudAgentService.setPaneVisible(false)));
+		this._register(this.agentWorkspaceService.onDidChangeState(() => this.applyVisibility(true)));
+
+		// エディタ領域に何かが開いたら (ファイル・設定・カンバン・取り込んだ差分など)、それが見えるようコードの画面を前面に出す。
+		// 「アクティブなエディタが変わった」ではなく「開こうとしている」を見る: 既に開いているものを開き直したときも拾えて、
+		// かつ下の 2 つ (ユーザーが開いたのではないもの) を見分けられるため。
+		this._register(this.editorService.onDidCloseEditor(() => {
+			// エディタが閉じると (エージェントがファイルを消したときなど)、同じ処理の中で次のタブを「開く」。これは数えない
+			this.closingEditor = true;
+			queueMicrotask(() => { this.closingEditor = false; });
+		}));
+		this._register(this.fileService.onDidRunOperation(e => {
+			// ファイルの移動・名前の変更では、開いているタブが新しい場所のものに差し替わる。これも数えない
+			if (e.isOperation(FileOperation.MOVE)) this.lastFileMoveAt = Date.now();
+		}));
+		this._register(this.editorService.onWillOpenEditor(e => {
+			if (!this.agentWorkspaceService.state.agentViewVisible) return;
+			if (this.agentWorkspaceService.isOpeningInBackground || this.closingEditor) return;
+			if (Date.now() - this.lastFileMoveAt < FILE_MOVE_GRACE_MS) return;
+			// 別ウィンドウ (カンバンを別ウィンドウで開いたときなど) に開いたものは、このウィンドウの画面を変えない
+			const group = this.editorGroupsService.getGroup(e.groupId);
+			if (group && group.windowId !== mainWindow.vscodeWindowId) return;
+			this.agentWorkspaceService.showCodeView();
+		}));
 	}
 
-	private destroy(): void {
-		if (!this.root) return;
-		this.mounted.clear();
-		this.root.remove();
-		this.backButton?.remove();
-		this.root = undefined;
-		this.backButton = undefined;
-		this.shown = false;
-		this.cloudAgentService.setPaneVisible(false);
+	/**
+	 * コードの画面を、初めて見たときに使える形にしておく (ワークスペースごとに 1 回)。
+	 * - チャットは以前、右の補助バーにあった。そのビューはもう無いので、補助バーが開いたまま残っていたら閉じる (毎回)
+	 * - 以前の「クラウドエージェントモード」はサイドバーとパネルを閉じていた。フォルダを開いているなら
+	 *   ファイル一覧を出し、入る前にパネルが開いていたならそれも戻す
+	 */
+	private prepareCodeView(): void {
+		try {
+			if (this.layoutService.isVisible(Parts.AUXILIARYBAR_PART) && !this.paneCompositeService.getActivePaneComposite(ViewContainerLocation.AuxiliaryBar)) {
+				this.layoutService.setPartHidden(true, Parts.AUXILIARYBAR_PART);
+			}
+			if (this.storageService.getBoolean(CODE_VIEW_PREPARED_KEY, StorageScope.WORKSPACE, false)) return;
+			this.storageService.store(CODE_VIEW_PREPARED_KEY, true, StorageScope.WORKSPACE, StorageTarget.MACHINE);
+
+			let saved: { panel?: unknown } = {};
+			try {
+				saved = JSON.parse(this.storageService.get(LEGACY_SAVED_LAYOUT_KEY, StorageScope.WORKSPACE, '{}')) ?? {};
+			} catch {
+				saved = {};
+			}
+			this.storageService.remove(LEGACY_SAVED_LAYOUT_KEY, StorageScope.WORKSPACE);
+
+			if (this.contextService.getWorkbenchState() !== WorkbenchState.EMPTY) {
+				this.layoutService.setPartHidden(false, Parts.SIDEBAR_PART);
+			}
+			if (saved.panel === true) {
+				this.layoutService.setPartHidden(false, Parts.PANEL_PART);
+			}
+		} catch (err) {
+			console.warn('[Orchestra] コードの画面の準備に失敗しました', err);
+		}
 	}
 
 	private position(): void {
-		if (!this.root) return;
 		this.root.style.top = `${this.layoutService.mainContainerOffset.top}px`;
 	}
 
-	show(): void {
-		if (!this.root) return;
-		this.position();
-		this.root.style.display = '';
-		if (this.backButton) this.backButton.style.display = 'none';
-		this.shown = true;
-		this.cloudAgentService.setPaneVisible(true);
-	}
+	/**
+	 * エージェントの画面を前面に出す / 下げる。
+	 * moveFocus: 下げたとき、フォーカスがエージェントの画面の中に残っていたらエディタへ移す
+	 * (前面に出したときの入力欄へのフォーカスは React 側が focusRequest を見て行う)
+	 */
+	private applyVisibility(moveFocus: boolean): void {
+		const { agentViewVisible, env } = this.agentWorkspaceService.state;
+		const hadFocus = isAncestor(this.root.ownerDocument.activeElement, this.root);
 
-	private hide(): void {
-		if (!this.root) return;
-		this.root.style.display = 'none';
-		if (this.backButton) this.backButton.style.display = '';
-		this.shown = false;
-		this.cloudAgentService.setPaneVisible(false);
+		this.position();
+		this.root.style.display = agentViewVisible ? '' : 'none';
+
+		// 隠れている VS Code の部品には、フォーカスも操作も渡さない。こうしておかないと、エージェントがファイルを
+		// 消してタブが入れ替わったときなどに、見えていないエディタがフォーカスを取り、入力がそちらへ流れてしまう
+		for (const part of COVERED_PARTS) {
+			this.layoutService.getContainer(mainWindow, part)?.toggleAttribute('inert', agentViewVisible);
+		}
+
+		// クラウドの会話を見ているあいだだけ、一覧の取得を速くする (完了の通知も、見ている会話の分は出さない)。
+		// 起動の途中 (start より前) はサービスを起こさない
+		if (this.started) {
+			this.cloudAgentService.setPaneVisible(agentViewVisible && env === 'cloud');
+		}
+
+		if (moveFocus && !agentViewVisible && hadFocus) {
+			this.editorGroupsService.activeGroup.focus();
+		}
 	}
 }
-registerWorkbenchContribution2(CloudAgentsFullscreen.ID, CloudAgentsFullscreen, WorkbenchPhase.AfterRestored);
-
-
-/**
- * クラウドエージェントモードなら全画面の画面を前面に出す。
- * 上級者モードでは、既に開いていれば前面に出し、なければ今のエディタグループにタブとして開く
- */
-const openCloudAgentsPane = async (accessor: ServicesAccessor): Promise<void> => {
-	if (fullscreen?.isActive) {
-		fullscreen.show();
-		return;
-	}
-	const editorService = accessor.get(IEditorService);
-	const editorGroupService = accessor.get(IEditorGroupsService);
-	const instantiationService = accessor.get(IInstantiationService);
-
-	const openEditors = editorService.findEditors(CloudAgentsInput.RESOURCE);
-	if (openEditors.length !== 0) {
-		const { editor, groupId } = openEditors[0];
-		const group = editorGroupService.getGroup(groupId) ?? editorGroupService.activeGroup;
-		await group.openEditor(editor);
-		group.focus();
-		return;
-	}
-	await editorGroupService.activeGroup.openEditor(instantiationService.createInstance(CloudAgentsInput), { pinned: true });
-};
+// 最初の描画より前に画面を置きたいので BlockRestore (VS Code の部品が作られる前に呼ばれる)
+registerWorkbenchContribution2(AgentWorkspaceHost.ID, AgentWorkspaceHost, WorkbenchPhase.BlockRestore);
 
 
 // ---------------------------------------------------------------------------
@@ -303,13 +241,12 @@ registerAction2(class extends Action2 {
 				weight: KeybindingWeight.WorkbenchContrib,
 				primary: KeyMod.CtrlCmd | KeyMod.Alt | KeyCode.KeyA,
 			},
-			// タイトルバーには出さない: クラウドエージェントモードでは、モード切り替えスイッチの
-			// 「クラウド」側 (今のモード) を押すとこの画面が前面に出る (orchestraModeSwitch.ts)
+			// タイトルバーには出さない: スイッチの「クラウド」(orchestraModeSwitch.ts) が同じことをする
 		});
 	}
 
-	async run(accessor: ServicesAccessor): Promise<void> {
-		await openCloudAgentsPane(accessor);
+	run(accessor: ServicesAccessor): void {
+		accessor.get(IAgentWorkspaceService).reveal({ env: 'cloud' });
 	}
 });
 
@@ -324,10 +261,10 @@ registerAction2(class extends Action2 {
 		});
 	}
 
-	async run(accessor: ServicesAccessor): Promise<void> {
+	run(accessor: ServicesAccessor): void {
 		const cloudAgentService = accessor.get(ICloudAgentService);
-		await openCloudAgentsPane(accessor);
 		cloudAgentService.select(null);
+		accessor.get(IAgentWorkspaceService).reveal({ env: 'cloud' });
 		cloudAgentService.requestFocusForm();
 	}
 });
@@ -356,7 +293,7 @@ registerAction2(class extends Action2 {
 
 
 // ---------------------------------------------------------------------------
-// 起動時: サービスを立ち上げてポーリングを始める (パネルを開いていなくても、完了を通知できるように)。
+// 起動時: サービスを立ち上げてポーリングを始める (クラウドの会話を見ていなくても、完了を通知できるように)。
 // 動いているものがあるかをコンテキストキーに流す。
 // ---------------------------------------------------------------------------
 

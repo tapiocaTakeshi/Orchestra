@@ -6,32 +6,27 @@
 import { KeyCode, KeyMod } from '../../../../base/common/keyCodes.js';
 
 
-import { Action2, MenuId, MenuRegistry, registerAction2 } from '../../../../platform/actions/common/actions.js';
+import { Action2, registerAction2 } from '../../../../platform/actions/common/actions.js';
 import { ServicesAccessor } from '../../../../editor/browser/editorExtensions.js';
 
 import { KeybindingWeight } from '../../../../platform/keybinding/common/keybindingsRegistry.js';
-import { ContextKeyExpr, ContextKeyExpression, IContextKeyService, RawContextKey } from '../../../../platform/contextkey/common/contextkey.js';
 
 import { ICodeEditorService } from '../../../../editor/browser/services/codeEditorService.js';
 import { IRange } from '../../../../editor/common/core/range.js';
-import { VOID_VIEW_CONTAINER_ID, VOID_VIEW_ID } from './sidebarPane.js';
 import { IMetricsService } from '../common/metricsService.js';
 import { CommandsRegistry, ICommandService } from '../../../../platform/commands/common/commands.js';
-import { VOID_OPEN_SETTINGS_ACTION_ID, VOID_TOGGLE_SETTINGS_ACTION_ID } from './voidSettingsPane.js';
-import { ORCHESTRA_CHAT_SHOW_LOGIN_COMMAND_ID, VOID_CTRL_L_ACTION_ID, VOID_TOGGLE_KANBAN_ACTION_ID } from './actionIDs.js';
+import { VOID_OPEN_SETTINGS_ACTION_ID } from './voidSettingsPane.js';
+import { ORCHESTRA_CHAT_SHOW_LOGIN_COMMAND_ID, VOID_CTRL_L_ACTION_ID } from './actionIDs.js';
 import { localize2 } from '../../../../nls.js';
 import { IChatThreadService } from './chatThreadServiceInterface.js';
-import { IViewsService } from '../../../services/views/common/viewsService.js';
-import { Codicon } from '../../../../base/common/codicons.js';
-import { ThemeIcon } from '../../../../base/common/themables.js';
-import { Disposable } from '../../../../base/common/lifecycle.js';
+import { IAgentWorkspaceService } from './agentWorkspaceServiceInterface.js';
 import { IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
 import { IDialogService } from '../../../../platform/dialogs/common/dialogs.js';
 import { IQuickInputService } from '../../../../platform/quickinput/common/quickInput.js';
-import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
 import { IVoidSettingsService } from '../common/voidSettingsService.js';
-import { ORCHESTRA_UI_MODE_SETTING, ORCHESTRA_UI_TOGGLE_MODE_ACTION_ID, parseOrchestraUiMode } from './orchestraUiModeTypes.js';
-import { CLOUD_AGENTS_OPEN_ACTION_ID } from '../common/cloudAgentTypes.js';
+
+// チャット (ローカルのエージェントとの会話) は、以前は右の補助バーのビューだった。今はエージェントの画面
+// (cloudAgentsPane.ts) の中央にあり、ここのコマンドは「その画面を前面に出して、ローカルの会話に渡す」ものになっている。
 
 // ---------- Register commands and keybindings ----------
 
@@ -71,20 +66,18 @@ export const roundRangeToLines = (range: IRange | null | undefined, options: { e
 
 
 
+// ローカルのエージェントの会話を前面に出す。以前は「右のチャットを開く」コマンドで、ID はキーバインドや
+// 他の画面 (カンバンなど) から呼ばれているのでそのまま残してある ('void.openSidebar' も同じ)。
 const VOID_OPEN_SIDEBAR_ACTION_ID = 'void.sidebar.open'
 registerAction2(class extends Action2 {
 	constructor() {
-		super({ id: VOID_OPEN_SIDEBAR_ACTION_ID, title: localize2('voidOpenSidebar', 'Void: Open Sidebar'), f1: true });
+		super({ id: VOID_OPEN_SIDEBAR_ACTION_ID, title: localize2('voidOpenSidebar', 'Orchestra: ローカルのエージェントを開く') });
 	}
-	async run(accessor: ServicesAccessor): Promise<void> {
-		// クラウドエージェントモードではチャットを強制的に隠している (orchestraUiMode.ts) ので開かない
-		if (parseOrchestraUiMode(accessor.get(IConfigurationService).getValue(ORCHESTRA_UI_MODE_SETTING)) === 'cloud') return
-		const viewsService = accessor.get(IViewsService)
-		const chatThreadsService = accessor.get(IChatThreadService)
-		viewsService.openViewContainer(VOID_VIEW_CONTAINER_ID)
-		await chatThreadsService.focusCurrentChat()
+	run(accessor: ServicesAccessor): void {
+		accessor.get(IAgentWorkspaceService).reveal({ env: 'local' })
 	}
 })
+CommandsRegistry.registerCommandAlias('void.openSidebar', VOID_OPEN_SIDEBAR_ACTION_ID)
 
 
 // cmd L
@@ -100,62 +93,57 @@ registerAction2(class extends Action2 {
 			}
 		});
 	}
-	async run(accessor: ServicesAccessor): Promise<void> {
-		// Get services
-		const commandService = accessor.get(ICommandService)
-		const viewsService = accessor.get(IViewsService)
+	run(accessor: ServicesAccessor): void {
 		const metricsService = accessor.get(IMetricsService)
 		const editorService = accessor.get(ICodeEditorService)
 		const chatThreadService = accessor.get(IChatThreadService)
+		const agentWorkspaceService = accessor.get(IAgentWorkspaceService)
 
 		metricsService.capture('Ctrl+L', {})
 
-		// capture selection and model before opening the chat panel
+		// エージェントの画面が前面のときは、入力欄に移るだけ。下に隠れているエディタの選択は拾わない
+		// (見えていないものを、気づかないうちに添付しないように)
+		if (agentWorkspaceService.state.agentViewVisible) {
+			agentWorkspaceService.reveal()
+			return
+		}
+
+		// コードの画面から: 選択範囲 (無ければ今のファイル) をローカルのエージェントに渡して、会話を前面に出す
 		const editor = editorService.getActiveCodeEditor()
 		const model = editor?.getModel()
-		if (!model) return
-
-		const selectionRange = roundRangeToLines(editor?.getSelection(), { emptySelectionBehavior: 'null' })
-
-		// open panel
-		const wasAlreadyOpen = viewsService.isViewContainerVisible(VOID_VIEW_CONTAINER_ID)
-		if (!wasAlreadyOpen) {
-			await commandService.executeCommand(VOID_OPEN_SIDEBAR_ACTION_ID)
+		if (model) {
+			const selectionRange = roundRangeToLines(editor?.getSelection(), { emptySelectionBehavior: 'null' })
+			if (selectionRange) {
+				editor?.setSelection({
+					startLineNumber: selectionRange.startLineNumber,
+					endLineNumber: selectionRange.endLineNumber,
+					startColumn: 1,
+					endColumn: Number.MAX_SAFE_INTEGER
+				})
+				chatThreadService.addNewStagingSelection({
+					type: 'CodeSelection',
+					uri: model.uri,
+					language: model.getLanguageId(),
+					range: [selectionRange.startLineNumber, selectionRange.endLineNumber],
+					state: { wasAddedAsCurrentFile: false },
+				})
+			}
+			else {
+				chatThreadService.addNewStagingSelection({
+					type: 'File',
+					uri: model.uri,
+					language: model.getLanguageId(),
+					state: { wasAddedAsCurrentFile: false },
+				})
+			}
 		}
 
-		// Add selection to chat
-		// add line selection
-		if (selectionRange) {
-			editor?.setSelection({
-				startLineNumber: selectionRange.startLineNumber,
-				endLineNumber: selectionRange.endLineNumber,
-				startColumn: 1,
-				endColumn: Number.MAX_SAFE_INTEGER
-			})
-			chatThreadService.addNewStagingSelection({
-				type: 'CodeSelection',
-				uri: model.uri,
-				language: model.getLanguageId(),
-				range: [selectionRange.startLineNumber, selectionRange.endLineNumber],
-				state: { wasAddedAsCurrentFile: false },
-			})
-		}
-		// add file
-		else {
-			chatThreadService.addNewStagingSelection({
-				type: 'File',
-				uri: model.uri,
-				language: model.getLanguageId(),
-				state: { wasAddedAsCurrentFile: false },
-			})
-		}
-
-		await chatThreadService.focusCurrentChat()
+		agentWorkspaceService.reveal({ env: 'local' })
 	}
 })
 
 
-// New chat keybind + menu button
+// New chat keybind (ローカルの新しいスレッド。入力中の文字と添付は引き継ぐ)
 const VOID_CMD_SHIFT_L_ACTION_ID = 'void.cmdShiftL'
 registerAction2(class extends Action2 {
 	constructor() {
@@ -174,7 +162,11 @@ registerAction2(class extends Action2 {
 		const metricsService = accessor.get(IMetricsService)
 		const chatThreadsService = accessor.get(IChatThreadService)
 		const editorService = accessor.get(ICodeEditorService)
+		const agentWorkspaceService = accessor.get(IAgentWorkspaceService)
 		metricsService.capture('Chat Navigation', { type: 'Start New Chat' })
+
+		// コードの画面から呼ばれたときだけ、エディタの選択範囲を新しいスレッドに渡す (Ctrl+L と同じ理由)
+		const fromCodeView = !agentWorkspaceService.state.agentViewVisible
 
 		// get current selections and value to transfer
 		const oldThreadId = chatThreadsService.state.currentThreadId
@@ -187,7 +179,7 @@ registerAction2(class extends Action2 {
 
 		// open and focus new thread
 		chatThreadsService.openNewThread()
-		await chatThreadsService.focusCurrentChat()
+		agentWorkspaceService.reveal({ env: 'local' })
 
 
 		// set new thread values
@@ -200,6 +192,7 @@ registerAction2(class extends Action2 {
 
 
 		// if has selection, add it
+		if (!fromCodeView) return
 		const editor = editorService.getActiveCodeEditor()
 		const model = editor?.getModel()
 		if (!model) return
@@ -216,117 +209,22 @@ registerAction2(class extends Action2 {
 	}
 })
 
-// History menu button
-const VOID_HISTORY_ACTION_ID = 'void.historyAction'
-registerAction2(class extends Action2 {
-	constructor() {
-		super({
-			id: VOID_HISTORY_ACTION_ID,
-			title: 'View Past Chats',
-			icon: { id: 'history' },
-		});
-	}
-	async run(accessor: ServicesAccessor): Promise<void> {
+// ---------- ログイン・アカウント・テーマ ----------
+// エージェントの画面の一覧の下 (アカウントの行) やログインの案内から呼ばれる。
+// メニューの文言は Orchestra の表示言語 (uiLanguage) に合わせる。
 
-		// do not do anything if there are no messages (without this it clears all of the user's selections if the button is pressed)
-		// TODO the history button should be disabled in this case so we can remove this logic
-		const thread = accessor.get(IChatThreadService).getCurrentThread()
-		if (thread.messages.length === 0) {
-			return;
-		}
-
-		const metricsService = accessor.get(IMetricsService)
-
-		const commandService = accessor.get(ICommandService)
-
-		metricsService.capture('Chat Navigation', { type: 'History' })
-		commandService.executeCommand(VOID_CMD_SHIFT_L_ACTION_ID)
-
-	}
-})
-
-
-// Settings gear
-const VOID_SETTINGS_ACTION_ID = 'void.settingsAction'
-registerAction2(class extends Action2 {
-	constructor() {
-		super({
-			id: VOID_SETTINGS_ACTION_ID,
-			title: `Void's Settings`,
-			icon: { id: 'settings-gear' },
-		});
-	}
-	async run(accessor: ServicesAccessor): Promise<void> {
-		const commandService = accessor.get(ICommandService)
-		commandService.executeCommand(VOID_TOGGLE_SETTINGS_ACTION_ID)
-	}
-})
-
-
-
-// ---------- Chat title bar ----------
-// チャット上部のボタンは、すべてこのタイトルバー 1 段に並べる。以前は React 側にもう 1 段ヘッダーがあり、歯車が 2 つ並んでいた。
-// ツールチップとメニューは Orchestra の表示言語 (uiLanguage) に合わせる。メニューのタイトルは静的なので、日英を両方登録して context key で出し分ける。
-
-const OrchestraLoggedInContext = new RawContextKey<boolean>('orchestraLoggedIn', false)
-const OrchestraUiLanguageContext = new RawContextKey<string>('orchestraUiLanguage', 'ja')
-
-class OrchestraChatTitleContextContribution extends Disposable implements IWorkbenchContribution {
-	static readonly ID = 'workbench.contrib.orchestraChatTitleContext'
-
-	constructor(
-		@IVoidSettingsService voidSettingsService: IVoidSettingsService,
-		@IContextKeyService contextKeyService: IContextKeyService,
-	) {
-		super()
-		const loggedIn = OrchestraLoggedInContext.bindTo(contextKeyService)
-		const language = OrchestraUiLanguageContext.bindTo(contextKeyService)
-		const sync = () => {
-			const { isLoggedIn, uiLanguage } = voidSettingsService.state.globalSettings
-			loggedIn.set(!!isLoggedIn)
-			language.set(uiLanguage ?? 'ja')
-		}
-		sync()
-		this._register(voidSettingsService.onDidChangeState(sync))
-	}
-}
-registerWorkbenchContribution2(OrchestraChatTitleContextContribution.ID, OrchestraChatTitleContextContribution, WorkbenchPhase.AfterRestored)
-
-type ChatTitleText = { ja: string; en: string }
-const CHAT_TITLE_TEXT = {
-	newChat: { ja: '新しいチャット', en: 'New Chat' },
-	history: { ja: '過去のチャット', en: 'Past Chats' },
-	kanban: { ja: 'タスクボード', en: 'Task Board' },
-	cloudAgents: { ja: 'クラウドエージェント (並列実行)', en: 'Cloud Agents (run in parallel)' },
-	logIn: { ja: 'ログイン', en: 'Log In' },
-	account: { ja: 'アカウント', en: 'Account' },
-	settings: { ja: '設定', en: 'Settings' },
-	uiMode: { ja: '表示モードを切り替える (クラウドエージェント / 上級者)', en: 'Switch Display Mode (Cloud Agent / Pro)' },
-	themeLight: { ja: 'テーマ: ライト', en: 'Theme: Light' },
-	themeDark: { ja: 'テーマ: ダーク', en: 'Theme: Dark' },
-	themeSunRed: { ja: 'テーマ: サンレッド', en: 'Theme: Sun Red' },
+type AccountText = { ja: string; en: string }
+const ACCOUNT_TEXT = {
 	signedInAs: { ja: '{email} でログイン中', en: 'Signed in as {email}' },
 	signOutItem: { ja: 'サインアウト…', en: 'Sign Out…' },
 	signOutConfirm: { ja: 'Orchestra からサインアウトしますか？', en: 'Sign out of Orchestra?' },
-	signOutConfirmDetail: { ja: 'チャットを使うには、もう一度ログインが必要です。', en: 'You will need to log in again to use the chat.' },
+	signOutConfirmDetail: { ja: 'エージェントを使うには、もう一度ログインが必要です。', en: 'You will need to log in again to use the agents.' },
 	signOut: { ja: 'サインアウト', en: 'Sign Out' },
 	cancel: { ja: 'キャンセル', en: 'Cancel' },
-} satisfies Record<string, ChatTitleText>
+} satisfies Record<string, AccountText>
 
-const chatTitleLanguage = (voidSettingsService: IVoidSettingsService): keyof ChatTitleText =>
+const accountLanguage = (voidSettingsService: IVoidSettingsService): keyof AccountText =>
 	voidSettingsService.state.globalSettings.uiLanguage === 'en' ? 'en' : 'ja'
-
-const inChatView = ContextKeyExpr.equals('view', VOID_VIEW_ID)
-const appendChatTitleItem = (id: string, text: ChatTitleText, options: { group: string; order: number; icon?: ThemeIcon; when?: ContextKeyExpression; toggled?: ContextKeyExpression }) => {
-	for (const [language, languageWhen] of [['ja', OrchestraUiLanguageContext.notEqualsTo('en')], ['en', OrchestraUiLanguageContext.isEqualTo('en')]] as const) {
-		MenuRegistry.appendMenuItem(MenuId.ViewTitle, {
-			command: { id, title: text[language], icon: options.icon, toggled: options.toggled },
-			group: options.group,
-			order: options.order,
-			when: ContextKeyExpr.and(inChatView, languageWhen, options.when),
-		})
-	}
-}
 
 const ORCHESTRA_CHAT_LOG_IN_ACTION_ID = 'orchestra.chat.logIn'
 registerAction2(class extends Action2 {
@@ -334,10 +232,9 @@ registerAction2(class extends Action2 {
 		super({ id: ORCHESTRA_CHAT_LOG_IN_ACTION_ID, title: localize2('orchestraChatLogIn', 'Orchestra: ログイン') })
 	}
 	async run(accessor: ServicesAccessor): Promise<void> {
-		const viewsService = accessor.get(IViewsService)
 		const commandService = accessor.get(ICommandService)
-		await viewsService.openViewContainer(VOID_VIEW_CONTAINER_ID)
-		// ログイン画面はサイドバーの中に出す。サイドバーがまだ描画されていなければ、ログインボタンのある設定画面を開く。
+		accessor.get(IAgentWorkspaceService).reveal({ focus: false })
+		// ログイン画面はエージェントの画面の中に出す。まだ描画されていなければ (起動直後)、ログインボタンのある設定画面を開く。
 		if (CommandsRegistry.getCommand(ORCHESTRA_CHAT_SHOW_LOGIN_COMMAND_ID)) {
 			await commandService.executeCommand(ORCHESTRA_CHAT_SHOW_LOGIN_COMMAND_ID)
 		} else {
@@ -355,8 +252,8 @@ registerAction2(class extends Action2 {
 		const voidSettingsService = accessor.get(IVoidSettingsService)
 		const quickInputService = accessor.get(IQuickInputService)
 		const dialogService = accessor.get(IDialogService)
-		const language = chatTitleLanguage(voidSettingsService)
-		const text = (key: keyof typeof CHAT_TITLE_TEXT) => CHAT_TITLE_TEXT[key][language]
+		const language = accountLanguage(voidSettingsService)
+		const text = (key: keyof typeof ACCOUNT_TEXT) => ACCOUNT_TEXT[key][language]
 
 		const email = voidSettingsService.state.globalSettings.divisionUserEmail || 'Orchestra'
 		const picked = await quickInputService.pick(
@@ -384,9 +281,9 @@ registerAction2(class extends Action2 {
 })
 
 const ORCHESTRA_THEMES = [
-	{ id: 'orchestra.theme.light', themeName: 'Orchestra Light', text: CHAT_TITLE_TEXT.themeLight },
-	{ id: 'orchestra.theme.dark', themeName: 'Orchestra Dark', text: CHAT_TITLE_TEXT.themeDark },
-	{ id: 'orchestra.theme.sunRed', themeName: 'Sun Red', text: CHAT_TITLE_TEXT.themeSunRed },
+	{ id: 'orchestra.theme.light', themeName: 'Orchestra Light' },
+	{ id: 'orchestra.theme.dark', themeName: 'Orchestra Dark' },
+	{ id: 'orchestra.theme.sunRed', themeName: 'Sun Red' },
 ]
 for (const { id, themeName } of ORCHESTRA_THEMES) {
 	registerAction2(class extends Action2 {
@@ -398,19 +295,6 @@ for (const { id, themeName } of ORCHESTRA_THEMES) {
 		}
 	})
 }
-
-// よく使うものはアイコンで並べ、たまにしか使わないもの (表示モード・テーマ) は「…」メニューに入れる
-appendChatTitleItem(VOID_CMD_SHIFT_L_ACTION_ID, CHAT_TITLE_TEXT.newChat, { group: 'navigation', order: 1, icon: Codicon.add })
-appendChatTitleItem(VOID_HISTORY_ACTION_ID, CHAT_TITLE_TEXT.history, { group: 'navigation', order: 2, icon: Codicon.history })
-appendChatTitleItem(VOID_TOGGLE_KANBAN_ACTION_ID, CHAT_TITLE_TEXT.kanban, { group: 'navigation', order: 3, icon: Codicon.checklist })
-appendChatTitleItem(CLOUD_AGENTS_OPEN_ACTION_ID, CHAT_TITLE_TEXT.cloudAgents, { group: 'navigation', order: 3.5, icon: Codicon.cloud })
-appendChatTitleItem(ORCHESTRA_CHAT_LOG_IN_ACTION_ID, CHAT_TITLE_TEXT.logIn, { group: 'navigation', order: 4, icon: Codicon.signIn, when: OrchestraLoggedInContext.negate() })
-appendChatTitleItem(ORCHESTRA_CHAT_ACCOUNT_ACTION_ID, CHAT_TITLE_TEXT.account, { group: 'navigation', order: 4, icon: Codicon.account, when: OrchestraLoggedInContext })
-appendChatTitleItem(VOID_SETTINGS_ACTION_ID, CHAT_TITLE_TEXT.settings, { group: 'navigation', order: 5, icon: Codicon.settingsGear })
-appendChatTitleItem(ORCHESTRA_UI_TOGGLE_MODE_ACTION_ID, CHAT_TITLE_TEXT.uiMode, { group: '1_view', order: 1 })
-ORCHESTRA_THEMES.forEach(({ id, themeName, text }, i) => {
-	appendChatTitleItem(id, text, { group: '2_theme', order: i + 1, toggled: ContextKeyExpr.equals('config.workbench.colorTheme', themeName) })
-})
 
 
 

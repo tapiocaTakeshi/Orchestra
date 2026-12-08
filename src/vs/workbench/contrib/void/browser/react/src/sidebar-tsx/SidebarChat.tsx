@@ -4,13 +4,12 @@
  *--------------------------------------------------------------------------------------*/
 
 import React, { ButtonHTMLAttributes, FormEvent, FormHTMLAttributes, Fragment, KeyboardEvent, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import './sidebar-chat-modern.css'
-// `.void-sidebar-modern` をサイドバーのルート要素に付与すると、
-// sidebar-chat-modern.css の Modern+Minimal スタイルが有効化されます。
-import './sidebar-chat-redesign.css';
 
+// このファイルは、エージェントの画面 (cloud-agents-tsx/CloudAgentsPanel.tsx) の中央の列のうち、実行環境がローカルのときの中身
+// (会話と入力欄)。左のスレッド一覧・右の変更・ログイン画面・更新のお知らせは外側 (シェル) が持つ。
+// クラウドの会話と見た目をそろえるための寸法と部品は cloud-agents-tsx/shared.tsx にある。
 
-import { useAccessor, useChatThreadsState, useChatThreadsStreamState, useSettingsState, useActiveURI, useCommandBarState, useFullChatThreadsStreamState, useDivisionProjects, useDivisionProjectConfig, useIsDark, useOrchestraUpdateState, useOrchestraUiMode } from '../util/services.js';
+import { useAccessor, useChatThreadsState, useChatThreadsStreamState, useSettingsState, useActiveURI, useCommandBarState, useFullChatThreadsStreamState, useDivisionProjects, useDivisionProjectConfig, useIsDark, useOrchestraUpdateState, useAgentWorkspaceState } from '../util/services.js';
 import { TranslationKey, useTranslation } from '../util/i18n.js';
 import { AiLoading } from '../util/AiLoading.js';
 import { autoUpdate, flip, FloatingPortal, offset, shift, size, useFloating } from '@floating-ui/react';
@@ -24,15 +23,14 @@ import { ErrorDisplay } from './ErrorDisplay.js';
 import { BlockCode, TextAreaFns, VoidCustomDropdownBox, VoidInputBox2, VoidSlider, VoidSwitch, VoidDiffEditor } from '../util/inputs.js';
 import { AutoRouting } from '../void-settings-tsx/AutoRouting.js';
 import { ModelDropdown, } from '../void-settings-tsx/ModelDropdown.js';
-import { PastThreadsList } from './SidebarThreadSelector.js';
-import { ORCHESTRA_CHAT_SHOW_LOGIN_COMMAND_ID, VOID_CTRL_L_ACTION_ID } from '../../../actionIDs.js';
+import { ORCHESTRA_CHAT_SHOW_LOGIN_COMMAND_ID } from '../../../actionIDs.js';
 import { VOID_OPEN_SETTINGS_ACTION_ID } from '../../../voidSettingsPane.js';
 // import { VOID_OPEN_ROLE_OUTPUT_ACTION_ID } from '../../../roleOutputPane.js';
 import { AgentRole, ChatMode, displayInfoOfProviderName, contextTags, contextTagGroups, FeatureName, isFeatureNameDisabled, RoleAssignment } from '../../../../../../../workbench/contrib/void/common/voidSettingsTypes.js';
-import { CommandsRegistry, ICommandService } from '../../../../../../../platform/commands/common/commands.js';
+import { ICommandService } from '../../../../../../../platform/commands/common/commands.js';
 import { WarningBox } from '../void-settings-tsx/WarningBox.js';
 import { getModelCapabilities, getIsReasoningEnabledState } from '../../../../common/modelCapabilities.js';
-import { AlertTriangle, File, Ban, Check, ChevronDown, ChevronRight, Dot, FileIcon, Pencil, Undo, Undo2, X, Flag, Copy as CopyIcon, Info, CirclePlus, Ellipsis, CircleEllipsis, Folder, ALargeSmall, TypeOutline, Text, Image as ImageIcon, Paperclip, Palette, Blocks, SendHorizontal, Code, Package, RotateCcw, Loader2, ListPlus, Sun, Moon, Flame, ClipboardCheck, CornerUpLeft, CheckCircle2, Circle, CircleDot, Download as DownloadIcon, ExternalLink as ExternalLinkIcon, Bot, SlidersHorizontal, Coins, Repeat, LogIn } from 'lucide-react';
+import { AlertTriangle, File, Ban, Check, ChevronDown, ChevronRight, Dot, FileIcon, Pencil, Undo, Undo2, X, Flag, Copy as CopyIcon, Info, CirclePlus, Ellipsis, CircleEllipsis, Folder, ALargeSmall, TypeOutline, Text, Image as ImageIcon, Paperclip, Palette, Blocks, SendHorizontal, Code, Package, RotateCcw, Loader2, ListPlus, Sun, Moon, Flame, ClipboardCheck, CornerUpLeft, CheckCircle2, Circle, CircleDot, Download as DownloadIcon, ExternalLink as ExternalLinkIcon, Coins, Repeat, LogIn } from 'lucide-react';
 import { ChatMessage, CheckpointEntry, StagingSelectionItem, ToolMessage } from '../../../../common/chatThreadServiceTypes.js';
 import { WorkflowReview } from '../workflow-tsx/WorkflowReview.js';
 import { approvalTypeOfBuiltinToolName, ApplyPatchFileResult, BuiltinToolCallParams, BuiltinToolName, ToolName, LintErrorItem, ToolApprovalType, toolApprovalTypes } from '../../../../common/toolsServiceTypes.js';
@@ -49,11 +47,11 @@ import { ToolApprovalTypeSwitch } from '../void-settings-tsx/Settings.js';
 
 import { persistentTerminalNameOfId } from '../../../terminalToolService.js';
 import { removeMCPToolNamePrefix } from '../../../../common/mcpServiceTypes.js';
-import { LoginScreen } from '../void-login-tsx/LoginScreen.js';
 import { ButtonVoiceInput } from '../util/VoiceInput.js';
 import { appendVoiceTranscript } from '../../../../common/voiceInput.js';
 import { ReadAloudButton } from '../util/ReadAloud.js';
 import { StorageScope, StorageTarget } from '../../../../../../../platform/storage/common/storage.js';
+import { C, COLUMN_MAX_WIDTH, NewThreadHero, newThreadColumnStyle, newThreadPageStyle } from '../cloud-agents-tsx/shared.js';
 
 
 
@@ -342,7 +340,8 @@ const ChatModeDropdown = ({ className }: { className: string }) => {
 
 }
 
-const DivisionProjectDropdown = ({ className }: { className: string }) => {
+// title を渡すと、ラベルの代わりにツールチップで「プロジェクト」と示す (何も出さないときは枠も出さない)
+const DivisionProjectDropdown = ({ className, title }: { className: string, title?: string }) => {
 	const accessor = useAccessor()
 	const projects = useDivisionProjects()
 	const activeConfig = useDivisionProjectConfig()
@@ -361,7 +360,7 @@ const DivisionProjectDropdown = ({ className }: { className: string }) => {
 	if (!isDivision || projects.length === 0) return null
 	const selectedProject = activeConfig ?? projects[0]
 
-	return (
+	const dropdown = (
 		<VoidCustomDropdownBox
 			className={className}
 			options={projects || []}
@@ -373,6 +372,7 @@ const DivisionProjectDropdown = ({ className }: { className: string }) => {
 			getOptionsEqual={(a, b) => a.projectId === b.projectId}
 		/>
 	)
+	return title ? <span className='inline-flex items-center' title={title}>{dropdown}</span> : dropdown
 }
 
 
@@ -401,10 +401,15 @@ interface VoidChatAreaProps {
 
 	// UI customization
 	className?: string;
-	showModelDropdown?: boolean;
-	// showModelDropdown=false のとき、モデル選択の代わりに左下へ置くもの (エージェントモードの「モデルなどの設定」ボタンなど)
-	leftSlot?: React.ReactNode;
-	// 下段のモデル選択の隣に並べる小さな操作 (コスト調整・ループの進め方など)。入力欄を 2 段に収めるため、専用の行は作らない。
+	/**
+	 * エージェントの画面の入力欄 (メインの入力欄) だけが 'workspace' を渡す。
+	 * 外枠をクラウドの入力欄と同じ oca-composer-shell にし、下段の操作を区切り線なしの 1 行 (入りきらなければ折り返す) に並べる。
+	 * 渡さないもの (Ctrl+K・過去のメッセージの編集) は従来の見た目のまま。
+	 */
+	shell?: 'workspace';
+	// shell='workspace' の下段の先頭に置くもの (実行環境のスイッチ)
+	leadSlot?: React.ReactNode;
+	// 下段のモデル選択の隣に並べる小さな操作 (コスト調整・残りコンテキスト)。入力欄を 2 段に収めるため、専用の行は作らない。
 	toolbarSlot?: React.ReactNode;
 	showSelections?: boolean;
 	showProspectiveSelections?: boolean;
@@ -443,8 +448,8 @@ export const VoidChatArea: React.FC<VoidChatAreaProps> = ({
 	isAwaitingUser = false,
 	isDisabled = false,
 	className = '',
-	showModelDropdown = true,
-	leftSlot,
+	shell,
+	leadSlot,
 	toolbarSlot,
 	showSelections = false,
 	showProspectiveSelections = false,
@@ -461,8 +466,7 @@ export const VoidChatArea: React.FC<VoidChatAreaProps> = ({
 	const fileInputRef = useRef<HTMLInputElement>(null)
 	const [isDragOver, setIsDragOver] = useState(false)
 
-	// エージェントモードではチャットモードの選択肢を出さない (常に 'agent')
-	const uiMode = useOrchestraUiMode()
+	const isWorkspace = shell === 'workspace'
 	const autoRoutingOn = !!useSettingsState().globalSettings.divisionAutoRouting
 
 	const handleFiles = useCallback((files: FileList | null) => {
@@ -610,21 +614,19 @@ export const VoidChatArea: React.FC<VoidChatAreaProps> = ({
 	return (
 		<div
 			ref={divRef}
+			// クラス名は className= の中に直接書いた文字列だけが void- 付きに変換される。
+			// oca-composer-shell (枠・角丸・背景・影) もここに直接書く。
 			className={`
 				gap-x-1
-                flex flex-col p-2 relative input text-left shrink-0
-                rounded-xl
-                bg-gradient-to-b from-void-bg-1 to-[color-mix(in_srgb,var(--void-bg-1)_92%,var(--vscode-focusBorder)_8%)]
-				backdrop-blur-sm
-				transition-all duration-300 ease-out
-				border border-void-border-3
-				focus-within:border-[color-mix(in_srgb,var(--vscode-focusBorder)_60%,var(--void-border-1)_40%)]
-				focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--vscode-focusBorder)_15%,transparent),0_8px_24px_-8px_rgba(0,0,0,0.4)]
-				hover:border-void-border-1
+                flex flex-col relative input text-left shrink-0
 				max-h-[80vh] overflow-y-auto
-				${isDragOver ? '!border-blue-400 bg-blue-500/10 shadow-[0_0_0_3px_rgba(59,130,246,0.2)]' : ''}
+				${isWorkspace
+					? 'oca-composer-shell'
+					: 'p-2 rounded-xl bg-gradient-to-b from-void-bg-1 to-[color-mix(in_srgb,var(--void-bg-1)_92%,var(--vscode-focusBorder)_8%)] backdrop-blur-sm transition-all duration-300 ease-out border border-void-border-3 focus-within:border-[color-mix(in_srgb,var(--vscode-focusBorder)_60%,var(--void-border-1)_40%)] focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--vscode-focusBorder)_15%,transparent),0_8px_24px_-8px_rgba(0,0,0,0.4)] hover:border-void-border-1'}
+				${isDragOver && !isWorkspace ? '!border-blue-400 bg-blue-500/10 shadow-[0_0_0_3px_rgba(59,130,246,0.2)]' : ''}
                 ${className}
             `}
+			style={isWorkspace ? { padding: '10px 10px 8px', ...(isDragOver ? { borderColor: C.focus } : {}) } : undefined}
 			onClick={(e) => {
 				onClickAnywhere?.()
 			}}
@@ -634,14 +636,22 @@ export const VoidChatArea: React.FC<VoidChatAreaProps> = ({
 			onDrop={onDrop}
 		>
 			{/* Drag & drop overlay */}
-			{isDragOver && (
+			{isDragOver && (isWorkspace ? (
+				<div
+					className='absolute inset-0 z-10 flex items-center justify-center gap-2 pointer-events-none'
+					style={{ borderRadius: '15px', background: 'color-mix(in srgb, var(--void-bg-1) 88%, transparent)', color: C.fg, fontSize: '12.5px' }}
+				>
+					<Paperclip size={14} />
+					{tUI('chat.dropFiles')}
+				</div>
+			) : (
 				<div className='absolute inset-0 z-10 flex items-center justify-center bg-gradient-to-br from-blue-500/15 to-blue-600/10 backdrop-blur-[2px] border-2 border-dashed border-blue-400 rounded-lg pointer-events-none animate-in fade-in duration-150'>
 					<div className='flex items-center gap-2 text-blue-200 text-sm font-semibold px-3 py-1.5 bg-blue-500/20 rounded-full border border-blue-400/40 shadow-lg'>
 						<Paperclip size={16} className='animate-pulse' />
 						{tUI('chat.dropFiles')}
 					</div>
 				</div>
-			)}
+			))}
 
 			{/* Selections section */}
 			{showSelections && selections && setSelections && (
@@ -684,22 +694,41 @@ export const VoidChatArea: React.FC<VoidChatAreaProps> = ({
 
 			{/* Bottom row */}
 			<div
-				className='flex flex-row justify-between items-end gap-1 pt-1.5 mt-1.5'
-				style={{ borderTop: '1px solid color-mix(in srgb, var(--void-border-2) 60%, transparent)' }}
+				className={`flex flex-row justify-between items-end ${isWorkspace ? 'gap-2 pt-1' : 'gap-1 pt-1.5 mt-1.5'}`}
+				// メインの入力欄では下段の上に区切り線を引かない (クラウドの入力欄と同じ)
+				style={isWorkspace ? undefined : { borderTop: '1px solid color-mix(in srgb, var(--void-border-2) 60%, transparent)' }}
 			>
-				{!showModelDropdown && (
-					<div className='flex items-center flex-wrap gap-0.5 min-w-0 flex-1'>
-						{leftSlot}
+				{isWorkspace ? (
+					// 操作は 1 行に並べ、入りきらなければ折り返す。「プロジェクト」「モデル」のラベルはツールチップにして場所を取らない。
+					// 思考の強さは、選んだモデルが対応しているときだけ同じ行の末尾に出る (出ないときに空の行を残さない)。
+					<div className='flex items-center flex-wrap gap-x-1 gap-y-1 min-w-0 flex-1 text-nowrap'>
+						{leadSlot}
+						{featureName === 'Chat' && (
+							<span className='inline-flex items-center' title={tUI('workspace.chat.mode')}>
+								<ChatModeDropdown className='text-[11.5px] text-void-fg-3 hover:text-void-fg-1 rounded-md px-1.5 py-[3px] hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)] transition-colors' />
+							</span>
+						)}
+						{featureName === 'Chat' && (
+							<DivisionProjectDropdown
+								title={tUI('chat.project')}
+								className='text-[11.5px] text-void-fg-3 hover:text-void-fg-1 rounded-md px-1.5 py-[3px] max-w-[180px] hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)] transition-colors'
+							/>
+						)}
+						<span className='inline-flex items-center min-w-0' title={tUI('chat.model')}>
+							{/* コスト調整が有効なら、モデルはステップごとに自動で選ばれる */}
+							{featureName === 'Chat' && autoRoutingOn
+								? <span className='text-[11.5px] text-void-fg-3 px-1.5 py-[3px]' title={tUI('chat.model.autoByCost.hint')}>{tUI('chat.model.autoByCost')}</span>
+								: <ModelDropdown featureName={featureName} className='text-[11.5px] text-void-fg-3 hover:text-void-fg-1 rounded-md px-1.5 py-[3px] max-w-[220px] hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)] transition-colors' />}
+						</span>
 						{toolbarSlot}
+						<ReasoningOptionSlider featureName={featureName} />
 					</div>
-				)}
-				{showModelDropdown && (
+				) : (
 					<div className='flex flex-col gap-y-1 min-w-0 flex-1'>
 						<ReasoningOptionSlider featureName={featureName} />
 
 						<div className='flex items-center flex-wrap gap-x-2 gap-y-1 text-nowrap '>
-							{/* エージェントモードではチャットモードは常に「エージェント」なので選ばせない (上級者モードでは従来どおり) */}
-							{featureName === 'Chat' && uiMode === 'pro' && <ChatModeDropdown className='text-xs text-void-fg-3 bg-void-bg-1 border border-void-border-2 rounded py-0.5 px-1' />}
+							{featureName === 'Chat' && <ChatModeDropdown className='text-xs text-void-fg-3 bg-void-bg-1 border border-void-border-2 rounded py-0.5 px-1' />}
 							{featureName === 'Chat' && (
 								<div className='flex items-center gap-1'>
 									<span className='text-void-fg-4 text-[10px] pointer-events-none'>{tUI('chat.project')}</span>
@@ -718,16 +747,19 @@ export const VoidChatArea: React.FC<VoidChatAreaProps> = ({
 					</div>
 				)}
 
-				<div className="flex items-center gap-2 shrink-0">
+				<div className={`flex items-center shrink-0 ${isWorkspace ? 'gap-1' : 'gap-2'}`}>
 
-					{/* Voice input button */}
-					{onVoiceTranscript && <ButtonVoiceInput onTranscript={onVoiceTranscript} />}
+					{/* Voice input button (メインの入力欄では送信ボタンと同じ 28px の丸にそろえる) */}
+					{onVoiceTranscript && <ButtonVoiceInput
+						onTranscript={onVoiceTranscript}
+						className={isWorkspace ? 'p-1.5 rounded-full cursor-pointer text-void-fg-3 hover:text-void-fg-1 hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)] transition-colors duration-150' : undefined}
+					/>}
 
 					{/* Attachment button */}
 					{showSelections && (
 						<button
 							type='button'
-							className='p-1 rounded cursor-pointer text-void-fg-3 hover:text-void-fg-1 hover:bg-void-bg-2 transition-colors duration-150'
+							className={`cursor-pointer text-void-fg-3 hover:text-void-fg-1 transition-colors duration-150 ${isWorkspace ? 'p-1.5 rounded-full hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)]' : 'p-1 rounded hover:bg-void-bg-2'}`}
 							onClick={() => fileInputRef.current?.click()}
 							data-tooltip-id='void-tooltip'
 							data-tooltip-content={tUI('chat.attachImage')}
@@ -754,14 +786,16 @@ export const VoidChatArea: React.FC<VoidChatAreaProps> = ({
 									<ButtonQueueAdd
 										onClick={onQueue}
 										disabled={isDisabled}
+										shell={shell}
 									/>
 								)}
-								{isAwaitingUser ? <AwaitingUserBadge /> : <ButtonStop onClick={onAbort} />}
+								{isAwaitingUser ? <AwaitingUserBadge /> : <ButtonStop onClick={onAbort} shell={shell} />}
 							</>
 						) : (
 							<ButtonSubmit
 								onClick={onSubmit}
 								disabled={isDisabled}
+								shell={shell}
 							/>
 						)
 					)}
@@ -776,25 +810,33 @@ export const VoidChatArea: React.FC<VoidChatAreaProps> = ({
 
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement>
+// shell='workspace' はエージェントの画面の入力欄用: 28px の丸で、影やホバー時の拡大は付けない (クラウドの入力欄と同じ)。
+// 渡さなければ従来の 22px (Ctrl+K など)。
+type ShellProp = { shell?: 'workspace' }
 const DEFAULT_BUTTON_SIZE = 22;
 // 送信・停止ボタンは文字色と背景色を反転させた丸にする。白で固定するとライトテーマで背景に埋もれるため、テーマの色から作る。
-export const ButtonSubmit = ({ className, disabled, ...props }: ButtonProps & Required<Pick<ButtonProps, 'disabled'>>) => {
+export const ButtonSubmit = ({ className, disabled, shell, ...props }: ButtonProps & Required<Pick<ButtonProps, 'disabled'>> & ShellProp) => {
 	const { t: tUI } = useTranslation()
+	const isWorkspace = shell === 'workspace'
 	return <button
 		type='button'
 		className={`rounded-full flex-shrink-0 flex-grow-0 flex items-center justify-center
-			transition-all duration-200 ease-out
+			${isWorkspace ? 'w-7 h-7 transition-opacity duration-150' : 'transition-all duration-200 ease-out'}
 			${disabled
 				? 'bg-[color-mix(in_srgb,var(--void-fg-1)_12%,transparent)] text-void-fg-3 cursor-default'
-				: 'bg-void-fg-1 text-void-bg-1 cursor-pointer shadow-[0_2px_8px_color-mix(in_srgb,var(--void-fg-1)_25%,transparent)] hover:shadow-[0_4px_14px_color-mix(in_srgb,var(--void-fg-1)_40%,transparent)] hover:scale-[1.06] active:scale-95'
+				: isWorkspace
+					? 'bg-void-fg-1 text-void-bg-1 cursor-pointer hover:opacity-85'
+					: 'bg-void-fg-1 text-void-bg-1 cursor-pointer shadow-[0_2px_8px_color-mix(in_srgb,var(--void-fg-1)_25%,transparent)] hover:shadow-[0_4px_14px_color-mix(in_srgb,var(--void-fg-1)_40%,transparent)] hover:scale-[1.06] active:scale-95'
 			}
-			${className}
+			${className ?? ''}
 		`}
 		aria-label={tUI('chat.send')}
 		aria-disabled={disabled}
 		{...props}
 	>
-		<IconArrowUp size={DEFAULT_BUTTON_SIZE} className="stroke-[2] p-[2px]" />
+		{isWorkspace
+			? <IconArrowUp size={18} />
+			: <IconArrowUp size={DEFAULT_BUTTON_SIZE} className="stroke-[2] p-[2px]" />}
 	</button>
 }
 
@@ -809,17 +851,17 @@ const AwaitingUserBadge = () => {
 	)
 }
 
-export const ButtonStop = ({ className, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) => {
+export const ButtonStop = ({ className, shell, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & ShellProp) => {
 	const { t: tUI } = useTranslation()
+	const isWorkspace = shell === 'workspace'
 	return <button
 		className={`rounded-full flex-shrink-0 flex-grow-0 cursor-pointer flex items-center justify-center
 			bg-void-fg-1 text-void-bg-1
-			shadow-[0_2px_8px_color-mix(in_srgb,var(--void-fg-1)_25%,transparent)]
-			hover:shadow-[0_4px_14px_color-mix(in_srgb,var(--void-fg-1)_40%,transparent)]
-			hover:scale-[1.06] active:scale-95
-			transition-all duration-200 ease-out
 			relative
-			${className}
+			${isWorkspace
+				? 'w-7 h-7 hover:opacity-85 transition-opacity duration-150'
+				: 'shadow-[0_2px_8px_color-mix(in_srgb,var(--void-fg-1)_25%,transparent)] hover:shadow-[0_4px_14px_color-mix(in_srgb,var(--void-fg-1)_40%,transparent)] hover:scale-[1.06] active:scale-95 transition-all duration-200 ease-out'}
+			${className ?? ''}
 		`}
 		type='button'
 		aria-label={tUI('chat.stop')}
@@ -828,23 +870,27 @@ export const ButtonStop = ({ className, ...props }: ButtonHTMLAttributes<HTMLBut
 		data-tooltip-place='top'
 		{...props}
 	>
-		<IconSquare size={DEFAULT_BUTTON_SIZE} className="stroke-[3] p-[7px] relative z-10" />
+		{isWorkspace
+			? <IconSquare size={10} />
+			: <IconSquare size={DEFAULT_BUTTON_SIZE} className="stroke-[3] p-[7px] relative z-10" />}
 	</button>
 }
 
 // 「キューに追加」ボタン。 ストリーミング中だけ Stop と並んで表示される。
 // 見た目は ButtonSubmit と区別したいので、白い丸ではなく枠線+リスト追加アイコンの中性的なボタンにする。
-export const ButtonQueueAdd = ({ className, disabled, ...props }: ButtonProps & Required<Pick<ButtonProps, 'disabled'>>) => {
+export const ButtonQueueAdd = ({ className, disabled, shell, ...props }: ButtonProps & Required<Pick<ButtonProps, 'disabled'>> & ShellProp) => {
 	const { t: tUI } = useTranslation()
+	const isWorkspace = shell === 'workspace'
 	return <button
 		type='button'
 		className={`rounded-full flex-shrink-0 flex-grow-0 flex items-center justify-center
-			w-[22px] h-[22px]
-			transition-all duration-150
+			${isWorkspace ? 'w-7 h-7 transition-colors duration-150' : 'w-[22px] h-[22px] transition-all duration-150'}
 			border
 			${disabled
 				? 'border-void-border-2 text-void-fg-4 opacity-50 cursor-default'
-				: 'border-void-border-1 text-void-fg-1 bg-void-bg-2 hover:bg-void-bg-3 cursor-pointer hover:scale-[1.06] active:scale-95'
+				: isWorkspace
+					? 'border-void-border-2 text-void-fg-2 hover:text-void-fg-1 hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)] cursor-pointer'
+					: 'border-void-border-1 text-void-fg-1 bg-void-bg-2 hover:bg-void-bg-3 cursor-pointer hover:scale-[1.06] active:scale-95'
 			}
 			${className ?? ''}
 		`}
@@ -900,7 +946,9 @@ const scrollToBottom = (divRef: { current: HTMLElement | null }) => {
 
 
 
-const ScrollToBottomContainer = ({ children, className, style, scrollContainerRef, followKey }: { children: React.ReactNode, className?: string, style?: React.CSSProperties, scrollContainerRef: React.MutableRefObject<HTMLDivElement | null>, followKey?: string | number }) => {
+// style は外側の枠に、className はスクロールする要素に、contentStyle はその中身に付く。
+// 列の最大幅は contentStyle で付ける (スクロールする要素に付けると、スクロールバーが画面の途中に出てしまう)。
+const ScrollToBottomContainer = ({ children, className, style, contentStyle, scrollContainerRef, followKey }: { children: React.ReactNode, className?: string, style?: React.CSSProperties, contentStyle?: React.CSSProperties, scrollContainerRef: React.MutableRefObject<HTMLDivElement | null>, followKey?: string | number }) => {
 	const { t: tUI } = useTranslation()
 	const [isAtBottom, setIsAtBottom] = useState(true); // Start at bottom
 
@@ -990,7 +1038,7 @@ const ScrollToBottomContainer = ({ children, className, style, scrollContainerRe
 				className={`${className ?? ''} @@void-chat-scroll`}
 				style={{ flex: '1 1 0', minHeight: 0, height: '100%' }}
 			>
-				<div ref={contentRef}>
+				<div ref={contentRef} style={contentStyle}>
 					{children}
 				</div>
 			</div>
@@ -1002,13 +1050,12 @@ const ScrollToBottomContainer = ({ children, className, style, scrollContainerRe
 					onClick={jumpToBottom}
 					className='absolute bottom-3 left-1/2 -translate-x-1/2 z-10
 						h-7 px-2.5 rounded-full
-						@@conductor-glass border border-void-border-2
+						bg-void-bg-1 border border-void-border-2
 						flex items-center gap-1
 						cursor-pointer
 						text-[11px] text-void-fg-2 hover:text-void-fg-1
-						shadow-[0_4px_14px_-4px_rgba(0,0,0,0.4)]
-						hover:border-void-border-1
-						transition-all duration-150 ease-out'
+						shadow-[0_2px_8px_-2px_rgba(0,0,0,0.25)]
+						transition-colors duration-150 ease-out'
 				>
 					<ChevronDown size={13} className='text-void-fg-2' />
 					<span className='font-medium tracking-tight'>{tUI('chat.jumpToLatest')}</span>
@@ -1656,10 +1703,14 @@ const StickyStackProvider = ({
 
 
 
+/** 会話に出すユーザーのメッセージの行数の上限 (これより長いものは切る。全文は編集に入れば読める) */
+const USER_MESSAGE_MAX_LINES = 12
+
 const UserMessageComponent = ({ chatMessage, messageIdx, isCheckpointGhost, currCheckpointIdx, _scrollToBottom }: { chatMessage: ChatMessage & { role: 'user' }, messageIdx: number, currCheckpointIdx: number | undefined, isCheckpointGhost: boolean, _scrollToBottom: (() => void) | null }) => {
 
 	const accessor = useAccessor()
 	const chatThreadsService = accessor.get('IChatThreadService')
+	const { t: tUI } = useTranslation()
 
 	// global state
 	let isBeingEdited = false
@@ -1780,8 +1831,6 @@ const UserMessageComponent = ({ chatMessage, messageIdx, isCheckpointGhost, curr
 
 	}
 
-	const EditSymbol = mode === 'display' ? Pencil : X
-
 	// 「このメッセージは現在のチェックポイントの直後か？」
 	// = リバート済み（or もともとチェックポイントの境界）であれば、
 	// 編集→そのまま送信が自然な動線になる。
@@ -1789,27 +1838,19 @@ const UserMessageComponent = ({ chatMessage, messageIdx, isCheckpointGhost, curr
 
 	let chatbubbleContents: React.ReactNode
 	if (mode === 'display') {
-		// When the user message is pinned as a sticky header, long prompts eat
-		// up vertical space while scrolling. Clamp to 2 lines with an ellipsis
-		// and collapse internal whitespace so the header stays compact. The
-		// full text is still reachable by clicking into edit mode (or via the
-		// native `title` tooltip on hover).
+		// 書いたとおり (改行もそのまま) に見せる。貼り付けたログなどで会話が埋まらないよう、長いものは
+		// USER_MESSAGE_MAX_LINES 行で切る。全文は、押して編集に入れば読める。
 		chatbubbleContents = <>
 			<SelectedFiles type='past' messageIdx={messageIdx} selections={chatMessage.selections || []} />
 			<span
-				className='px-0.5'
 				style={{
 					display: '-webkit-box',
-					WebkitLineClamp: 2,
+					WebkitLineClamp: USER_MESSAGE_MAX_LINES,
 					WebkitBoxOrient: 'vertical',
 					overflow: 'hidden',
-					textOverflow: 'ellipsis',
-					whiteSpace: 'normal',
+					whiteSpace: 'pre-wrap',
 					wordBreak: 'break-word',
-					maxHeight: '2.8em',
-					lineHeight: '1.35em',
 				}}
-				title={chatMessage.displayContent}
 			>
 				{chatMessage.displayContent}
 			</span>
@@ -1899,84 +1940,103 @@ const UserMessageComponent = ({ chatMessage, messageIdx, isCheckpointGhost, curr
 		</VoidChatArea>
 	}
 
+	// ユーザーのメッセージは、枠のない薄い吹き出しを右寄せで 1 枚ずつ縦に並べる (クラウドの会話と同じ寸法)。
+	// 編集中は、列の幅いっぱいの入力欄 (VoidChatArea) に替わる。
+	// stickyRef は sticky-stack コンテキストに残しているが、何も pin されないので depth は常に -1 (stackTransform 等は効かない)。
 	return <div
 		ref={stickyRef}
 		data-orchestra-enter="user"
 		className={`
-        group relative overflow-hidden mb-1.5
-        ${mode === 'edit' ? 'w-full max-w-full rounded-lg pl-0 pr-0 py-0' : 'ml-auto mt-2 w-fit max-w-[88%] rounded-2xl rounded-tr-md pl-3 pr-7 py-1.5'}
+        group relative mb-1.5
+        ${mode === 'edit' ? 'w-full max-w-full rounded-lg overflow-hidden' : 'mt-3 flex items-start justify-end gap-1'}
 
         ${isCheckpointGhost && !isMsgAfterCheckpoint ? 'opacity-50 pointer-events-none' : ''}
     `}
-		// 過去はユーザーメッセージを `position: sticky` でビューポート上端に
-		// 重ね積みする Cursor 風 UI だったが、複数の入力欄が重なって見えるので
-		// やめた。 通常フローに戻し、1 枚ずつ縦に並ぶシンプル表示にする。
-		// stickyRef は sticky-stack コンテキストに残しているが、もはや何も pin
-		// されないため depth は常に -1 で、stackTransform 等は無効化される。
-		style={mode === 'display' ? {
-			maxHeight: '4.2em',
-			background: 'color-mix(in srgb, var(--void-fg-1) 8%, var(--void-bg-2))',
-			border: '1px solid color-mix(in srgb, var(--void-fg-1) 10%, transparent)',
-			transition: 'background-color 200ms ease',
-		} : {
+		style={mode === 'edit' ? {
 			background: 'color-mix(in srgb, var(--void-bg-1) 94%, transparent)',
 			border: '1px solid color-mix(in srgb, var(--void-border-3) 80%, transparent)',
-		}}
+		} : undefined}
 		onMouseEnter={() => setIsHovered(true)}
 		onMouseLeave={() => setIsHovered(false)}
 	>
+		{/* 編集ボタンは吹き出しの左に置く (中に重ねると文末が隠れる)。ホバーしたときだけ見せる */}
+		{mode === 'display' && (
+			<button
+				type='button'
+				onClick={onOpenEdit}
+				className={`
+					flex-shrink-0 mt-[5px] p-1.5 rounded-md cursor-pointer
+					text-void-fg-4 hover:text-void-fg-1
+					hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)]
+					transition-opacity duration-150
+					${isHovered ? 'opacity-100' : 'opacity-0'}
+				`}
+				data-tooltip-id='void-tooltip'
+				data-tooltip-content={tUI('workspace.chat.editMessage')}
+				data-tooltip-place='top'
+				aria-label={tUI('workspace.chat.editMessage')}
+			>
+				<Pencil size={12} />
+			</button>
+		)}
+
 		<div
 			className={`
-            text-left max-w-full
-            ${mode === 'edit' ? ''
-					: mode === 'display' ? 'flex flex-col text-void-fg-1 overflow-hidden cursor-pointer text-[12.5px] leading-[1.35]' : ''
-				}
+            text-left
+            ${mode === 'display' ? 'flex flex-col min-w-0 text-void-fg-1 cursor-pointer' : 'max-w-full'}
         `}
-			onClick={() => { if (mode === 'display') { onOpenEdit() } }}
+			style={mode === 'display' ? {
+				maxWidth: '85%',
+				padding: '8px 14px',
+				borderRadius: '16px',
+				background: 'color-mix(in srgb, var(--void-fg-1) 7%, transparent)',
+				fontSize: '13.5px',
+				lineHeight: 1.6,
+			} : undefined}
+			onClick={() => {
+				if (mode !== 'display') return
+				// 文字を選択しようとしてドラッグしただけなら、編集は開かない
+				if (window.getSelection()?.toString()) return
+				onOpenEdit()
+			}}
 		>
 			{chatbubbleContents}
 		</div>
 
-		{/* Cursor 風のホバーアクション（右上、編集ボタンのみ）。
-		    リバートは編集モード時に右下のスタート/停止ボタンと同じ場所へ移し、
-		    display モード時は重複表示を避けるためここでは編集だけを出す。 */}
-		<div
-			className={`
-				absolute top-1.5 right-1.5 z-1 flex items-center gap-1
-				transition-all duration-150 ease-out
-				${(isHovered || (isFocused && mode === 'edit')) ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-0.5 pointer-events-none'}
-			`}
-		>
-			<button
-				type="button"
-				onClick={() => {
-					if (mode === 'display') {
-						onOpenEdit()
-					} else if (mode === 'edit') {
-						onCloseEdit()
-					}
-				}}
+		{/* 編集中は右上に「閉じる」。リバートは右下の送信ボタンの位置に出る (VoidChatArea の onClickRevert) */}
+		{mode === 'edit' && (
+			<div
 				className={`
-					inline-flex items-center gap-1
-					px-1.5 py-[3px] rounded-md
-					text-[10px] font-medium leading-none
-					text-void-fg-2 hover:text-void-fg-1
-					bg-[color-mix(in_srgb,var(--void-bg-1)_85%,transparent)]
-					hover:bg-[color-mix(in_srgb,var(--void-fg-1)_8%,transparent)]
-					border border-void-border-2 hover:border-void-border-1
-					backdrop-blur-sm
-					shadow-sm
-					transition-colors duration-150 ease-out
-					cursor-pointer
+					absolute top-1.5 right-1.5 z-1 flex items-center gap-1
+					transition-all duration-150 ease-out
+					${(isHovered || isFocused) ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-0.5 pointer-events-none'}
 				`}
-				data-tooltip-id="void-tooltip"
-				data-tooltip-content={mode === 'display' ? 'このメッセージを編集' : '編集を閉じる'}
-				data-tooltip-place="top"
 			>
-				<EditSymbol size={11} className="opacity-80" />
-				<span>{mode === 'display' ? '編集' : '閉じる'}</span>
-			</button>
-		</div>
+				<button
+					type="button"
+					onClick={onCloseEdit}
+					className={`
+						inline-flex items-center gap-1
+						px-1.5 py-[3px] rounded-md
+						text-[10px] font-medium leading-none
+						text-void-fg-2 hover:text-void-fg-1
+						bg-[color-mix(in_srgb,var(--void-bg-1)_85%,transparent)]
+						hover:bg-[color-mix(in_srgb,var(--void-fg-1)_8%,transparent)]
+						border border-void-border-2 hover:border-void-border-1
+						backdrop-blur-sm
+						shadow-sm
+						transition-colors duration-150 ease-out
+						cursor-pointer
+					`}
+					data-tooltip-id="void-tooltip"
+					data-tooltip-content='編集を閉じる'
+					data-tooltip-place="top"
+				>
+					<X size={11} className="opacity-80" />
+					<span>閉じる</span>
+				</button>
+			</div>
+		)}
 
 		{showRevertConfirm && (
 			<RevertConfirmDialog
@@ -2176,47 +2236,36 @@ const RevertConfirmDialog = ({
 	)
 }
 
-const SmallProseWrapper = ({ children }: { children: React.ReactNode }) => {
-	return <div className='
-text-void-fg-4
+// message: エージェントの返答の本文 (地の文)。クラウドの会話と同じ 13.5px / 1.6 の、本文の色で出す。
+// 付けないもの (思考・ツールの中身・カードの中) は、従来どおり一段小さく弱い色。
+const SmallProseWrapper = ({ children, message }: { children: React.ReactNode, message?: boolean }) => {
+	return <div className={`
 prose
 prose-sm
 break-words
 max-w-none
-leading-snug
-text-[13px]
+${message
+			? 'text-void-fg-1 text-[13.5px] leading-[1.6] prose-p:my-2 prose-p:leading-[1.6] prose-ul:my-2 prose-ul:leading-[1.6] prose-ol:my-2 prose-ol:leading-[1.6] prose-h1:text-[16px] prose-h2:text-[15px] prose-h3:text-[14px] prose-h4:text-[13.5px]'
+			: 'text-void-fg-4 text-[13px] leading-snug prose-p:my-1.5 prose-p:leading-snug prose-ul:my-1.5 prose-ul:leading-snug prose-ol:my-1.5 prose-ol:leading-snug prose-h1:text-[14px] prose-h2:text-[13px] prose-h3:text-[13px] prose-h4:text-[13px]'}
 
 [&>:first-child]:!mt-0
 [&>:last-child]:!mb-0
 
-prose-h1:text-[14px]
 prose-h1:my-2.5
-
-prose-h2:text-[13px]
 prose-h2:my-2.5
-
-prose-h3:text-[13px]
 prose-h3:my-2
-
-prose-h4:text-[13px]
 prose-h4:my-1.5
 
-prose-p:my-1.5
-prose-p:leading-snug
 prose-hr:my-2
 
-prose-ul:my-1.5
 prose-ul:pl-4
 prose-ul:list-outside
 prose-ul:list-disc
-prose-ul:leading-snug
 
 
-prose-ol:my-1.5
 prose-ol:pl-4
 prose-ol:list-outside
 prose-ol:list-decimal
-prose-ol:leading-snug
 
 marker:text-inherit
 
@@ -2233,7 +2282,7 @@ prose-pre:p-2
 prose-pre:my-1.5
 
 prose-table:text-[13px]
-'>
+`}>
 		{children}
 	</div>
 }
@@ -2418,7 +2467,6 @@ const FlowIndicator = ({ messages, isRunning, reasoningSoFar, compacting }: {
 			<span
 				data-orchestra-pulse=""
 				className="inline-block w-1.5 h-1.5 rounded-full bg-[var(--vscode-focusBorder)]"
-				style={{ boxShadow: '0 0 6px var(--vscode-focusBorder)' }}
 			/>
 			<span data-orchestra-shimmer=''>{label}</span>
 			<IconLoading />
@@ -2646,7 +2694,7 @@ const StaticCollapsibleCard = ({
 		<div
 			data-orchestra-enter='assistant'
 			data-orchestra-card={isStreaming ? 'active' : 'idle'}
-			className='rounded-md border overflow-hidden transition-[border-color,box-shadow] duration-200'
+			className='rounded-md border overflow-hidden transition-[border-color] duration-200'
 			style={{
 				borderColor: isStreaming
 					? 'color-mix(in srgb, var(--vscode-focusBorder) 45%, var(--void-border-2))'
@@ -2656,7 +2704,6 @@ const StaticCollapsibleCard = ({
 					? 'var(--vscode-focusBorder)'
 					: 'color-mix(in srgb, var(--vscode-focusBorder) 55%, transparent)',
 				background: 'color-mix(in srgb, var(--void-bg-2) 60%, transparent)',
-				boxShadow: isStreaming ? '0 1px 6px color-mix(in srgb, var(--vscode-focusBorder) 12%, transparent)' : undefined,
 			}}
 		>
 			<div
@@ -2715,7 +2762,7 @@ const CollapsibleAssistantResponse = ({
 			<div className='flex flex-col gap-1.5'>
 				{taskSplit.preamble && (
 					<div>
-						<SmallProseWrapper>
+						<SmallProseWrapper message>
 							<ChatMarkdownRender
 								string={taskSplit.preamble}
 								chatMessageLocation={chatMessageLocation}
@@ -2764,7 +2811,7 @@ const CollapsibleAssistantResponse = ({
 
 	// Claude と同じく、返答は枠で包まず折り畳みもしない地の文で出す (見出しがあってもそのまま)。
 	return (
-		<SmallProseWrapper>
+		<SmallProseWrapper message>
 			<ChatMarkdownRender
 				string={content}
 				chatMessageLocation={chatMessageLocation}
@@ -2870,7 +2917,7 @@ const AssistantTodoCard = ({ todos }: { todos: AssistantTodoItem[] }) => {
 	if (todos.length === 0) return null;
 	const doneCount = todos.filter(todo => todo.done).length;
 
-	return <div className="my-2 rounded-xl border border-void-border-2 bg-void-bg-2/80 px-3 py-2 shadow-sm">
+	return <div className="my-2 rounded-xl border border-void-border-2 bg-void-bg-2/80 px-3 py-2">
 		<div className="mb-2 flex items-center justify-between gap-2">
 			<div className="flex items-center gap-2 text-[12px] font-medium text-void-fg-2">
 				<span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-void-bg-3 text-void-fg-2">
@@ -2926,7 +2973,7 @@ const AssistantQuestionReply = ({ threadId }: { threadId: string }) => {
 		}
 	}, [submitAnswer])
 
-	return <div className="mt-2 mb-1 rounded-xl border border-void-border-2 bg-void-bg-2/80 px-3 py-2 shadow-sm">
+	return <div className="mt-2 mb-1 rounded-xl border border-void-border-2 bg-void-bg-2/80 px-3 py-2">
 		<div className="mb-2 flex items-center gap-2 text-[12px] text-void-fg-3">
 			<span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-void-bg-3 text-void-fg-2">?</span>
 			<span>質問に回答</span>
@@ -3229,7 +3276,6 @@ const ReasoningWrapper = ({ isDoneReasoning, isStreaming, reasoningDuration, chi
 			<span
 				data-orchestra-pulse={isWriting ? '' : undefined}
 				className={`inline-block w-1.5 h-1.5 rounded-full ${isWriting ? 'bg-[var(--vscode-focusBorder)]' : 'bg-void-fg-4 opacity-50'}`}
-				style={isWriting ? { boxShadow: '0 0 6px var(--vscode-focusBorder)' } : {}}
 			/>
 			{titleText}
 		</span>
@@ -4548,7 +4594,7 @@ const Checkpoint = ({ message, threadId, messageIdx, isCheckpointGhost, threadIs
 	return <div
 		className={`flex items-center justify-center gap-2 px-2 my-1 group`}
 	>
-		<div className={`h-px flex-1 bg-gradient-to-r from-transparent to-void-border-2 ${isCheckpointGhost ? 'opacity-50' : ''}`} />
+		<div className={`h-px flex-1 bg-void-border-2/60 ${isCheckpointGhost ? 'opacity-50' : ''}`} />
 		<div
 			className={`
 					inline-flex items-center gap-1.5
@@ -4558,7 +4604,7 @@ const Checkpoint = ({ message, threadId, messageIdx, isCheckpointGhost, threadIs
 					bg-void-bg-2 border border-void-border-2
 					select-none transition-all duration-200
 					${isCheckpointGhost ? 'opacity-50' : 'opacity-100'}
-					${isDisabled ? 'cursor-default' : 'cursor-pointer hover:border-[var(--vscode-focusBorder)]/50 hover:text-void-fg-2 hover:shadow-sm'}
+					${isDisabled ? 'cursor-default' : 'cursor-pointer hover:border-void-border-1 hover:text-void-fg-2'}
 				`}
 			onClick={() => {
 				if (threadIsRunning) return
@@ -4578,7 +4624,7 @@ const Checkpoint = ({ message, threadId, messageIdx, isCheckpointGhost, threadIs
 			<Flag size={10} className='opacity-70' />
 			Checkpoint
 		</div>
-		<div className={`h-px flex-1 bg-gradient-to-l from-transparent to-void-border-2 ${isCheckpointGhost ? 'opacity-50' : ''}`} />
+		<div className={`h-px flex-1 bg-void-border-2/60 ${isCheckpointGhost ? 'opacity-50' : ''}`} />
 	</div>
 }
 
@@ -5198,30 +5244,28 @@ const CommandBarInChat = () => {
 		</button>
 	)
 
+	// 入力欄の上に置く弱い 1 行 (変更されたファイルの数・まとめて採用 / 破棄・状態)。背景や枠は付けない。
 	return (
 		<>
 			{/* file details */}
-			<div className='px-2'>
-				<div
-					className={`
-						select-none
-						flex w-full rounded-t-lg bg-void-bg-3
-						text-void-fg-3 text-xs text-nowrap
+			<div
+				className={`
+					select-none
+					flex w-full
+					text-void-fg-3 text-xs text-nowrap
 
-						overflow-hidden transition-all duration-200 ease-in-out
-						${isFileDetailsOpened ? 'max-h-24' : 'max-h-0'}
-					`}
-				>
-					{fileDetailsContent}
-				</div>
+					overflow-hidden transition-all duration-200 ease-in-out
+					${isFileDetailsOpened ? 'max-h-24' : 'max-h-0'}
+				`}
+			>
+				{fileDetailsContent}
 			</div>
 			{/* main content */}
 			<div
 				className={`
 					select-none
-					flex w-full rounded-t-lg bg-void-bg-3
+					flex w-full
 					text-void-fg-3 text-xs text-nowrap
-					border-t border-l border-r border-zinc-300/10
 
 					px-2 py-1
 					justify-between
@@ -5287,72 +5331,6 @@ const EditToolSoFar = ({ toolCallSoFar, }: { toolCallSoFar: RawToolCallObj }) =>
 	</ToolHeaderWrapper>
 
 }
-
-
-const SignedOutChatOverlay = ({ onLoginClick }: { onLoginClick: () => void }) => {
-	return (
-		<div
-			className="absolute inset-0 z-10 flex flex-col items-center justify-center p-4 text-center rounded-xl border border-void-border-3 gap-3 overflow-hidden"
-			style={{
-				background: 'radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--vscode-focusBorder) 10%, transparent) 0%, color-mix(in srgb, var(--void-bg-1) 80%, transparent) 70%)',
-				backdropFilter: 'blur(6px)',
-				WebkitBackdropFilter: 'blur(6px)',
-			}}
-		>
-			<div className='absolute inset-0 pointer-events-none opacity-30'
-				style={{ background: 'repeating-linear-gradient(45deg, transparent, transparent 10px, color-mix(in srgb, var(--vscode-focusBorder) 8%, transparent) 10px, color-mix(in srgb, var(--vscode-focusBorder) 8%, transparent) 11px)' }}
-			/>
-			<div className='relative z-10 flex flex-col items-center gap-3'>
-				<div className='w-10 h-10 rounded-full flex items-center justify-center'
-					style={{
-						background: 'linear-gradient(135deg, var(--vscode-focusBorder), color-mix(in srgb, var(--vscode-focusBorder) 50%, transparent))',
-						boxShadow: '0 4px 16px color-mix(in srgb, var(--vscode-focusBorder) 40%, transparent)',
-					}}>
-					<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-						<path d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
-						<path d="M8 11V7a4 4 0 118 0v4" />
-					</svg>
-				</div>
-				<div className="text-xs font-medium text-void-fg-1 tracking-wide">チャットを開始するにはログインしてください</div>
-				<button
-					onClick={(e) => { e.stopPropagation(); onLoginClick(); }}
-					className="px-5 py-1.5 rounded-full text-[11px] font-bold transition-all duration-200 hover:scale-105 active:scale-95"
-					style={{
-						background: 'linear-gradient(135deg, #ffffff 0%, #e4e4e7 100%)',
-						color: '#000',
-						boxShadow: '0 4px 14px rgba(255,255,255,0.25), inset 0 1px 0 rgba(255,255,255,0.9)',
-					}}
-				>
-					ログイン
-				</button>
-			</div>
-		</div>
-	)
-}
-
-// Reusable section label with decorative gradient line
-const SectionLabel = ({ label }: { label: string }) => {
-	return (
-		<div className='pt-8 mb-3 flex items-center gap-2 select-none pointer-events-none'>
-			<span className='text-[11px] uppercase tracking-[0.15em] font-semibold text-void-fg-3'>{label}</span>
-			<div className='flex-1 h-px bg-gradient-to-r from-void-border-1 via-void-border-2 to-transparent' />
-		</div>
-	)
-}
-
-// Inject keyframes once for landing page suggestion animations
-const SidebarChatGlobalStyles = () => (
-	<style>{`
-		@keyframes fadeInUp {
-			0% { opacity: 0; transform: translateY(6px); }
-			100% { opacity: 1; transform: translateY(0); }
-		}
-		@keyframes orchestraPulse {
-			0%, 100% { opacity: 0.6; transform: scale(1); }
-			50% { opacity: 1; transform: scale(1.15); }
-		}
-	`}</style>
-)
 
 
 // ─── Theme Switcher ──────────────────────────────────────
@@ -5434,10 +5412,11 @@ export const OrchestraThemeSwitcher = () => {
 	)
 }
 
-// アップデートが利用可能な場合のみサイドバー上部に表示する小さいバナー
+// アップデートが利用可能な場合のみ表示する小さいバナー。エージェントの画面 (CloudAgentsPanel.tsx) が
+// 中央の列の上に 1 回だけ出す (クラウドとローカルで共通)。
 // (一度ユーザーが「あとで」を押したら、そのバージョンに対しては再表示しない)
 const ORCHESTRA_DISMISSED_UPDATE_KEY = 'orchestra.updateBannerDismissedTag'
-const OrchestraUpdateBanner: React.FC = () => {
+export const OrchestraUpdateBanner: React.FC = () => {
 	const accessor = useAccessor()
 	const openerService = accessor.get('IOpenerService')
 	const commandService = accessor.get('ICommandService') as ICommandService
@@ -5522,7 +5501,7 @@ const OrchestraUpdateBanner: React.FC = () => {
 }
 
 
-// 入力欄の下段に並ぶ小さな操作ボタン (モデルなどの設定・コスト調整・ループ)。
+// 入力欄の下段に並ぶ小さな操作ボタン (コスト調整)。
 // active はその機能が有効なこと、expanded は押して開いたパネルが出ていることを示す。
 const ComposerChip = ({ icon, label, title, active, expanded, hasPopup, onClick }: {
 	icon: React.ReactNode
@@ -5683,7 +5662,7 @@ const SlashCommandPopup = ({ commands, selectedIdx, onPick, onHover }: {
 }) => {
 	return <div
 		role='listbox'
-		className='mx-2 mb-1 rounded-md border border-void-border-3 bg-void-bg-2 py-1 shadow-lg text-xs select-none'
+		className='rounded-lg border border-void-border-3 bg-void-bg-1 py-1 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.45)] text-xs select-none'
 	>
 		{commands.map((c, i) => (
 			<div
@@ -5773,7 +5752,21 @@ const MessageQueueList = ({
 	)
 }
 
-export const SidebarChat = ({ viewOverride }: { viewOverride?: React.ReactNode }) => {
+// 会話の中身と入力欄を入れる列。クラウドの会話と同じ最大幅で中央に寄せる。
+// width: 100% は、親が縦の flex のとき margin: auto で幅が縮まないようにするため。
+const CONVERSATION_COLUMN_STYLE: React.CSSProperties = { width: '100%', maxWidth: `${COLUMN_MAX_WIDTH}px`, margin: '0 auto' }
+// 会話の下の入力欄の外側の余白 (クラウドの入力欄と同じ)
+const COMPOSER_WRAPPER_STYLE: React.CSSProperties = { padding: '6px 20px 14px', flexShrink: 0 }
+
+/**
+ * ローカルの会話と入力欄。エージェントの画面の中央の列に 1 つだけ置かれ、実行環境がクラウドのあいだも
+ * (display:none で隠れたまま) マウントされ続ける: スレッドごとの送信待ち (queuesByThread) がこの中の state にあり、
+ * chatThreadService の mountedInfo もここが解決するため。
+ *
+ * - composerLead: 入力欄の下段の先頭に置くもの (実行環境のスイッチ)。新しいスレッドの画面でだけ出す
+ *   (メッセージのあるスレッドは実行環境を変えられない)。
+ */
+export const SidebarChat = ({ viewOverride, composerLead }: { viewOverride?: React.ReactNode; composerLead?: React.ReactNode }) => {
 	const textAreaRef = useRef<HTMLTextAreaElement | null>(null)
 	const textAreaFnsRef = useRef<TextAreaFns | null>(null)
 
@@ -5784,26 +5777,30 @@ export const SidebarChat = ({ viewOverride }: { viewOverride?: React.ReactNode }
 	const settingsState = useSettingsState()
 	const { t: tUI } = useTranslation()
 
-	// エージェントモード: チャットを「エージェントへの指示欄」として見せ、モデル選択などの細かい行は「モデルなどの設定」を押すまで畳む
-	const uiMode = useOrchestraUiMode()
-	// クラウドエージェントモードではチャット自体が隠れているが、見た目はエージェントモードと同じにしておく
-	const isAgentUi = uiMode !== 'pro'
-	const [showAdvancedInAgentUi, setShowAdvancedInAgentUi] = useState(false)
-	const isAutonomous = isAgentUi && !!settingsState.globalSettings.autoApprove.edits && !!settingsState.globalSettings.autoApprove.terminal
+	// 編集もコマンドも確認なしで進む設定になっていることを、新しいスレッドの画面で知らせる
+	const isAutonomous = !!settingsState.globalSettings.autoApprove.edits && !!settingsState.globalSettings.autoApprove.terminal
+
+	// 「入力欄にフォーカスして」(実行環境のスイッチ・新しいスレッド・コマンド) に、実行環境がローカルのときだけ応える。
+	// 初回のマウントではフォーカスを奪わない。隠れていた (display:none) 直後はフォーカスできないので、描画を 1 回待つ。
+	const { env: agentEnv, focusRequest } = useAgentWorkspaceState()
+	const handledFocusRequestRef = useRef(focusRequest)
+	useEffect(() => {
+		if (handledFocusRequestRef.current === focusRequest) return
+		handledFocusRequestRef.current = focusRequest
+		if (agentEnv !== 'local') return
+		const handle = requestAnimationFrame(() => textAreaRef.current?.focus())
+		return () => cancelAnimationFrame(handle)
+	}, [focusRequest, agentEnv])
+
 	// ----- HIGHER STATE -----
 
 	// threads state
-	const [showLoginScreen, setShowLoginScreen] = useState(false);
-	// チャットのタイトルバーの「ログイン」はここに届く (sidebarActions.ts)
-	useEffect(() => {
-		const disposable = CommandsRegistry.registerCommand(ORCHESTRA_CHAT_SHOW_LOGIN_COMMAND_ID, () => setShowLoginScreen(true))
-		return () => disposable.dispose()
-	}, [])
-
 	const chatThreadsState = useChatThreadsState()
 
 	const currentThread = chatThreadsService.getCurrentThread()
 	const previousMessages = currentThread?.messages ?? []
+	// メッセージがまだ無いスレッドは「新しいスレッドの画面」(見出し + 入力欄)、あるスレッドは会話 + 入力欄
+	const isNewThread = previousMessages.length === 0
 
 	const selections = currentThread.state.stagingSelections
 	const setSelections = (s: StagingSelectionItem[]) => { chatThreadsService.setCurrentThreadState({ stagingSelections: s }) }
@@ -5853,7 +5850,6 @@ export const SidebarChat = ({ viewOverride }: { viewOverride?: React.ReactNode }
 		})
 	}, [])
 
-	const sidebarRef = useRef<HTMLDivElement>(null)
 	const scrollContainerRef = useRef<HTMLDivElement | null>(null)
 
 	// 実際にユーザーメッセージを送る共通処理 (textArea/staging のクリアつき)
@@ -5946,8 +5942,6 @@ export const SidebarChat = ({ viewOverride }: { viewOverride?: React.ReactNode }
 		// 残せるよう「キューも消すかどうか」は触らない。
 	}
 
-	const keybindingString = accessor.get('IKeybindingService').lookupKeybinding(VOID_CTRL_L_ACTION_ID)?.getLabel()
-
 	const threadId = currentThread.id
 	const currCheckpointIdx = chatThreadsState.allThreads[threadId]?.state?.currCheckpointIdx ?? undefined  // if not exist, treat like checkpoint is last message (infinity)
 
@@ -6027,15 +6021,17 @@ export const SidebarChat = ({ viewOverride }: { viewOverride?: React.ReactNode }
 		scrollContainerRef={scrollContainerRef}
 		// 送るたびに最新まで戻って追いかける
 		followKey={previousMessages.filter(m => m.role === 'user').length}
+		// スクロールする要素は幅いっぱい (スクロールバーは右端)。余白 12px 20px 8px と中身の列の幅はクラウドの会話と同じ
 		className={`
 			flex flex-col
-			px-4 py-3
+			px-5 pt-3 pb-2
 			w-full
 			overflow-x-hidden
 			overflow-y-auto
 			${previousMessagesHTML.length === 0 && !displayContentSoFar ? 'hidden' : ''}
 		`}
 		style={{ flex: '1 1 0', minHeight: 0 }}
+		contentStyle={CONVERSATION_COLUMN_STYLE}
 	>
 		<StickyStackProvider scrollRootRef={scrollContainerRef as React.MutableRefObject<HTMLElement | null>}>
 			{/* previous messages */}
@@ -6062,7 +6058,7 @@ export const SidebarChat = ({ viewOverride }: { viewOverride?: React.ReactNode }
 	</ScrollToBottomContainer>
 
 	const errorDisplayHTML = latestError === undefined ? null :
-		<div className='px-2 my-1'>
+		<div key='error' className='my-1'>
 			<ErrorDisplay
 				message={latestError.message}
 				fullError={latestError.fullError}
@@ -6126,6 +6122,7 @@ export const SidebarChat = ({ viewOverride }: { viewOverride?: React.ReactNode }
 
 	const queueListHTML = currentQueue.length > 0 ? (
 		<MessageQueueList
+			key='queue'
 			items={currentQueue}
 			onRemove={onRemoveQueueItem}
 			onClear={onClearQueue}
@@ -6142,6 +6139,7 @@ export const SidebarChat = ({ viewOverride }: { viewOverride?: React.ReactNode }
 
 	const inputChatArea = <VoidChatArea
 		featureName='Chat'
+		shell='workspace'
 		onSubmit={() => onSubmit()}
 		onAbort={onAbort}
 		onQueue={onQueue}
@@ -6154,15 +6152,8 @@ export const SidebarChat = ({ viewOverride }: { viewOverride?: React.ReactNode }
 		setSelections={setSelections}
 		onClickAnywhere={() => { textAreaRef.current?.focus() }}
 		onVoiceTranscript={onVoiceTranscript}
-		showModelDropdown={!isAgentUi || showAdvancedInAgentUi}
-		leftSlot={isAgentUi ? (
-			<ComposerChip
-				icon={<SlidersHorizontal size={12} />}
-				label={tUI('chat.agent.advanced')}
-				title={tUI('chat.agent.advanced')}
-				onClick={() => setShowAdvancedInAgentUi(true)}
-			/>
-		) : undefined}
+		// 実行環境を選べるのは、まだ何も送っていないスレッドだけ
+		leadSlot={isNewThread ? composerLead : undefined}
 		toolbarSlot={<>
 			<CostTuningDropdown
 				isOpen={showCostTuning}
@@ -6175,14 +6166,9 @@ export const SidebarChat = ({ viewOverride }: { viewOverride?: React.ReactNode }
 	>
 		<VoidInputBox2
 			enableAtToMention
-			className={`min-h-[81px] px-0.5 py-0.5 !bg-transparent`}
-			placeholder={isAgentUi
-				? (isRunning === 'awaiting_user' ? tUI('chat.agent.placeholderAwaiting') : isRunning ? tUI('chat.agent.placeholderStreaming') : tUI('chat.agent.placeholder'))
-				: isRunning === 'awaiting_user'
-					? tUI('chat.agent.placeholderAwaiting')
-					: isRunning
-					? `${tUI('chat.inputPlaceholder.streamingPrefix')}${keybindingString ? `${tUI('chat.inputPlaceholder.streamingAddSelection').replace('{kb}', keybindingString)}` : ''}${tUI('chat.inputPlaceholder.streamingStop')}`
-					: `${tUI('chat.inputPlaceholder.mention')}${keybindingString ? `${tUI('chat.inputPlaceholder.addSelection').replace('{kb}', keybindingString)}` : ''}${tUI('chat.inputPlaceholder.enterInstructions')}`}
+			// 新しいスレッドの画面では広め (72px)、会話の下では 44px。文字の大きさも含めてクラウドの入力欄と同じ
+			className={`${isNewThread ? 'min-h-[72px]' : 'min-h-[44px]'} px-1 py-0.5 text-[13.5px] leading-[1.55] !bg-transparent`}
+			placeholder={isRunning === 'awaiting_user' ? tUI('chat.agent.placeholderAwaiting') : isRunning ? tUI('chat.agent.placeholderStreaming') : tUI('chat.agent.placeholder')}
 			onChangeText={onChangeText}
 			onKeyDown={onKeyDown}
 			onFocus={() => { chatThreadsService.setCurrentlyFocusedMessageIdx(undefined) }}
@@ -6194,185 +6180,133 @@ export const SidebarChat = ({ viewOverride }: { viewOverride?: React.ReactNode }
 	</VoidChatArea>
 
 
-	const isLandingPage = previousMessages.length === 0
-
-	const slashPopupHTML = slashCommands ? <SlashCommandPopup
-		commands={slashCommands}
-		selectedIdx={Math.min(slashIdx, slashCommands.length - 1)}
-		onHover={setSlashIdx}
-		onPick={runSlashCommand}
-	/> : null
-
-
-	// 上級者モードだけで出す例。エージェントモードの例はホーム画面 (editorGroupWatermark.ts) にまとめてあり、チャットでは重ねて出さない。
-	const suggestedPrompts: { text: string; icon: React.ReactNode; hint: string }[] = [
-		{ text: tUI('chat.suggested.summarize'), icon: <Folder size={14} />, hint: tUI('chat.suggested.summarize.hint') },
-		{ text: tUI('chat.suggested.types'), icon: <Info size={14} />, hint: tUI('chat.suggested.types.hint') },
-		{ text: tUI('chat.suggested.voidrules'), icon: <CirclePlus size={14} />, hint: tUI('chat.suggested.voidrules.hint') },
-	]
-
-	const initiallySuggestedPromptsHTML = <div className='flex flex-col gap-2 w-full select-none'>
-		{suggestedPrompts.map(({ text, icon, hint }, index) => (
-			<button
-				key={index}
-				type='button'
-				onClick={() => onSubmit(text)}
-				className='group relative w-full text-left rounded-lg overflow-hidden
-					border border-void-border-2 hover:border-[color-mix(in_srgb,var(--vscode-focusBorder)_50%,var(--void-border-1)_50%)]
-					bg-gradient-to-br from-void-bg-2 to-[color-mix(in_srgb,var(--void-bg-2)_92%,var(--vscode-focusBorder)_8%)]
-					transition-all duration-300 ease-out
-					hover:shadow-[0_4px_16px_-4px_color-mix(in_srgb,var(--vscode-focusBorder)_40%,transparent)]
-					hover:-translate-y-[1px]
-					cursor-pointer'
-				style={{ animation: `fadeInUp 0.4s ease-out ${index * 80}ms both` }}
-			>
-				<div className='absolute inset-y-0 left-0 w-[3px] bg-gradient-to-b from-transparent via-[var(--vscode-focusBorder)] to-transparent opacity-0 group-hover:opacity-80 transition-opacity duration-300' />
-				<div className='flex items-center gap-3 px-3 py-2.5'>
-					<div className='flex-shrink-0 w-7 h-7 rounded-md flex items-center justify-center
-						bg-void-bg-3 text-void-fg-3
-						group-hover:bg-[color-mix(in_srgb,var(--vscode-focusBorder)_20%,var(--void-bg-3)_80%)]
-						group-hover:text-void-fg-1
-						transition-all duration-300'>
-						{icon}
-					</div>
-					<div className='flex flex-col min-w-0 flex-1'>
-						<span className='text-sm text-void-fg-2 group-hover:text-void-fg-1 transition-colors truncate'>{text}</span>
-						<span className='text-[10px] text-void-fg-4 opacity-70 truncate'>{hint}</span>
-					</div>
-					<ChevronRight size={14} className='flex-shrink-0 text-void-fg-4 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all duration-300' />
-				</div>
-			</button>
-		))}
-	</div>
-
-
-
-	const threadPageInput = <div key={'input' + chatThreadsState.currentThreadId}>
-		{errorDisplayHTML && <div className='px-2'>{errorDisplayHTML}</div>}
-		<div className='px-4'>
-			<CommandBarInChat />
-		</div>
-		{queueListHTML && <div className='px-2'>{queueListHTML}</div>}
-		<div className='px-2 pb-2'>
-			{slashPopupHTML}
-			{inputChatArea}
-		</div>
-	</div>
-
-	// エージェントモードの最初の画面: 入力欄の上に「エージェントに何をさせますか？」と一言。
-	// 空の入力欄だけが出ている状態では、ここが「エージェントへの指示欄」だと伝わらない。
-	const agentGreetingHTML = isAgentUi ? (
-		<div className='pt-8 pb-3 flex flex-col gap-1 select-none'>
-			<div className='flex items-center gap-2 text-[20px] font-semibold text-void-fg-1 leading-tight'>
-				<Bot size={20} className='shrink-0 text-void-fg-2' />
-				<span>{tUI('chat.agent.greeting')}</span>
-			</div>
-			<div className='text-[12px] text-void-fg-3'>{tUI('chat.agent.greetingHint')}</div>
-			{isAutonomous && (
-				<div className='mt-1 inline-flex items-center gap-1.5 self-start rounded-full px-2 py-0.5 text-[10px] text-void-fg-3 border border-void-border-2 bg-void-bg-2'>
-					<span className='w-1.5 h-1.5 rounded-full' style={{ background: 'var(--vscode-charts-green, #3fb950)' }} />
-					{tUI('chat.agent.autoBadge')}
-				</div>
-			)}
+	// 候補は入力欄に重ねて出す (出しても入力欄の位置が動かないように)。
+	// 新しいスレッドの画面では入力欄の下へ、会話の下の入力欄では上へ開く。
+	const slashPopupHTML = slashCommands ? (
+		<div style={{ position: 'absolute', left: 0, right: 0, zIndex: 20, ...(isNewThread ? { top: '100%', marginTop: '6px' } : { bottom: '100%', marginBottom: '6px' }) }}>
+			<SlashCommandPopup
+				commands={slashCommands}
+				selectedIdx={Math.min(slashIdx, slashCommands.length - 1)}
+				onHover={setSlashIdx}
+				onPick={runSlashCommand}
+			/>
 		</div>
 	) : null
 
-	const landingPageInput = <div>
-		{errorDisplayHTML && <div className='px-2'>{errorDisplayHTML}</div>}
-		{queueListHTML && <div className='px-2 pt-2'>{queueListHTML}</div>}
-		{agentGreetingHTML}
-		<div className={isAgentUi ? 'pt-0' : 'pt-8'}>
+	// 入力欄は、新しいスレッドの画面と会話の画面で同じ要素を使い回す (key='composer')。
+	// 最初のメッセージを送って画面が替わっても作り直されないので、フォーカスと書きかけの文が残る。
+	const composerHTML = (
+		<div key='composer' style={{ position: 'relative' }}>
 			{slashPopupHTML}
 			{inputChatArea}
 		</div>
-		{isAgentUi && (
-			<div className='pt-2 text-[11px] text-void-fg-4 select-none'>{tUI('chat.agent.tip')}</div>
-		)}
-		{!settingsState.globalSettings.isLoggedIn && (
-			<div className='mt-4 flex items-center gap-3 rounded-xl border border-void-border-2 bg-void-bg-2 px-3 py-2.5'>
-				<LogIn size={16} className='shrink-0 text-void-fg-3' />
-				<div className='flex-1 min-w-0'>
-					<div className='text-[12px] font-medium text-void-fg-1'>{tUI('chat.login.title')}</div>
-					<div className='text-[11px] text-void-fg-3'>{tUI('chat.login.hint')}</div>
+	)
+
+	// 入力欄の高さは入力のたびに計算して固定している (VoidInputBox2)。最小の高さは画面で違う (72px / 44px) ので、
+	// 画面が替わったら計算し直す。そうしないと、最初のメッセージを送ったあとも入力欄が広いまま残る。
+	useLayoutEffect(() => {
+		const textArea = textAreaRef.current
+		if (textArea) textAreaFnsRef.current?.setValue(textArea.value)
+	}, [isNewThread])
+
+	// 新しいスレッドの画面で、入力欄の下に並べる例。押すとそのまま送る。
+	const suggestedPrompts: { text: string; icon: React.ReactNode; hint: string }[] = [
+		{ text: tUI('chat.suggested.summarize'), icon: <Folder size={13} />, hint: tUI('chat.suggested.summarize.hint') },
+		{ text: tUI('chat.suggested.types'), icon: <Info size={13} />, hint: tUI('chat.suggested.types.hint') },
+		{ text: tUI('chat.suggested.voidrules'), icon: <CirclePlus size={13} />, hint: tUI('chat.suggested.voidrules.hint') },
+	]
+
+	// 新しいスレッドの画面で入力欄の下に置くもの。見出しと入力欄の位置をクラウドとそろえるため、
+	// 場所を取るもの (送信待ち・エラー・例・ログインの案内) はすべて入力欄より下に置く。
+	const newThreadBelowHTML = (
+		<div key='below' className='flex flex-col gap-3 pt-3'>
+			{queueListHTML}
+			{errorDisplayHTML}
+			{isAutonomous && (
+				<div className='flex items-center gap-1.5 px-2 text-[11px] text-void-fg-3 select-none'>
+					<span className='w-1.5 h-1.5 rounded-full flex-shrink-0' style={{ background: C.success }} />
+					{tUI('chat.agent.autoBadge')}
 				</div>
-				<button
-					type='button'
-					onClick={() => setShowLoginScreen(true)}
-					className='shrink-0 px-2.5 py-1 rounded-md text-[11px] font-medium bg-void-fg-1 text-void-bg-1 hover:opacity-85 transition-opacity'
-				>
-					{tUI('general.account.logIn')}
-				</button>
+			)}
+			<div className='flex flex-col select-none'>
+				{suggestedPrompts.map(({ text, icon, hint }) => (
+					<button
+						key={text}
+						type='button'
+						onClick={() => onSubmit(text)}
+						title={text}
+						className='flex items-center gap-2 w-full min-w-0 text-left px-2 py-1.5 rounded-lg cursor-pointer
+							text-[12.5px] text-void-fg-3 hover:text-void-fg-1
+							hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)]
+							transition-colors duration-150'
+					>
+						<span className='flex-shrink-0 text-void-fg-4'>{icon}</span>
+						<span className='truncate'>{text}</span>
+						<span className='ml-auto pl-3 flex-shrink-0 text-[11px] text-void-fg-4'>{hint}</span>
+					</button>
+				))}
 			</div>
-		)}
-	</div>
+			{!settingsState.globalSettings.isLoggedIn && (
+				<div className='flex items-center gap-3 px-3 py-2.5 rounded-xl' style={{ border: `1px solid ${C.border}` }}>
+					<LogIn size={15} className='shrink-0 text-void-fg-3' />
+					<div className='flex-1 min-w-0'>
+						<div className='text-[12.5px] font-medium text-void-fg-1'>{tUI('chat.login.title')}</div>
+						<div className='text-[11.5px] text-void-fg-3'>{tUI('chat.login.hint')}</div>
+					</div>
+					<button
+						type='button'
+						// ログイン画面はシェルが出す (クラウドとローカルで共通)
+						onClick={() => { void commandService.executeCommand(ORCHESTRA_CHAT_SHOW_LOGIN_COMMAND_ID) }}
+						className='shrink-0 px-2.5 py-1 rounded-md cursor-pointer text-[11.5px] font-medium text-void-fg-1
+							border border-void-border-2
+							hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)]
+							transition-colors duration-150'
+					>
+						{tUI('workspace.logIn')}
+					</button>
+				</div>
+			)}
+		</div>
+	)
 
-	const landingPageContent = <div
-		ref={sidebarRef}
-		className='w-full flex flex-col overflow-auto px-4'
-		style={{ flex: '1 1 0', minHeight: 0 }}
-	>
-		<ErrorBoundary>
-			{landingPageInput}
-		</ErrorBoundary>
-
-		{Object.keys(chatThreadsState.allThreads).length > 1 ? // show if there are threads
-			<ErrorBoundary>
-				<SectionLabel label={tUI('chat.pastChats')} />
-				<PastThreadsList />
-			</ErrorBoundary>
-			: !isAgentUi &&
-			<ErrorBoundary>
-				<SectionLabel label={tUI('chat.suggestedTitle')} />
-				{initiallySuggestedPromptsHTML}
-			</ErrorBoundary>
-		}
-	</div>
-
-
-	// const threadPageContent = <div>
-	// 	{/* Thread content */}
-	// 	<div className='flex flex-col overflow-hidden'>
-	// 		<div className={`overflow-hidden ${previousMessages.length === 0 ? 'h-0 max-h-0 pb-2' : ''}`}>
-	// 			<ErrorBoundary>
-	// 				{messagesHTML}
-	// 			</ErrorBoundary>
-	// 		</div>
-	// 		<ErrorBoundary>
-	// 			{inputForm}
-	// 		</ErrorBoundary>
-	// 	</div>
-	// </div>
-	const threadPageContent = <div
-		ref={sidebarRef}
-		className='w-full flex flex-col overflow-hidden'
-		style={{ flex: '1 1 0', minHeight: 0 }}
-	>
-
-		<ErrorBoundary>
-			{messagesHTML}
-		</ErrorBoundary>
-		<ErrorBoundary>
-			{threadPageInput}
-		</ErrorBoundary>
-	</div>
-
+	// 新しいスレッドの画面: 見出しのすぐ下に入力欄 (クラウドと同じ枠・同じ位置)。
+	// 会話の画面: 会話の下に入力欄。会話の列と入力欄は同じ最大幅で、左右の端がそろう。
+	const threadContent = (
+		<div className='w-full flex flex-col overflow-hidden' style={{ flex: '1 1 0', minHeight: 0 }}>
+			{!isNewThread && (
+				<ErrorBoundary key='messages'>
+					{messagesHTML}
+				</ErrorBoundary>
+			)}
+			<div key='composer-area' style={isNewThread ? newThreadPageStyle : COMPOSER_WRAPPER_STYLE}>
+				<div style={isNewThread ? newThreadColumnStyle : CONVERSATION_COLUMN_STYLE}>
+					<ErrorBoundary>
+						{isNewThread && <NewThreadHero key='hero' />}
+						{!isNewThread && errorDisplayHTML}
+						{!isNewThread && (
+							<div key='command-bar' style={{ padding: '0 6px' }}>
+								<CommandBarInChat />
+							</div>
+						)}
+						{!isNewThread && queueListHTML}
+						{composerHTML}
+						{isNewThread && newThreadBelowHTML}
+					</ErrorBoundary>
+				</div>
+			</div>
+		</div>
+	)
 
 	return (
-		<div style={{ display: 'flex', flexDirection: 'column', height: '100%', width: '100%', overflow: 'hidden' }}>
-			<SidebarChatGlobalStyles />
-			<OrchestraUpdateBanner />
-			{showLoginScreen && <LoginScreen onClose={() => setShowLoginScreen(false)} />}
-			<div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-				{viewOverride ? (
-					<div className="h-full overflow-auto">{viewOverride}</div>
-				) : (
-					<Fragment key={threadId}>
-						{isLandingPage ?
-							landingPageContent
-							: threadPageContent}
-					</Fragment>
-				)}
-			</div>
+		// userSelect: ワークベンチは body で文字の選択を止めているので、会話の文字を選べるようここで戻す。背景はシェルが塗る。
+		<div style={{ display: 'flex', flexDirection: 'column', height: '100%', width: '100%', overflow: 'hidden', userSelect: 'text' }}>
+			{viewOverride ? (
+				<div className="h-full overflow-auto">{viewOverride}</div>
+			) : (
+				<Fragment key={threadId}>
+					{threadContent}
+				</Fragment>
+			)}
 		</div>
 	)
 }

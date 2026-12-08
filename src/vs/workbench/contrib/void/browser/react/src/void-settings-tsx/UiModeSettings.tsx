@@ -3,17 +3,16 @@
  *  Licensed under the Apache License, Version 2.0. See LICENSE.txt for more information.
  *--------------------------------------------------------------------------------------*/
 
-// Settings > 一般 の「表示モード」。
-// エージェントモード (AI エージェントに任せる・IDE 的な部品を隠す)、クラウドエージェントモード (クラウドで並列に
-// 任せる画面だけを出す・チャットは隠す)、上級者モード (VS Code そのまま) を 3 枚のカードで選ぶ。実体は VS Code 設定 `orchestra.ui.mode` で、切替の処理は
-// orchestraUiMode.ts 側のコマンドに任せる (通知・ユーザー設定の書き戻し・エージェント動作設定をそこに集約している)。
+// Settings > 一般 の「エージェントを動かす場所」。
+// Orchestra の画面はエージェントの画面 1 つで、クラウドとローカルは「新しいスレッドをどこで動かすか」の違いだけ。
+// ここのカードは、タイトルバーや入力欄のスイッチと同じ状態 (agentWorkspaceService.ts) を切り替える。
+// 設定画面はコードの画面側にあるので、選んでも画面は切り替えない (エージェントの画面に戻ったときに反映されている)。
 
 import React from 'react';
-import { Check, Cloud, Wrench } from 'lucide-react';
+import { Check, Cloud, Laptop } from 'lucide-react';
 
-import { useAccessor, useOrchestraUiMode } from '../util/services.js';
+import { useAccessor, useAgentEnv } from '../util/services.js';
 import { useTranslation } from '../util/i18n.js';
-import { ORCHESTRA_UI_SET_PRO_MODE_ACTION_ID, ORCHESTRA_UI_SET_CLOUD_MODE_ACTION_ID, OrchestraUiMode } from '../../../orchestraUiModeTypes.js';
 
 
 const ModeCard = ({ selected, icon, title, description, currentLabel, onSelect }: {
@@ -50,14 +49,9 @@ const ModeCard = ({ selected, icon, title, description, currentLabel, onSelect }
 
 export const UiModeSettings = () => {
 	const accessor = useAccessor();
-	const commandService = accessor.get('ICommandService');
-	const mode = useOrchestraUiMode();
+	const agentWorkspaceService = accessor.get('IAgentWorkspaceService');
+	const env = useAgentEnv();
 	const { t } = useTranslation();
-
-	const select = (next: OrchestraUiMode) => {
-		if (next === mode) return;
-		commandService.executeCommand(next === 'pro' ? ORCHESTRA_UI_SET_PRO_MODE_ACTION_ID : ORCHESTRA_UI_SET_CLOUD_MODE_ACTION_ID);
-	};
 
 	return (
 		<div>
@@ -65,20 +59,20 @@ export const UiModeSettings = () => {
 			<h4 className='text-void-fg-3 mb-4'>{t('general.uiMode.subtitle')}</h4>
 			<div className='grid grid-cols-1 md:grid-cols-2 gap-3 max-w-3xl'>
 				<ModeCard
-					selected={mode === 'cloud'}
+					selected={env === 'cloud'}
 					icon={<Cloud size={16} />}
 					title={t('general.uiMode.cloud')}
 					description={t('general.uiMode.cloud.desc')}
 					currentLabel={t('general.uiMode.current')}
-					onSelect={() => select('cloud')}
+					onSelect={() => agentWorkspaceService.setEnv('cloud')}
 				/>
 				<ModeCard
-					selected={mode === 'pro'}
-					icon={<Wrench size={16} />}
-					title={t('general.uiMode.pro')}
-					description={t('general.uiMode.pro.desc')}
+					selected={env === 'local'}
+					icon={<Laptop size={16} />}
+					title={t('general.uiMode.local')}
+					description={t('general.uiMode.local.desc')}
 					currentLabel={t('general.uiMode.current')}
-					onSelect={() => select('pro')}
+					onSelect={() => agentWorkspaceService.setEnv('local')}
 				/>
 			</div>
 		</div>

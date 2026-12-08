@@ -14,8 +14,7 @@ import { KeybindingLabel } from '../../../../base/browser/ui/keybindingLabel/key
 import { ICommandService } from '../../../../platform/commands/common/commands.js';
 import { defaultKeybindingLabelStyles } from '../../../../platform/theme/browser/defaultStyles.js';
 import { editorForeground, registerColor, transparent } from '../../../../platform/theme/common/colorRegistry.js';
-import { IThemeService } from '../../../../platform/theme/common/themeService.js';
-import { isRecentFolder, IWorkspacesService } from '../../../../platform/workspaces/common/workspaces.js';
+import { IRecentlyOpened, isRecentFolder, IWorkspacesService } from '../../../../platform/workspaces/common/workspaces.js';
 import { IHostService } from '../../../services/host/browser/host.js';
 import { ILabelService, Verbosity } from '../../../../platform/label/common/label.js';
 
@@ -26,13 +25,8 @@ import { IViewsService } from '../../../services/views/common/viewsService.js';
 
 /* eslint-disable */ // Void
 import { VOID_CTRL_K_ACTION_ID, VOID_CTRL_L_ACTION_ID } from '../../../contrib/void/browser/actionIDs.js';
-import {
-	ORCHESTRA_UI_MODE_SETTING,
-	ORCHESTRA_UI_SET_PRO_MODE_ACTION_ID,
-	parseOrchestraUiMode,
-} from '../../../contrib/void/browser/orchestraUiModeTypes.js';
+import { ORCHESTRA_UI_SHOW_AGENT_VIEW_ACTION_ID } from '../../../contrib/void/browser/orchestraUiModeTypes.js';
 import { VIEWLET_ID as REMOTE_EXPLORER_VIEWLET_ID } from '../../../contrib/remote/browser/remoteExplorer.js';
-import { CLOUD_AGENTS_NEW_ACTION_ID, CLOUD_AGENTS_OPEN_ACTION_ID } from '../../../contrib/void/common/cloudAgentTypes.js';
 /* eslint-enable */
 
 // interface WatermarkEntry {
@@ -88,8 +82,6 @@ import { CLOUD_AGENTS_NEW_ACTION_ID, CLOUD_AGENTS_OPEN_ACTION_ID } from '../../.
 
 
 export class EditorGroupWatermark extends Disposable {
-	private readonly rootElement: HTMLElement;
-	private readonly iconElement: HTMLElement;
 	private readonly shortcuts: HTMLElement;
 	private readonly transientDisposables = this._register(new DisposableStore());
 	// private enabled: boolean = false;
@@ -102,7 +94,6 @@ export class EditorGroupWatermark extends Disposable {
 		@IWorkspaceContextService private readonly contextService: IWorkspaceContextService,
 		// @IContextKeyService private readonly contextKeyService: IContextKeyService,
 		@IConfigurationService private readonly configurationService: IConfigurationService,
-		@IThemeService private readonly themeService: IThemeService,
 		@IWorkspacesService private readonly workspacesService: IWorkspacesService,
 		@ICommandService private readonly commandService: ICommandService,
 		@IHostService private readonly hostService: IHostService,
@@ -117,20 +108,13 @@ export class EditorGroupWatermark extends Disposable {
 		]);
 
 		append(container, elements.root);
-		this.rootElement = elements.root;
-		this.iconElement = elements.icon;
 		this.shortcuts = elements.shortcuts; // shortcuts div is modified on render()
 
-		// void icon style
-		const updateTheme = () => {
-			elements.icon.style.maxWidth = this.isCloudMode() ? '96px' : '220px'
-			elements.icon.style.opacity = this.isCloudMode() ? '90%' : '70%' // Slightly higher opacity for the new logo
-			// elements.icon.style.filter = isDark ? '' : 'invert(1)' //brightness(.5)
-		}
-		updateTheme()
-		this._register(
-			this.themeService.onDidColorThemeChange(updateTheme)
-		)
+		// Orchestra: エディタを何も開いていないときに出るのは、コードの画面のホーム (renderHome)。
+		// VS Code の透かしの CSS は幅 290px のショートカット表が前提なので、.orchestra-home で広げる (void.css)
+		elements.root.classList.add('orchestra-home');
+		elements.icon.style.maxWidth = '96px';
+		elements.icon.style.opacity = '90%';
 
 		this.registerListeners();
 
@@ -140,7 +124,7 @@ export class EditorGroupWatermark extends Disposable {
 
 	private registerListeners(): void {
 		this._register(this.configurationService.onDidChangeConfiguration(e => {
-			if (e.affectsConfiguration('workbench.tips.enabled') || e.affectsConfiguration(ORCHESTRA_UI_MODE_SETTING)) {
+			if (e.affectsConfiguration('workbench.tips.enabled')) {
 				this.render();
 			}
 		}));
@@ -166,27 +150,11 @@ export class EditorGroupWatermark extends Disposable {
 
 
 
-	// Orchestra: クラウドエージェントモードかどうか。このときは Void 由来のショートカット表ではなく、
-	// クラウドエージェントのパネルへ戻るホーム画面 (renderCloudHome) を出す。
-	private isCloudMode(): boolean {
-		return parseOrchestraUiMode(this.configurationService.getValue<string>(ORCHESTRA_UI_MODE_SETTING)) === 'cloud';
-	}
-
 	private render(): void {
 
 		this.clear();
 
-		const cloud = this.isCloudMode();
-		this.rootElement.classList.toggle('orchestra-home', cloud);
-		this.iconElement.style.maxWidth = cloud ? '96px' : '220px';
-		this.iconElement.style.opacity = cloud ? '90%' : '70%';
-
-		const voidIconBox = append(this.shortcuts, $('.watermark-box'));
-		const recentsBox = append(this.shortcuts, $('div'));
-		recentsBox.style.display = 'flex'
-		recentsBox.style.flex = 'row'
-		recentsBox.style.justifyContent = 'center'
-
+		const box = append(this.shortcuts, $('.watermark-box'));
 
 		const update = async () => {
 
@@ -194,160 +162,12 @@ export class EditorGroupWatermark extends Disposable {
 			const recentlyOpened = await this.workspacesService.getRecentlyOpened()
 				.catch(() => ({ files: [], workspaces: [] })).then(w => w.workspaces);
 
-			clearNode(voidIconBox);
-			clearNode(recentsBox);
+			clearNode(box);
 
 			this.currentDisposables.forEach(label => label.dispose());
 			this.currentDisposables.clear();
 
-			// Orchestra: クラウドエージェントモードのホーム画面
-			if (this.isCloudMode()) {
-				this.renderCloudHome(voidIconBox);
-				return;
-			}
-
-			// Void - if the workbench is empty, show open
-			if (this.contextService.getWorkbenchState() === WorkbenchState.EMPTY) {
-
-				// Create a flex container for buttons with vertical direction
-				const buttonContainer = $('div');
-				buttonContainer.style.display = 'flex';
-				buttonContainer.style.flexDirection = 'column'; // Change to column for vertical stacking
-				buttonContainer.style.alignItems = 'center'; // Center the buttons horizontally
-				buttonContainer.style.gap = '8px'; // Reduce gap between buttons from 16px to 8px
-				buttonContainer.style.marginBottom = '16px';
-				voidIconBox.appendChild(buttonContainer);
-
-				// Open a folder
-				const openFolderButton = h('button')
-				openFolderButton.root.classList.add('void-openfolder-button')
-				openFolderButton.root.style.display = 'block'
-				openFolderButton.root.style.width = '124px' // Set width to 124px as requested
-				openFolderButton.root.textContent = 'Open Folder'
-				openFolderButton.root.onclick = () => {
-					this.commandService.executeCommand(isMacintosh && isNative ? OpenFileFolderAction.ID : OpenFolderAction.ID)
-					// if (this.contextKeyService.contextMatchesRules(ContextKeyExpr.and(WorkbenchStateContext.isEqualTo('workspace')))) {
-					// 	this.commandService.executeCommand(OpenFolderViaWorkspaceAction.ID);
-					// } else {
-					// 	this.commandService.executeCommand(isMacintosh ? 'workbench.action.files.openFileFolder' : 'workbench.action.files.openFolder');
-					// }
-				}
-				buttonContainer.appendChild(openFolderButton.root);
-
-				// Open SSH button
-				const openSSHButton = h('button')
-				openSSHButton.root.classList.add('void-openssh-button')
-				openSSHButton.root.style.display = 'block'
-				openSSHButton.root.style.backgroundColor = '#5a5a5a' // Made darker than the default gray
-				openSSHButton.root.style.width = '124px' // Set width to 124px as requested
-				openSSHButton.root.textContent = 'Open SSH'
-				openSSHButton.root.onclick = () => {
-					this.viewsService.openViewContainer(REMOTE_EXPLORER_VIEWLET_ID);
-				}
-				buttonContainer.appendChild(openSSHButton.root);
-
-
-				// Recents
-				if (recentlyOpened.length !== 0) {
-
-					voidIconBox.append(
-						...recentlyOpened.map((w, i) => {
-
-							let fullPath: string;
-							let windowOpenable: IWindowOpenable;
-							if (isRecentFolder(w)) {
-								windowOpenable = { folderUri: w.folderUri };
-								fullPath = w.label || this.labelService.getWorkspaceLabel(w.folderUri, { verbose: Verbosity.LONG });
-							}
-							else {
-								return null
-								// fullPath = w.label || this.labelService.getWorkspaceLabel(w.workspace, { verbose: Verbosity.LONG });
-								// windowOpenable = { workspaceUri: w.workspace.configPath };
-							}
-
-
-							const { name, parentPath } = splitRecentLabel(fullPath);
-
-							const linkSpan = $('span');
-							linkSpan.classList.add('void-link')
-							linkSpan.style.display = 'flex'
-							linkSpan.style.gap = '4px'
-							linkSpan.style.padding = '8px'
-
-							linkSpan.addEventListener('click', e => {
-								this.hostService.openWindow([windowOpenable], {
-									forceNewWindow: e.ctrlKey || e.metaKey,
-									remoteAuthority: w.remoteAuthority || null // local window if remoteAuthority is not set or can not be deducted from the openable
-								});
-								e.preventDefault();
-								e.stopPropagation();
-							});
-
-							const nameSpan = $('span');
-							nameSpan.innerText = name;
-							nameSpan.title = fullPath;
-							linkSpan.appendChild(nameSpan);
-
-							const dirSpan = $('span');
-							dirSpan.style.paddingLeft = '4px';
-							dirSpan.style.whiteSpace = 'nowrap';
-							dirSpan.style.overflow = 'hidden';
-							dirSpan.style.maxWidth = '300px';
-							dirSpan.innerText = parentPath;
-							dirSpan.title = fullPath;
-
-							linkSpan.appendChild(dirSpan);
-
-							return linkSpan
-						})
-							.filter(v => !!v)
-							.slice(0, 5) // take 5 most recent
-					)
-				}
-
-			}
-			else {
-
-				// show them Void keybindings
-				const keys = this.keybindingService.lookupKeybinding(VOID_CTRL_L_ACTION_ID);
-				const dl = append(voidIconBox, $('dl'));
-				const dt = append(dl, $('dt'));
-				dt.textContent = 'Chat'
-				const dd = append(dl, $('dd'));
-				const label = new KeybindingLabel(dd, OS, { renderUnboundKeybindings: true, ...defaultKeybindingLabelStyles });
-				if (keys)
-					label.set(keys);
-				this.currentDisposables.add(label);
-
-
-				const keys2 = this.keybindingService.lookupKeybinding(VOID_CTRL_K_ACTION_ID);
-				const dl2 = append(voidIconBox, $('dl'));
-				const dt2 = append(dl2, $('dt'));
-				dt2.textContent = 'Quick Edit'
-				const dd2 = append(dl2, $('dd'));
-				const label2 = new KeybindingLabel(dd2, OS, { renderUnboundKeybindings: true, ...defaultKeybindingLabelStyles });
-				if (keys2)
-					label2.set(keys2);
-				this.currentDisposables.add(label2);
-
-				// const keys3 = this.keybindingService.lookupKeybinding('workbench.action.openGlobalKeybindings');
-				// const button3 = append(recentsBox, $('button'));
-				// button3.textContent = `Void Settings`
-				// button3.style.display = 'block'
-				// button3.style.marginLeft = 'auto'
-				// button3.style.marginRight = 'auto'
-				// button3.classList.add('void-settings-watermark-button')
-
-				// const label3 = new KeybindingLabel(button3, OS, { renderUnboundKeybindings: true, ...defaultKeybindingLabelStyles });
-				// if (keys3)
-				// 	label3.set(keys3);
-				// button3.onclick = () => {
-				// 	this.commandService.executeCommand(VOID_OPEN_SETTINGS_ACTION_ID)
-				// }
-				// this.currentDisposables.add(label3);
-
-			}
-
+			this.renderHome(box, recentlyOpened);
 		};
 
 		update();
@@ -355,32 +175,86 @@ export class EditorGroupWatermark extends Disposable {
 	}
 
 	// ---------------------------------------------------------------------------------------
-	// Orchestra クラウドエージェントモードのホーム画面
+	// Orchestra: コードの画面のホーム
 	//
-	// クラウドエージェントのパネルを閉じたときに出る。チャットは隠れているので、パネルへ戻る入口だけを出す。
+	// Orchestra の主役はエージェントの画面で、ここ (VS Code のエディタ領域) は、ファイルを自分で見たり
+	// 直したりするときに前面に出す「コードの画面」。エディタを何も開いていないときは、エージェントの画面へ
+	// 戻る入口と、ファイルを開く入口だけを出す (実行環境がクラウドでもローカルでも同じ)。
 	// ---------------------------------------------------------------------------------------
-	private renderCloudHome(box: HTMLElement): void {
+	private renderHome(box: HTMLElement, recentlyOpened: IRecentlyOpened['workspaces']): void {
 		const run = (id: string, ...args: unknown[]) => () => { this.commandService.executeCommand(id, ...args); };
+		const empty = this.contextService.getWorkbenchState() === WorkbenchState.EMPTY;
 
 		const home = append(box, $('.orchestra-home__body'));
 		const heading = append(home, $('.orchestra-home__heading'));
-		append(heading, $('h1.orchestra-home__title')).textContent = 'クラウドエージェントモード';
-		append(heading, $('p.orchestra-home__subtitle')).textContent = 'クラウドのサンドボックスでエージェントを動かし、いくつでも並列に任せられます。一覧・会話・変更はクラウドエージェントのパネルで確認できます。';
-		const actions = append(home, $('.orchestra-home__actions'));
-		const open = append(actions, $('button.orchestra-home__button.orchestra-home__button--primary'));
-		open.textContent = 'クラウドエージェントを開く';
-		open.onclick = run(CLOUD_AGENTS_OPEN_ACTION_ID);
-		const newAgent = append(actions, $('button.orchestra-home__button'));
-		newAgent.textContent = '新しいエージェント';
-		newAgent.onclick = run(CLOUD_AGENTS_NEW_ACTION_ID);
+		append(heading, $('h1.orchestra-home__title')).textContent = localize('orchestraHome.title', "コードの画面");
+		append(heading, $('p.orchestra-home__subtitle')).textContent = empty
+			? localize('orchestraHome.subtitle.empty', "フォルダを開くと、ローカルのエージェントがその中で作業できます。エージェントへの依頼と結果の確認は、エージェントの画面で行います。")
+			: localize('orchestraHome.subtitle', "ファイルを開くとここに表示されます。エージェントへの依頼と結果の確認は、エージェントの画面で行います。");
 
-		// 自分でもコードを触りたい人向けの逃げ道
-		const footer = append(home, $('p.orchestra-home__footer'));
-		append(footer, $('span')).textContent = '自分でもコードを編集したい方は ';
-		const pro = append(footer, $('button.orchestra-home__link'));
-		pro.textContent = '上級者モード (IDE 表示)';
-		pro.onclick = run(ORCHESTRA_UI_SET_PRO_MODE_ACTION_ID);
-		append(footer, $('span')).textContent = ' に切り替えられます。';
+		const actions = append(home, $('.orchestra-home__actions'));
+		const back = append(actions, $('button.orchestra-home__button.orchestra-home__button--primary'));
+		back.textContent = localize('orchestraHome.back', "エージェントに戻る");
+		back.onclick = run(ORCHESTRA_UI_SHOW_AGENT_VIEW_ACTION_ID);
+
+		if (!empty) {
+			const openFile = append(actions, $('button.orchestra-home__button'));
+			openFile.textContent = localize('orchestraHome.openFile', "ファイルを探して開く");
+			openFile.onclick = run('workbench.action.quickOpen');
+
+			// コードの画面からエージェントに渡す 2 つの操作
+			const hints = append(home, $('p.orchestra-home__footer'));
+			const hint = (text: string, commandId: string) => {
+				const item = append(hints, $('span'));
+				item.style.display = 'inline-flex';
+				item.style.alignItems = 'center';
+				item.style.gap = '6px';
+				item.style.margin = '0 10px';
+				append(item, $('span')).textContent = text;
+				const keys = this.keybindingService.lookupKeybinding(commandId);
+				if (keys) {
+					const label = new KeybindingLabel(item, OS, { renderUnboundKeybindings: true, ...defaultKeybindingLabelStyles });
+					label.set(keys);
+					this.currentDisposables.add(label);
+				}
+			};
+			hint(localize('orchestraHome.hint.chat', "選択範囲をエージェントに渡す"), VOID_CTRL_L_ACTION_ID);
+			hint(localize('orchestraHome.hint.quickEdit', "その場で書き換えを頼む"), VOID_CTRL_K_ACTION_ID);
+			return;
+		}
+
+		const openFolder = append(actions, $('button.orchestra-home__button'));
+		openFolder.textContent = localize('orchestraHome.openFolder', "フォルダを開く");
+		openFolder.onclick = run(isMacintosh && isNative ? OpenFileFolderAction.ID : OpenFolderAction.ID);
+
+		const openSSH = append(actions, $('button.orchestra-home__button'));
+		openSSH.textContent = localize('orchestraHome.openSSH', "SSH で開く");
+		openSSH.onclick = () => { this.viewsService.openViewContainer(REMOTE_EXPLORER_VIEWLET_ID); };
+
+		// 最近使ったフォルダ (5 つまで)
+		const recentFolders = recentlyOpened.filter(isRecentFolder).slice(0, 5);
+		if (recentFolders.length === 0) {
+			return;
+		}
+		const recents = append(home, $('ul.orchestra-home__recents'));
+		for (const w of recentFolders) {
+			const windowOpenable: IWindowOpenable = { folderUri: w.folderUri };
+			const fullPath = w.label || this.labelService.getWorkspaceLabel(w.folderUri, { verbose: Verbosity.LONG });
+			const { name, parentPath } = splitRecentLabel(fullPath);
+
+			const item = append(append(recents, $('li')), $('button.orchestra-home__recent'));
+			item.title = fullPath;
+			append(item, $('span.orchestra-home__recent-name')).textContent = name;
+			append(item, $('span.orchestra-home__recent-path')).textContent = parentPath;
+			item.addEventListener('click', e => {
+				this.hostService.openWindow([windowOpenable], {
+					forceNewWindow: e.ctrlKey || e.metaKey,
+					remoteAuthority: w.remoteAuthority || null // local window if remoteAuthority is not set or can not be deducted from the openable
+				});
+				e.preventDefault();
+				e.stopPropagation();
+			});
+		}
 	}
 
 	private clear(): void {

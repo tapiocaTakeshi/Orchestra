@@ -3,65 +3,63 @@
  *  Licensed under the Apache License, Version 2.0. See LICENSE.txt for more information.
  *--------------------------------------------------------------------------------------*/
 
-// Orchestra の表示モード。モードは 2 つだけ。
+// Orchestra の画面まわり: 設定・見た目の既定値・コンテキストキー・コマンド・タイトルバー。
 //
-// 「クラウドエージェントモード (cloud)」が既定。クラウドで動くエージェントだけを扱う画面 (Cursor の Agents 画面のような形)。
-// VS Code 由来の IDE 的な部品 (アクティビティバー・ステータスバー・ミニマップ・パンくず・
-// レイアウトコントロール等) を隠したうえで、サイドバー・パネル・右のチャット (補助バー) を閉じ、
-// タイトルバーの下の画面全体をクラウドエージェントの画面にする (エディタのタブではない。cloudAgentsPane.ts の CloudAgentsFullscreen)。
-// このモードのあいだ、右のチャットは「強制非表示」: ショートカットや他のコマンドで開かれても、すぐに隠し直す。
-// 上級者モードに切り替えると、チャットと (入る前に開いていた) サイドバー・パネルを戻す。
+// 画面は「エージェントの画面」1 つ (左: スレッド一覧 / 中央: 会話と入力欄 / 右: 変更。cloudAgentsPane.ts)。
+// クラウドで動かすときもローカルで動かすときも同じ画面で、タイトルバーのスイッチは
+// 「エージェントをどこで動かすか (実行環境)」を切り替えるだけ。レイアウトは変わらない。
+// 状態 (手前の実行環境・エージェントの画面が前面か) は IAgentWorkspaceService が持つ。
 //
-// 「上級者モード (pro)」は IDE モード。IDE の部品が通常の VS Code と同じ形で戻る。
+// VS Code 由来の画面 (エディタ・ファイル一覧・ターミナル) は「コードの画面」として下に残してあり、
+// タイトルバーの </> ボタンか、ファイルを開いたときに前面に出る。IDE らしい部品 (ステータスバー・
+// ミニマップ・パンくず・レイアウトコントロール等) は、どちらの実行環境でも出さない。
 //
-// (以前あった「エージェントモード (agent)」は廃止した。設定に 'agent' が残っていてもクラウドエージェントモードとして扱う。)
+// (以前は「クラウドエージェントモード / 上級者モード」の 2 つの表示モードがあり、切り替えるたびに
+//  レイアウトを組み替えていた。設定に 'pro' が残っていたら、実行環境 'local' として読む。)
 //
-// 見た目の切替は「設定の既定値の上書き (configuration defaults)」で、ユーザーの settings.json には
-// 何も書き込まない。隠している部品も、ユーザーが settings.json で明示的に値を書いていれば
-// そちらが優先される (既定値より常にユーザー設定が強い)。
+// 見た目の調整は「設定の既定値の上書き (configuration defaults)」で、ユーザーの settings.json には
+// 何も書き込まない。ユーザーが settings.json で明示的に値を書いていればそちらが優先される。
 
-import { Disposable, DisposableStore } from '../../../../base/common/lifecycle.js';
+import { Disposable } from '../../../../base/common/lifecycle.js';
 import { Codicon } from '../../../../base/common/codicons.js';
 import { KeyCode, KeyMod } from '../../../../base/common/keyCodes.js';
 import { localize, localize2 } from '../../../../nls.js';
 import { Registry } from '../../../../platform/registry/common/platform.js';
 import { Action2, MenuId, MenuRegistry, registerAction2 } from '../../../../platform/actions/common/actions.js';
-import { ConfigurationTarget, IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
+import { CommandsRegistry } from '../../../../platform/commands/common/commands.js';
 import { Extensions as ConfigurationExtensions, IConfigurationDefaults, IConfigurationRegistry } from '../../../../platform/configuration/common/configurationRegistry.js';
 import { ContextKeyExpr, IContextKey, IContextKeyService, RawContextKey } from '../../../../platform/contextkey/common/contextkey.js';
 import { ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
-import { INotificationService } from '../../../../platform/notification/common/notification.js';
-import { IStorageService, StorageScope, StorageTarget } from '../../../../platform/storage/common/storage.js';
 import { KeybindingWeight } from '../../../../platform/keybinding/common/keybindingsRegistry.js';
 import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
 import { IWorkbenchLayoutService, Parts } from '../../../services/layout/browser/layoutService.js';
 import { IViewsService } from '../../../services/views/common/viewsService.js';
-import { VOID_OPEN_SIDEBAR_ACTION_ID, VOID_VIEW_CONTAINER_ID } from './sidebarPane.js';
-import { ICommandService } from '../../../../platform/commands/common/commands.js';
 import { VIEWLET_ID as EXPLORER_VIEWLET_ID } from '../../files/common/files.js';
 import { TERMINAL_VIEW_ID } from '../../terminal/common/terminal.js';
 import {
+	AgentEnv,
 	ORCHESTRA_UI_MODE_SETTING,
 	ORCHESTRA_UI_MODE_CONTEXT_KEY,
+	ORCHESTRA_AGENT_VIEW_VISIBLE_CONTEXT_KEY,
 	ORCHESTRA_AGENT_RUNNING_CONTEXT_KEY,
 	ORCHESTRA_AGENT_AWAITING_CONTEXT_KEY,
-	ORCHESTRA_UI_SET_PRO_MODE_ACTION_ID,
+	ORCHESTRA_UI_SET_LOCAL_MODE_ACTION_ID,
+	ORCHESTRA_UI_SET_PRO_MODE_LEGACY_ACTION_ID,
 	ORCHESTRA_UI_SET_CLOUD_MODE_ACTION_ID,
 	ORCHESTRA_UI_TOGGLE_MODE_ACTION_ID,
+	ORCHESTRA_UI_TOGGLE_CODE_VIEW_ACTION_ID,
+	ORCHESTRA_UI_SHOW_AGENT_VIEW_ACTION_ID,
+	ORCHESTRA_UI_NEW_THREAD_ACTION_ID,
 	ORCHESTRA_UI_TOGGLE_FILES_ACTION_ID,
 	ORCHESTRA_UI_TOGGLE_TERMINAL_ACTION_ID,
 	ORCHESTRA_UI_TOGGLE_CHAT_ACTION_ID,
 	ORCHESTRA_AGENT_STOP_ACTION_ID,
 	ORCHESTRA_AGENT_SHOW_PENDING_ACTION_ID,
 	ORCHESTRA_CHAT_SEND_PROMPT_ACTION_ID,
-	OrchestraUiMode,
-	parseOrchestraUiMode,
 } from './orchestraUiModeTypes.js';
+import { IAgentWorkspaceService } from './agentWorkspaceServiceInterface.js';
 import { IChatThreadService } from './chatThreadServiceInterface.js';
 import { ICloudAgentService } from './cloudAgentServiceInterface.js';
-import { CLOUD_AGENTS_OPEN_ACTION_ID } from '../common/cloudAgentTypes.js';
-import { registerIcon } from '../../../../platform/theme/common/iconRegistry.js';
-import './media/orchestraUiMode.css';
 import './orchestraModeSwitch.js';
 import { OrchestraTitleBarMoreMenu } from './orchestraTitleBarMenu.js';
 
@@ -70,47 +68,50 @@ import { OrchestraTitleBarMoreMenu } from './orchestraTitleBarMenu.js';
 // 設定・コンテキストキー
 // ---------------------------------------------------------------------------------------
 
-export const OrchestraUiModeContext = new RawContextKey<OrchestraUiMode>(ORCHESTRA_UI_MODE_CONTEXT_KEY, 'cloud');
-export const OrchestraAgentRunningContext = new RawContextKey<boolean>(ORCHESTRA_AGENT_RUNNING_CONTEXT_KEY, false);
-export const OrchestraAgentAwaitingContext = new RawContextKey<boolean>(ORCHESTRA_AGENT_AWAITING_CONTEXT_KEY, false);
+const OrchestraAgentEnvContext = new RawContextKey<AgentEnv>(ORCHESTRA_UI_MODE_CONTEXT_KEY, 'cloud');
+const OrchestraAgentViewVisibleContext = new RawContextKey<boolean>(ORCHESTRA_AGENT_VIEW_VISIBLE_CONTEXT_KEY, true);
+const OrchestraAgentRunningContext = new RawContextKey<boolean>(ORCHESTRA_AGENT_RUNNING_CONTEXT_KEY, false);
+const OrchestraAgentAwaitingContext = new RawContextKey<boolean>(ORCHESTRA_AGENT_AWAITING_CONTEXT_KEY, false);
 
 Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).registerConfiguration({
 	id: 'orchestraUi',
 	order: 1,
-	title: localize('orchestraUi.configTitle', "Orchestra 表示モード"),
+	title: localize('orchestraUi.configTitle', "Orchestra エージェント"),
 	type: 'object',
 	properties: {
 		[ORCHESTRA_UI_MODE_SETTING]: {
 			type: 'string',
-			enum: ['cloud', 'pro'],
+			enum: ['cloud', 'local'],
 			enumDescriptions: [
-				localize('orchestraUi.mode.cloud', "クラウドエージェントモード: クラウドで動くエージェントの一覧・会話・変更だけを、エディタ領域いっぱいに表示します。右のチャットは常に隠れます。"),
-				localize('orchestraUi.mode.pro', "上級者モード: VS Code と同じ IDE の表示に戻します。"),
+				localize('orchestraUi.mode.cloud', "クラウド: クラウドのサンドボックスでエージェントを動かします。いくつでも並列に任せられます。"),
+				localize('orchestraUi.mode.local', "ローカル: 手元のワークスペースでエージェントを動かします。"),
 			],
 			default: 'cloud',
-			description: localize('orchestraUi.mode', "Orchestra の見た目。クラウドでエージェントに任せるなら「クラウドエージェントモード」、自分でもコードを触るなら「上級者モード (IDE 表示)」がおすすめです。"),
+			description: localize('orchestraUi.mode', "最初に手前に出す、エージェントの実行環境。画面はどちらも同じで、タイトルバーのスイッチでいつでも切り替えられます (切り替えた結果は、この設定ではなくアプリが覚えます)。"),
 		},
 	},
 });
 
 
 // ---------------------------------------------------------------------------------------
-// クラウドエージェントモードで上書きする既定値
+// 見た目の既定値
 // ---------------------------------------------------------------------------------------
 
 // これらは「既定値」であって「ユーザー設定」ではない。ユーザーが settings.json に同じキーを
-// 書いていればそちらが勝つ。
-const AGENT_MODE_DEFAULTS: IConfigurationDefaults = {
-	source: { id: 'orchestra.agentMode', displayName: 'Orchestra クラウドエージェントモード' },
+// 書いていればそちらが勝つ。実行環境によらず常に同じなので、モジュール読み込み時点
+// (= 設定サービスの初期化より前) に一度だけ登録する。
+const AGENT_WORKSPACE_DEFAULTS: IConfigurationDefaults = {
+	source: { id: 'orchestra.agentWorkspace', displayName: 'Orchestra' },
 	overrides: {
-		// レイアウト: 左端のアイコン列と下端のステータスバーを消す。
-		'workbench.activityBar.location': 'hidden',
+		// コードの画面: 左端の縦のアイコン列と下端のステータスバーは出さない。
+		// ファイル一覧・検索・ソース管理の切り替えは、サイドバーの上端に小さく並べる。
+		'workbench.activityBar.location': 'top',
 		'workbench.statusBar.visible': false,
 		'workbench.layoutControl.enabled': false,
 		'window.commandCenter': false,
 		'workbench.tips.enabled': false,
 		'workbench.startupEditor': 'none',
-		// エージェントが開いたファイルを眺めるのに要らない要素を減らす。
+		// エージェントが変更したファイルを眺めるのに要らない要素を減らす。
 		'breadcrumbs.enabled': false,
 		'editor.minimap.enabled': false,
 		'editor.glyphMargin': false,
@@ -126,204 +127,37 @@ const AGENT_MODE_DEFAULTS: IConfigurationDefaults = {
 		'explorer.confirmDragAndDrop': true,
 	},
 };
-
-const configurationRegistry = Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration);
-
-// クラウドエージェントモードが既定なので、モジュール読み込み時点 (= 設定サービスの初期化より前) で
-// 既定値を登録しておく。上級者モードのユーザーは起動時の contribution で外す。
-let agentDefaultsRegistered = false;
-function applyAgentModeDefaults(enable: boolean): void {
-	if (enable === agentDefaultsRegistered) {
-		return;
-	}
-	agentDefaultsRegistered = enable;
-	if (enable) {
-		configurationRegistry.registerDefaultConfigurations([AGENT_MODE_DEFAULTS]);
-	} else {
-		configurationRegistry.deregisterDefaultConfigurations([AGENT_MODE_DEFAULTS]);
-	}
-}
-applyAgentModeDefaults(true);
-
-// 'pro' 以外は全部クラウドエージェントモード扱い (未設定・不正値・廃止した 'agent' / 'simple' を含む)。
-export function getOrchestraUiMode(configurationService: IConfigurationService): OrchestraUiMode {
-	return parseOrchestraUiMode(configurationService.getValue<string>(ORCHESTRA_UI_MODE_SETTING));
-}
+Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).registerDefaultConfigurations([AGENT_WORKSPACE_DEFAULTS]);
 
 
 // ---------------------------------------------------------------------------------------
 // contribution
 // ---------------------------------------------------------------------------------------
 
-// レイアウトの作成 (renderWorkbench) より前に走らせたいので BlockStartup。
-// ここで既定値の登録/解除をしておけば、LayoutStateModel が設定変更イベントで追従し、
-// 最初の描画から正しい形で出る。
-class OrchestraUiModeContribution extends Disposable implements IWorkbenchContribution {
+// 手前の実行環境と、エージェントの画面が前面かどうかをコンテキストキーに流す (メニューやキーバインドの when に使う)。
+// タイトルバーが最初に描かれる前に値を入れておきたいので BlockStartup。
+class OrchestraAgentWorkspaceContextContribution extends Disposable implements IWorkbenchContribution {
 	static readonly ID = 'workbench.contrib.orchestraUiMode';
 
-	private readonly modeContextKey: IContextKey<OrchestraUiMode>;
-
 	constructor(
-		@IConfigurationService private readonly configurationService: IConfigurationService,
+		@IAgentWorkspaceService agentWorkspaceService: IAgentWorkspaceService,
 		@IContextKeyService contextKeyService: IContextKeyService,
 	) {
 		super();
-		this.modeContextKey = OrchestraUiModeContext.bindTo(contextKeyService);
-		this.sync();
-		this._register(this.configurationService.onDidChangeConfiguration(e => {
-			if (e.affectsConfiguration(ORCHESTRA_UI_MODE_SETTING)) {
-				this.sync();
-			}
-		}));
-	}
-
-	private sync(): void {
-		const mode = getOrchestraUiMode(this.configurationService);
-		this.modeContextKey.set(mode);
-		applyAgentModeDefaults(mode !== 'pro');
+		const envKey = OrchestraAgentEnvContext.bindTo(contextKeyService);
+		const visibleKey = OrchestraAgentViewVisibleContext.bindTo(contextKeyService);
+		const sync = () => {
+			envKey.set(agentWorkspaceService.state.env);
+			visibleKey.set(agentWorkspaceService.state.agentViewVisible);
+		};
+		sync();
+		this._register(agentWorkspaceService.onDidChangeState(sync));
 	}
 }
-registerWorkbenchContribution2(OrchestraUiModeContribution.ID, OrchestraUiModeContribution, WorkbenchPhase.BlockStartup);
+registerWorkbenchContribution2(OrchestraAgentWorkspaceContextContribution.ID, OrchestraAgentWorkspaceContextContribution, WorkbenchPhase.BlockStartup);
 
 
-// クラウドエージェントモードのレイアウト。
-//
-// 入ったとき (切り替えたとき・起動時にクラウドエージェントモードだったとき):
-//   - 右のチャット (補助バー)・サイドバー・パネルを閉じる
-//   - クラウドエージェントの画面は cloudAgentsPane.ts の CloudAgentsFullscreen が画面全体に出す (ここでは開かない)
-//   - このモードのあいだは、補助バーやチャットが表示されたらすぐに隠し直す (強制非表示)
-// 出たとき (上級者モードへ):
-//   - チャットを戻し、入る前に開いていたサイドバー・パネルも戻す
-class OrchestraCloudModeLayout extends Disposable implements IWorkbenchContribution {
-	static readonly ID = 'workbench.contrib.orchestraCloudModeLayout';
-	/** 入る前のサイドバー・パネルの表示状態 (ワークスペースごと。再起動をまたいでも出るときに戻せるように) */
-	private static readonly SAVED_LAYOUT_KEY = 'orchestra.ui.cloudMode.savedLayout';
-
-	private mode: OrchestraUiMode;
-	/** クラウドエージェントモードのあいだだけ持つリスナー (強制非表示) */
-	private readonly cloudListeners = this._register(new DisposableStore());
-	private rehideScheduled = false;
-
-	constructor(
-		@IConfigurationService private readonly configurationService: IConfigurationService,
-		@IWorkbenchLayoutService private readonly layoutService: IWorkbenchLayoutService,
-		@IViewsService private readonly viewsService: IViewsService,
-		@IStorageService private readonly storageService: IStorageService,
-	) {
-		super();
-		this.mode = getOrchestraUiMode(this.configurationService);
-		if (this.mode === 'cloud') {
-			// 起動時: 前回の「入る前のレイアウト」は残したまま (上書きすると、出るときに戻せなくなる)
-			this.enter(false);
-		}
-		this._register(this.configurationService.onDidChangeConfiguration(e => {
-			if (!e.affectsConfiguration(ORCHESTRA_UI_MODE_SETTING)) {
-				return;
-			}
-			const prev = this.mode;
-			const next = getOrchestraUiMode(this.configurationService);
-			if (prev === next) {
-				return;
-			}
-			this.mode = next;
-			if (next === 'cloud') {
-				this.enter(true);
-			} else if (prev === 'cloud') {
-				this.leave();
-			}
-		}));
-	}
-
-	private enter(saveLayout: boolean): void {
-		if (saveLayout) {
-			const saved = {
-				sidebar: this.layoutService.isVisible(Parts.SIDEBAR_PART),
-				panel: this.layoutService.isVisible(Parts.PANEL_PART),
-			};
-			this.storageService.store(OrchestraCloudModeLayout.SAVED_LAYOUT_KEY, JSON.stringify(saved), StorageScope.WORKSPACE, StorageTarget.MACHINE);
-		}
-
-		try {
-			this.hideChat();
-			this.layoutService.setPartHidden(true, Parts.SIDEBAR_PART);
-			this.layoutService.setPartHidden(true, Parts.PANEL_PART);
-		} catch (err) {
-			console.warn('[Orchestra] クラウドエージェントモードのレイアウトに失敗しました', err);
-		}
-
-		// 強制非表示: 補助バーが表示された / チャットのビューが表示されたら、すぐに隠し直す。
-		// レイアウトの更新の途中で呼ばれるので、その場では触らず、今の処理が終わった直後 (マイクロタスク) に隠す。
-		this.cloudListeners.clear();
-		this.cloudListeners.add(this.layoutService.onDidChangePartVisibility(() => {
-			if (this.layoutService.isVisible(Parts.AUXILIARYBAR_PART)) {
-				this.scheduleRehide();
-			}
-		}));
-		this.cloudListeners.add(this.viewsService.onDidChangeViewContainerVisibility(e => {
-			if (e.id === VOID_VIEW_CONTAINER_ID && e.visible) {
-				this.scheduleRehide();
-			}
-		}));
-	}
-
-	private leave(): void {
-		this.cloudListeners.clear();
-
-		let saved: { sidebar?: boolean; panel?: boolean } = {};
-		try {
-			saved = JSON.parse(this.storageService.get(OrchestraCloudModeLayout.SAVED_LAYOUT_KEY, StorageScope.WORKSPACE, '{}')) ?? {};
-		} catch {
-			saved = {};
-		}
-		this.storageService.remove(OrchestraCloudModeLayout.SAVED_LAYOUT_KEY, StorageScope.WORKSPACE);
-
-		try {
-			// チャット (= エージェントへの指示欄) を戻す
-			this.layoutService.setPartHidden(false, Parts.AUXILIARYBAR_PART);
-			void this.viewsService.openViewContainer(VOID_VIEW_CONTAINER_ID);
-			if (saved.sidebar) {
-				this.layoutService.setPartHidden(false, Parts.SIDEBAR_PART);
-			}
-			if (saved.panel) {
-				this.layoutService.setPartHidden(false, Parts.PANEL_PART);
-			}
-		} catch (err) {
-			console.warn('[Orchestra] レイアウトを元に戻せませんでした', err);
-		}
-	}
-
-	private hideChat(): void {
-		if (this.viewsService.isViewContainerVisible(VOID_VIEW_CONTAINER_ID)) {
-			// ユーザーがチャットのビューを補助バー以外 (サイドバーなど) へ動かしていても閉じる
-			this.viewsService.closeViewContainer(VOID_VIEW_CONTAINER_ID);
-		}
-		if (this.layoutService.isVisible(Parts.AUXILIARYBAR_PART)) {
-			this.layoutService.setPartHidden(true, Parts.AUXILIARYBAR_PART);
-		}
-	}
-
-	private scheduleRehide(): void {
-		if (this.rehideScheduled) {
-			return;
-		}
-		this.rehideScheduled = true;
-		queueMicrotask(() => {
-			this.rehideScheduled = false;
-			if (this.mode !== 'cloud') {
-				return;
-			}
-			try {
-				this.hideChat();
-			} catch (err) {
-				console.warn('[Orchestra] チャットを隠せませんでした', err);
-			}
-		});
-	}
-}
-registerWorkbenchContribution2(OrchestraCloudModeLayout.ID, OrchestraCloudModeLayout, WorkbenchPhase.AfterRestored);
-
-
-// エージェント (手元のチャット) の稼働状況をコンテキストキーに流す。「止める」「確認する」コマンドの precondition に使う。
+// ローカルのエージェントの稼働状況をコンテキストキーに流す。「止める」「確認する」コマンドの precondition に使う。
 class OrchestraAgentActivityContribution extends Disposable implements IWorkbenchContribution {
 	static readonly ID = 'workbench.contrib.orchestraAgentActivity';
 
@@ -360,74 +194,52 @@ registerWorkbenchContribution2(OrchestraAgentActivityContribution.ID, OrchestraA
 // コマンド
 // ---------------------------------------------------------------------------------------
 
-// 「IDE モードに切り替える」ボタンのアイコン: ☁ に斜め線 (= クラウドを外す)。
-// codicon に斜線付きの雲は無いので、☁ のグリフに media/orchestraUiMode.css で斜線を重ねる。
-const cloudOffIcon = registerIcon('orchestra-cloud-off', Codicon.cloud, localize('orchestraUi.cloudOffIcon', "IDE モードに切り替えるボタンのアイコン (斜線の入った雲)"));
-
-export const isProMode = ContextKeyExpr.equals(ORCHESTRA_UI_MODE_CONTEXT_KEY, 'pro');
-export const isCloudMode = ContextKeyExpr.equals(ORCHESTRA_UI_MODE_CONTEXT_KEY, 'cloud');
-const isNotProMode = ContextKeyExpr.notEquals(ORCHESTRA_UI_MODE_CONTEXT_KEY, 'pro');
-const isNotCloudMode = ContextKeyExpr.notEquals(ORCHESTRA_UI_MODE_CONTEXT_KEY, 'cloud');
+const category = localize2('orchestraUi.category', "Orchestra");
+const isAgentViewVisible = ContextKeyExpr.equals(ORCHESTRA_AGENT_VIEW_VISIBLE_CONTEXT_KEY, true);
 const isAgentRunning = ContextKeyExpr.equals(ORCHESTRA_AGENT_RUNNING_CONTEXT_KEY, true);
 const isAgentAwaiting = ContextKeyExpr.equals(ORCHESTRA_AGENT_AWAITING_CONTEXT_KEY, true);
-
-// ServicesAccessor は await をまたいで使えないので、サービスは最初にまとめて取る。
-async function setUiMode(accessor: ServicesAccessor, mode: OrchestraUiMode): Promise<void> {
-	const configurationService = accessor.get(IConfigurationService);
-	const notificationService = accessor.get(INotificationService);
-	const commandService = accessor.get(ICommandService);
-	if (getOrchestraUiMode(configurationService) === mode) {
-		// 既にクラウドエージェントモード: パネルを前面に出すだけ (閉じていたら開き直す)
-		if (mode === 'cloud') {
-			await commandService.executeCommand(CLOUD_AGENTS_OPEN_ACTION_ID);
-		}
-		return;
-	}
-	// 既定値が cloud なので、cloud に戻すときは undefined を書いてユーザー設定から消す。
-	// レイアウト (チャットを隠す・戻す、パネルを開く) は OrchestraCloudModeLayout が設定の変化を見て行う。
-	await configurationService.updateValue(ORCHESTRA_UI_MODE_SETTING, mode === 'cloud' ? undefined : mode, ConfigurationTarget.USER);
-	notificationService.info(
-		mode === 'cloud' ? localize('orchestraUi.switchedToCloud', "クラウドエージェントモードに切り替えました。クラウドで動くエージェントの一覧と会話だけを表示します (右のチャットは隠れます)。タイトルバー右のスイッチ (Ctrl+Alt+U) で IDE モードに切り替えられます。")
-			: localize('orchestraUi.switchedToPro', "上級者モードに切り替えました。IDE の全ての部品が表示されます。タイトルバー右のスイッチ (Ctrl+Alt+U) でいつでもクラウドエージェントモードに戻せます。"));
-}
 
 registerAction2(class extends Action2 {
 	constructor() {
 		super({
-			id: ORCHESTRA_UI_SET_PRO_MODE_ACTION_ID,
-			title: localize2('orchestraUi.setPro', "Orchestra: 上級者モード (IDE 表示) に切り替える"),
-			category: localize2('orchestraUi.category', "Orchestra"),
+			id: ORCHESTRA_UI_SET_LOCAL_MODE_ACTION_ID,
+			title: localize2('orchestraUi.setLocal', "ローカルのエージェントを開く"),
+			category,
 			f1: true,
-			icon: cloudOffIcon,
-			precondition: isNotProMode,
+			icon: Codicon.deviceDesktop,
 		});
 	}
-	run(accessor: ServicesAccessor) {
-		return setUiMode(accessor, 'pro');
+	run(accessor: ServicesAccessor): void {
+		accessor.get(IAgentWorkspaceService).reveal({ env: 'local' });
 	}
 });
+// 以前の「上級者モードに切り替える」。キーバインドなどに残っていても動くように別名にしておく
+CommandsRegistry.registerCommandAlias(ORCHESTRA_UI_SET_PRO_MODE_LEGACY_ACTION_ID, ORCHESTRA_UI_SET_LOCAL_MODE_ACTION_ID);
 
 registerAction2(class extends Action2 {
 	constructor() {
 		super({
 			id: ORCHESTRA_UI_SET_CLOUD_MODE_ACTION_ID,
-			title: localize2('orchestraUi.setCloud', "Orchestra: クラウドエージェントモードに切り替える"),
-			category: localize2('orchestraUi.category', "Orchestra"),
+			title: localize2('orchestraUi.setCloud', "クラウドのエージェントを開く"),
+			category,
 			f1: true,
 			icon: Codicon.cloud,
 		});
 	}
-	async run(accessor: ServicesAccessor, options?: unknown): Promise<void> {
+	run(accessor: ServicesAccessor, options?: unknown): void {
 		const cloudAgentService = accessor.get(ICloudAgentService);
-		await setUiMode(accessor, 'cloud');
-		const opts = (options && typeof options === 'object' ? options : {}) as { newAgent?: unknown; sessionId?: unknown };
-		if (typeof opts.sessionId === 'string' && opts.sessionId) {
-			// カンバンの「クラウドで開く」などから: そのエージェントを選んで、パネルを前面に出す
-			cloudAgentService.select(opts.sessionId);
-			await cloudAgentService.openPane();
-		} else if (opts.newAgent === true) {
-			// ホーム画面の「クラウドで並列に任せる」などから: 「新しいエージェント」の入力欄を開く
+		const agentWorkspaceService = accessor.get(IAgentWorkspaceService);
+		const sessionId = options && typeof options === 'object' && 'sessionId' in options ? options.sessionId : undefined;
+		const newAgent = !!options && typeof options === 'object' && 'newAgent' in options && options.newAgent === true;
+		if (typeof sessionId === 'string' && sessionId) {
+			// カンバンの「クラウドで開く」などから: そのエージェントの会話を出す
+			cloudAgentService.select(sessionId);
+		} else if (newAgent) {
+			// 「クラウドで並列に任せる」などから: 新しいスレッドの入力欄を出す
 			cloudAgentService.select(null);
+		}
+		agentWorkspaceService.reveal({ env: 'cloud' });
+		if (newAgent) {
 			cloudAgentService.requestFocusForm();
 		}
 	}
@@ -437,50 +249,126 @@ registerAction2(class extends Action2 {
 	constructor() {
 		super({
 			id: ORCHESTRA_UI_TOGGLE_MODE_ACTION_ID,
-			title: localize2('orchestraUi.toggle', "Orchestra: 表示モードを切り替える (クラウドエージェント / 上級者)"),
-			category: localize2('orchestraUi.category', "Orchestra"),
+			title: localize2('orchestraUi.toggle', "エージェントの実行環境を切り替える (クラウド / ローカル)"),
+			category,
 			f1: true,
 			keybinding: {
 				weight: KeybindingWeight.WorkbenchContrib,
 				primary: KeyMod.CtrlCmd | KeyMod.Alt | KeyCode.KeyU,
 			},
-			// タイトルバーの切り替えスイッチ。どちらのモードでも同じ位置 (Orchestra のボタン群の右端) に 1 つだけ出す。
-			// 見た目は orchestraModeSwitch.ts の「☁ クラウド | ☁̸ IDE」スイッチ (今のモードの側につまみが入る)。
-			// アイコンとツールチップは、スイッチを描けない所 (タイトルバー以外のメニュー) 向けの予備。
-			icon: cloudOffIcon,
-			tooltip: localize('orchestraUi.titleBar.toggle', "クラウドエージェントモード / IDE モードを切り替える"),
+			// タイトルバーの切り替えスイッチ (Orchestra のボタン群の右端)。見た目は orchestraModeSwitch.ts の
+			// 「クラウド | ローカル」スイッチ。アイコンとツールチップは、スイッチを描けない所向けの予備。
+			icon: Codicon.arrowSwap,
+			tooltip: localize('orchestraUi.titleBar.toggle', "エージェントの実行環境を切り替える (クラウド / ローカル)"),
 			menu: { id: MenuId.TitleBar, group: 'navigation', order: 10 },
 		});
 	}
-	run(accessor: ServicesAccessor) {
-		// クラウドエージェント ⇄ 上級者
-		const mode = getOrchestraUiMode(accessor.get(IConfigurationService));
-		return setUiMode(accessor, mode === 'cloud' ? 'pro' : 'cloud');
+	run(accessor: ServicesAccessor): void {
+		const agentWorkspaceService = accessor.get(IAgentWorkspaceService);
+		const { env, agentViewVisible } = agentWorkspaceService.state;
+		// コードの画面が前面のときは、まず今の実行環境のまま戻る (戻った先がどちらか分からなくならないように)
+		agentWorkspaceService.reveal({ env: !agentViewVisible ? env : env === 'cloud' ? 'local' : 'cloud' });
+	}
+});
+
+registerAction2(class extends Action2 {
+	constructor() {
+		super({
+			id: ORCHESTRA_UI_TOGGLE_CODE_VIEW_ACTION_ID,
+			title: localize2('orchestraUi.toggleCodeView', "コードの画面を表示 / エージェントの画面に戻る"),
+			category,
+			f1: true,
+			keybinding: {
+				weight: KeybindingWeight.WorkbenchContrib,
+				primary: KeyMod.CtrlCmd | KeyMod.Alt | KeyCode.KeyE,
+			},
+			icon: Codicon.code,
+			// タイトルバーでは orchestraModeSwitch.ts が描く (コードの画面が前面のあいだは「← エージェントに戻る」になる)
+			menu: { id: MenuId.TitleBar, group: 'navigation', order: 9.5 },
+		});
+	}
+	run(accessor: ServicesAccessor): void {
+		const agentWorkspaceService = accessor.get(IAgentWorkspaceService);
+		if (agentWorkspaceService.state.agentViewVisible) {
+			agentWorkspaceService.showCodeView();
+		} else {
+			agentWorkspaceService.reveal();
+		}
+	}
+});
+
+registerAction2(class extends Action2 {
+	constructor() {
+		super({
+			id: ORCHESTRA_UI_SHOW_AGENT_VIEW_ACTION_ID,
+			title: localize2('orchestraUi.showAgentView', "エージェントの画面に戻る"),
+			category,
+			f1: true,
+			icon: Codicon.arrowLeft,
+		});
+	}
+	run(accessor: ServicesAccessor): void {
+		accessor.get(IAgentWorkspaceService).reveal();
+	}
+});
+
+registerAction2(class extends Action2 {
+	constructor() {
+		super({
+			id: ORCHESTRA_UI_NEW_THREAD_ACTION_ID,
+			title: localize2('orchestraUi.newThread', "新しいスレッド"),
+			category,
+			f1: true,
+			icon: Codicon.add,
+			keybinding: {
+				// エージェントの画面が前面のあいだだけ、Ctrl/Cmd+N を「新しいファイル」ではなく「新しいスレッド」にする
+				weight: KeybindingWeight.VoidExtension,
+				primary: KeyMod.CtrlCmd | KeyCode.KeyN,
+				when: isAgentViewVisible,
+			},
+		});
+	}
+	run(accessor: ServicesAccessor): void {
+		const agentWorkspaceService = accessor.get(IAgentWorkspaceService);
+		const env = agentWorkspaceService.state.env;
+		if (env === 'cloud') {
+			const cloudAgentService = accessor.get(ICloudAgentService);
+			cloudAgentService.select(null);
+			agentWorkspaceService.reveal();
+			cloudAgentService.requestFocusForm();
+		} else {
+			accessor.get(IChatThreadService).openNewThread();
+			agentWorkspaceService.reveal();
+		}
 	}
 });
 
 
-// 「ファイル一覧」「ターミナル」「エージェント」の開閉 (コマンドパレット・ホーム画面などから使う)。
+// コードの画面の「ファイル一覧」「ターミナル」の開閉。タイトルバーの「⋯」とコマンドパレットから使う。
+// エージェントの画面が前面のときは、コードの画面に切り替えたうえで必ず表示する (閉じない)。
 
 registerAction2(class extends Action2 {
 	constructor() {
 		super({
 			id: ORCHESTRA_UI_TOGGLE_FILES_ACTION_ID,
 			title: localize2('orchestraUi.toggleFiles', "ファイル一覧を表示 / 隠す"),
-			category: localize2('orchestraUi.category', "Orchestra"),
+			category,
 			f1: true,
 			icon: Codicon.files,
+			menu: { id: OrchestraTitleBarMoreMenu, group: '2_codeView', order: 1 },
 		});
 	}
-	run(accessor: ServicesAccessor) {
+	run(accessor: ServicesAccessor): void {
+		const agentWorkspaceService = accessor.get(IAgentWorkspaceService);
 		const layoutService = accessor.get(IWorkbenchLayoutService);
 		const viewsService = accessor.get(IViewsService);
-		const visible = layoutService.isVisible(Parts.SIDEBAR_PART);
-		if (visible) {
+		const wasCodeView = !agentWorkspaceService.state.agentViewVisible;
+		agentWorkspaceService.showCodeView();
+		if (wasCodeView && layoutService.isVisible(Parts.SIDEBAR_PART)) {
 			layoutService.setPartHidden(true, Parts.SIDEBAR_PART);
 		} else {
 			layoutService.setPartHidden(false, Parts.SIDEBAR_PART);
-			viewsService.openViewContainer(EXPLORER_VIEWLET_ID);
+			void viewsService.openViewContainer(EXPLORER_VIEWLET_ID);
 		}
 	}
 });
@@ -490,58 +378,59 @@ registerAction2(class extends Action2 {
 		super({
 			id: ORCHESTRA_UI_TOGGLE_TERMINAL_ACTION_ID,
 			title: localize2('orchestraUi.toggleTerminal', "ターミナルを表示 / 隠す"),
-			category: localize2('orchestraUi.category', "Orchestra"),
+			category,
 			f1: true,
 			icon: Codicon.terminal,
+			menu: { id: OrchestraTitleBarMoreMenu, group: '2_codeView', order: 2 },
 		});
 	}
-	run(accessor: ServicesAccessor) {
+	run(accessor: ServicesAccessor): void {
+		const agentWorkspaceService = accessor.get(IAgentWorkspaceService);
 		const layoutService = accessor.get(IWorkbenchLayoutService);
 		const viewsService = accessor.get(IViewsService);
-		const visible = layoutService.isVisible(Parts.PANEL_PART);
-		if (visible) {
+		const wasCodeView = !agentWorkspaceService.state.agentViewVisible;
+		agentWorkspaceService.showCodeView();
+		if (wasCodeView && layoutService.isVisible(Parts.PANEL_PART)) {
 			layoutService.setPartHidden(true, Parts.PANEL_PART);
 		} else {
 			layoutService.setPartHidden(false, Parts.PANEL_PART);
-			viewsService.openViewContainer(TERMINAL_VIEW_ID);
+			void viewsService.openViewContainer(TERMINAL_VIEW_ID);
 		}
 	}
 });
 
+// 以前は「右のチャットを表示 / 隠す」。チャットはエージェントの画面に移ったので、ローカルの会話を前面に出す
+// (既にそれが前面なら、コードの画面に戻る)。
 registerAction2(class extends Action2 {
 	constructor() {
 		super({
 			id: ORCHESTRA_UI_TOGGLE_CHAT_ACTION_ID,
-			title: localize2('orchestraUi.toggleChat', "エージェントを表示 / 隠す"),
-			category: localize2('orchestraUi.category', "Orchestra"),
+			title: localize2('orchestraUi.toggleChat', "ローカルのエージェントを表示 / 隠す"),
+			category,
 			f1: true,
 			icon: Codicon.robot,
-			// クラウドエージェントモードではチャットを強制的に隠しているので、開けないようにしておく
-			precondition: isNotCloudMode,
 		});
 	}
-	run(accessor: ServicesAccessor) {
-		const layoutService = accessor.get(IWorkbenchLayoutService);
-		const viewsService = accessor.get(IViewsService);
-		const visible = layoutService.isVisible(Parts.AUXILIARYBAR_PART);
-		if (visible) {
-			layoutService.setPartHidden(true, Parts.AUXILIARYBAR_PART);
+	run(accessor: ServicesAccessor): void {
+		const agentWorkspaceService = accessor.get(IAgentWorkspaceService);
+		const { env, agentViewVisible } = agentWorkspaceService.state;
+		if (agentViewVisible && env === 'local') {
+			agentWorkspaceService.showCodeView();
 		} else {
-			layoutService.setPartHidden(false, Parts.AUXILIARYBAR_PART);
-			viewsService.openViewContainer(VOID_VIEW_CONTAINER_ID);
+			agentWorkspaceService.reveal({ env: 'local' });
 		}
 	}
 });
 
 
-// エージェントの制御: 動いている間は「止める」、承認待ちなら「確認する」。
+// ローカルのエージェントの制御: 動いている間は「止める」、承認待ちなら「確認する」。
 
 registerAction2(class extends Action2 {
 	constructor() {
 		super({
 			id: ORCHESTRA_AGENT_STOP_ACTION_ID,
-			title: localize2('orchestraAgent.stop', "エージェントを止める"),
-			category: localize2('orchestraUi.category', "Orchestra"),
+			title: localize2('orchestraAgent.stop', "ローカルのエージェントを止める"),
+			category,
 			f1: true,
 			icon: Codicon.debugStop,
 			precondition: isAgentRunning,
@@ -561,16 +450,15 @@ registerAction2(class extends Action2 {
 		super({
 			id: ORCHESTRA_AGENT_SHOW_PENDING_ACTION_ID,
 			title: localize2('orchestraAgent.showPending', "エージェントの確認待ちを見る"),
-			category: localize2('orchestraUi.category', "Orchestra"),
+			category,
 			f1: true,
 			icon: Codicon.bellDot,
 			precondition: isAgentAwaiting,
 		});
 	}
-	async run(accessor: ServicesAccessor): Promise<void> {
+	run(accessor: ServicesAccessor): void {
 		const chatThreadService = accessor.get(IChatThreadService);
-		const commandService = accessor.get(ICommandService);
-		const viewsService = accessor.get(IViewsService);
+		const agentWorkspaceService = accessor.get(IAgentWorkspaceService);
 
 		// 今のスレッドが承認待ちでなければ、承認待ちのスレッドへ切り替える。
 		const currentId = chatThreadService.state.currentThreadId;
@@ -580,27 +468,23 @@ registerAction2(class extends Action2 {
 				chatThreadService.switchToThread(pending[0]);
 			}
 		}
-		if (!viewsService.isViewContainerVisible(VOID_VIEW_CONTAINER_ID)) {
-			await commandService.executeCommand(VOID_OPEN_SIDEBAR_ACTION_ID);
-		}
-		await chatThreadService.focusCurrentChat();
+		agentWorkspaceService.reveal({ env: 'local' });
 	}
 });
 
-// タイトルバーの「⋯」: クラウドエージェントモードで使う画面 (Division プロジェクト・カンバン) をまとめる。
-// タイトルバーに並ぶのは、この「⋯」とモード切り替えスイッチの 2 つだけにする。
+// タイトルバーの「⋯」: たまに使う画面 (Division プロジェクト・コスト管理・カンバン) と、コードの画面の部品の開閉をまとめる。
+// タイトルバーに並ぶのは、この「⋯」・コードの画面のボタン・実行環境のスイッチの 3 つだけにする。
 MenuRegistry.appendMenuItem(MenuId.TitleBar, {
 	submenu: OrchestraTitleBarMoreMenu,
 	title: localize('orchestraUi.titleBar.more', "その他"),
 	icon: Codicon.ellipsis,
 	group: 'navigation',
 	order: 9,
-	when: isCloudMode,
 });
 
 
 // ---------------------------------------------------------------------------------------
-// ホーム画面などから、文字列を 1 つ渡してそのままエージェントに送る
+// 文字列を 1 つ渡して、そのままローカルのエージェントに送る
 // ---------------------------------------------------------------------------------------
 
 registerAction2(class extends Action2 {
@@ -611,22 +495,17 @@ registerAction2(class extends Action2 {
 		});
 	}
 	async run(accessor: ServicesAccessor, userMessage?: unknown): Promise<void> {
-		const commandService = accessor.get(ICommandService);
-		const viewsService = accessor.get(IViewsService);
 		const chatThreadService = accessor.get(IChatThreadService);
-
-		if (!viewsService.isViewContainerVisible(VOID_VIEW_CONTAINER_ID)) {
-			await commandService.executeCommand(VOID_OPEN_SIDEBAR_ACTION_ID);
-		}
-		await chatThreadService.focusCurrentChat();
+		const agentWorkspaceService = accessor.get(IAgentWorkspaceService);
 
 		const text = typeof userMessage === 'string' ? userMessage.trim() : '';
+		// 途中のスレッドに混ぜない。外から始めるのは常に新しい会話。
+		if (text && chatThreadService.getCurrentThread().messages.length > 0) {
+			chatThreadService.openNewThread();
+		}
+		agentWorkspaceService.reveal({ env: 'local' });
 		if (!text) {
 			return;
-		}
-		// 途中のスレッドに混ぜない。ホーム画面から始めるのは常に新しい会話。
-		if (chatThreadService.getCurrentThread().messages.length > 0) {
-			chatThreadService.openNewThread();
 		}
 		const threadId = chatThreadService.state.currentThreadId;
 		await chatThreadService.addUserMessageAndStreamResponse({ userMessage: text, threadId });
