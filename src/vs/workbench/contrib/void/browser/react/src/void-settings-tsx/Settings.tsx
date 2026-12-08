@@ -1921,7 +1921,7 @@ export const Settings = () => {
 
 							{/* General section */}
 							<div className={`${shouldShowTab('general') ? `` : 'hidden'} flex flex-col gap-12`} style={sectionOrder('general')}>
-								{/* 表示モード (エージェント / 上級者) */}
+								{/* エージェントを動かす場所 (クラウド / ローカル) */}
 								<div>
 									<ErrorBoundary>
 										<UiModeSettings />

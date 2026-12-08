@@ -9,7 +9,6 @@ export default defineConfig({
 	entry: [
 		'./src2/division-session/index.ts',
 		'./src2/void-editor-widgets-tsx/index.tsx',
-		'./src2/sidebar-tsx/index.tsx',
 		'./src2/void-settings-tsx/index.tsx',
 		'./src2/void-tooltip/index.tsx',
 		'./src2/void-onboarding/index.tsx',

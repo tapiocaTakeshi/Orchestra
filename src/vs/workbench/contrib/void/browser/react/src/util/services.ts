@@ -37,7 +37,9 @@ import { ILanguageDetectionService } from '../../../../../../services/languageDe
 import { IKeybindingService } from '../../../../../../../platform/keybinding/common/keybinding.js'
 import { IEnvironmentService } from '../../../../../../../platform/environment/common/environment.js'
 import { IConfigurationService } from '../../../../../../../platform/configuration/common/configuration.js'
-import { ORCHESTRA_UI_MODE_SETTING, OrchestraUiMode, parseOrchestraUiMode } from '../../../orchestraUiModeTypes.js'
+import type { AgentEnv } from '../../../orchestraUiModeTypes.js'
+import { IAgentWorkspaceService } from '../../../agentWorkspaceServiceInterface.js'
+import type { AgentWorkspaceState } from '../../../agentWorkspaceServiceInterface.js'
 import { IPathService } from '../../../../../../../workbench/services/path/common/pathService.js'
 import { IMetricsService } from '../../../../../../../workbench/contrib/void/common/metricsService.js'
 import { URI } from '../../../../../../../base/common/uri.js'
@@ -106,6 +108,10 @@ let cloudAgentState: CloudAgentState
 const cloudAgentStateListeners: Set<(s: CloudAgentState) => void> = new Set()
 const obsidianListeners: Set<() => void> = new Set()
 
+// エージェントの画面の状態 (手前の実行環境: クラウド / ローカル、エージェントの画面が前面か)
+let agentWorkspaceState: AgentWorkspaceState
+const agentWorkspaceStateListeners: Set<(s: AgentWorkspaceState) => void> = new Set()
+
 let divisionProjectConfig: DivisionProjectConfig | null = null
 let divisionProjects: DivisionProjectConfig[] = []
 const divisionProjectListeners: Set<(c: DivisionProjectConfig | null) => void> = new Set()
@@ -139,9 +145,10 @@ export const _registerServices = (accessor: ServicesAccessor) => {
 		divisionProjectService: accessor.get(IDivisionProjectService),
 		voidUpdateService: accessor.get(IVoidUpdateService),
 		cloudAgentService: accessor.get(ICloudAgentService),
+		agentWorkspaceService: accessor.get(IAgentWorkspaceService),
 	}
 
-	const { settingsStateService, chatThreadsStateService, refreshModelService, themeService, editCodeService, voidCommandBarService, mcpService, skillService, kanbanService, obsidianService, divisionProjectService, voidUpdateService, cloudAgentService } = stateServices
+	const { settingsStateService, chatThreadsStateService, refreshModelService, themeService, editCodeService, voidCommandBarService, mcpService, skillService, kanbanService, obsidianService, divisionProjectService, voidUpdateService, cloudAgentService, agentWorkspaceService } = stateServices
 
 
 
@@ -269,6 +276,14 @@ export const _registerServices = (accessor: ServicesAccessor) => {
 		})
 	)
 
+	agentWorkspaceState = agentWorkspaceService.state
+	disposables.push(
+		agentWorkspaceService.onDidChangeState(() => {
+			agentWorkspaceState = agentWorkspaceService.state
+			agentWorkspaceStateListeners.forEach(l => l(agentWorkspaceState))
+		})
+	)
+
 
 	return disposables
 }
@@ -323,6 +338,7 @@ const getReactAccessor = (accessor: ServicesAccessor) => {
 		ISkillService: accessor.get(ISkillService),
 		IKanbanService: accessor.get(IKanbanService),
 		ICloudAgentService: accessor.get(ICloudAgentService),
+		IAgentWorkspaceService: accessor.get(IAgentWorkspaceService),
 		IDivisionBrowserLoginService: accessor.get(IDivisionBrowserLoginService),
 		IObsidianService: accessor.get(IObsidianService),
 
@@ -610,19 +626,71 @@ export const useIsOptedOut = () => {
 }
 
 
-// Orchestra の表示モード (エージェント / クラウドエージェント / 上級者)。実体は VS Code 設定 `orchestra.ui.mode`。
-// エージェントモードではチャットを「エージェントへの指示欄」として見せ、細かいオプションを畳む。
-export const useOrchestraUiMode = (): OrchestraUiMode => {
-	const accessor = useAccessor()
-	const configurationService = accessor.get('IConfigurationService')
-	const read = useCallback((): OrchestraUiMode => parseOrchestraUiMode(configurationService.getValue<string>(ORCHESTRA_UI_MODE_SETTING)), [configurationService])
-	const [mode, setMode] = useState<OrchestraUiMode>(read)
+// エージェントの画面の状態 (agentWorkspaceService.ts)。画面は 1 つで、クラウドとローカルは「実行環境」の違いだけ。
+// env を切り替えてもレイアウトは変えない: 中央の会話が入れ替わるだけにすること。
+export const useAgentWorkspaceState = (): AgentWorkspaceState => {
+	const [s, ss] = useState(agentWorkspaceState)
 	useEffect(() => {
-		setMode(read())
-		const d = configurationService.onDidChangeConfiguration(e => {
-			if (e.affectsConfiguration(ORCHESTRA_UI_MODE_SETTING)) setMode(read())
+		ss(agentWorkspaceState)
+		agentWorkspaceStateListeners.add(ss)
+		return () => { agentWorkspaceStateListeners.delete(ss) }
+	}, [ss])
+	return s
+}
+
+/** 手前に出ている実行環境 ('cloud' | 'local')。切り替えは useAccessor().get('IAgentWorkspaceService').setEnv() */
+export const useAgentEnv = (): AgentEnv => useAgentWorkspaceState().env
+
+
+// 一覧の行に出す、ローカルのスレッドの状態。
+// 'running' = 生成中・ツール実行中 / 'awaiting' = 承認待ち / 'error' = エラーで止まった / 'idle' = それ以外
+export type LocalThreadStatus = 'running' | 'awaiting' | 'error' | 'idle'
+
+const computeLocalThreadStatuses = (): Record<string, LocalThreadStatus> => {
+	const statuses: Record<string, LocalThreadStatus> = {}
+	for (const threadId in chatThreadsState.allThreads) {
+		const thread = chatThreadsState.allThreads[threadId]
+		if (!thread) continue
+		const stream = chatThreadsStreamState[threadId]
+		let status: LocalThreadStatus = 'idle'
+		if (stream?.isRunning === 'awaiting_user') status = 'awaiting'
+		else if (stream?.isRunning) status = 'running'
+		else if (stream?.error) status = 'error'
+		else {
+			// 再起動の直後は streamState が空。承認待ちは最後のメッセージから読み取る
+			const last = thread.messages[thread.messages.length - 1]
+			if (last?.role === 'tool' && last.type === 'tool_request') status = 'awaiting'
+			else if ((last?.role === 'flow_review' || last?.role === 'workflow_review') && last.status === 'pending') status = 'awaiting'
+		}
+		statuses[threadId] = status
+	}
+	return statuses
+}
+
+const sameLocalThreadStatuses = (a: Record<string, LocalThreadStatus>, b: Record<string, LocalThreadStatus>): boolean => {
+	const aKeys = Object.keys(a)
+	if (aKeys.length !== Object.keys(b).length) return false
+	return aKeys.every(k => a[k] === b[k])
+}
+
+/**
+ * スレッドごとの状態 (一覧用)。streamState はトークンごとに変わるが、状態が実際に変わったときだけ再描画する。
+ * (useFullChatThreadsStreamState は同じオブジェクトを返し続けるので、一覧の再描画には使えない)
+ */
+export const useLocalThreadStatuses = (): Record<string, LocalThreadStatus> => {
+	const [s, ss] = useState(computeLocalThreadStatuses)
+	useEffect(() => {
+		const update = () => ss(prev => {
+			const next = computeLocalThreadStatuses()
+			return sameLocalThreadStatuses(prev, next) ? prev : next
 		})
-		return () => d.dispose()
-	}, [configurationService, read])
-	return mode
+		update()
+		chatThreadsStateListeners.add(update)
+		chatThreadsStreamStateListeners.add(update)
+		return () => {
+			chatThreadsStateListeners.delete(update)
+			chatThreadsStreamStateListeners.delete(update)
+		}
+	}, [ss])
+	return s
 }

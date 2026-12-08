@@ -790,17 +790,40 @@ export const VoidInputBox2 = forwardRef<HTMLTextAreaElement, InputBox2Props>(fun
 
 	const [isEnabled, setEnabled] = useState(true)
 
+	// 高さを測れなかった (まだ表示されていない) ときに、表示されるのを待つための observer
+	const pendingMeasureRef = useRef<ResizeObserver | null>(null)
+	const cancelPendingMeasure = useCallback(() => {
+		pendingMeasureRef.current?.disconnect()
+		pendingMeasureRef.current = null
+	}, [])
+	useEffect(() => cancelPendingMeasure, [cancelPendingMeasure])
+
 	const adjustHeight = useCallback(() => {
 		const r = textAreaRef.current
 		if (!r) return
 
 		r.style.height = 'auto' // set to auto to reset height, then set to new height
 
-		if (r.scrollHeight === 0) return requestAnimationFrame(adjustHeight)
+		if (r.scrollHeight === 0) {
+			// 祖先が display:none のあいだは測れない (エージェントの画面は、手前に出ていない実行環境の入力欄を隠したまま
+			// マウントしておく)。毎フレーム測り直すのではなく、大きさが付いたときに 1 回だけ測り直す。
+			if (!pendingMeasureRef.current) {
+				const observer = new ResizeObserver(() => {
+					if (textAreaRef.current?.scrollHeight) {
+						cancelPendingMeasure()
+						adjustHeight()
+					}
+				})
+				observer.observe(r)
+				pendingMeasureRef.current = observer
+			}
+			return
+		}
+		cancelPendingMeasure()
 		const h = r.scrollHeight
 		const newHeight = Math.min(h + 1, 500) // plus one to avoid scrollbar appearing when it shouldn't
 		r.style.height = `${newHeight}px`
-	}, []);
+	}, [cancelPendingMeasure]);
 
 
 
@@ -835,11 +858,12 @@ export const VoidInputBox2 = forwardRef<HTMLTextAreaElement, InputBox2Props>(fun
 
 				refs.setReference(r)
 
+				if (textAreaRef.current !== r) cancelPendingMeasure() // 前の要素を見張っていたら外す
 				textAreaRef.current = r
 				if (typeof ref === 'function') ref(r)
 				else if (ref) ref.current = r
 				adjustHeight()
-			}, [fnsRef, fns, setEnabled, adjustHeight, ref, refs])}
+			}, [fnsRef, fns, setEnabled, adjustHeight, cancelPendingMeasure, ref, refs])}
 
 			onFocus={onFocus}
 			onBlur={onBlur}

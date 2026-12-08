@@ -3,7 +3,7 @@
  *  Licensed under the Apache License, Version 2.0. See LICENSE.txt for more information.
  *--------------------------------------------------------------------------------------*/
 
-// 入力欄の音声入力 (IDE チャットとクラウドエージェントで共通)。
+// 入力欄の音声入力 (クラウドとローカルの入力欄で共通)。
 // マイクボタンを押すとウインドウの真ん中に、声に合わせて動く赤い波形を出し、話し終えたら文字にして入力欄へ入れる。
 // 文字起こしは、OpenAI の API キーが設定されていればそれ (録音して送る) を使い、なければ Chromium の音声認識を試す。
 // Electron の音声認識は使えないことが多いので、その場合は API キーを入れるよう案内する。
@@ -12,7 +12,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Mic } from 'lucide-react';
-import { useIsDark, useOrchestraUiMode, useSettingsState } from './services.js';
+import { useAgentEnv, useIsDark, useSettingsState } from './services.js';
 import { TranslationKey, useTranslation } from './i18n.js';
 import { scopedCss } from './scopedCss.js';
 import { idleWaveValue, updateWaveAmplitudes, VOICE_WAVE, waveY } from '../../../../common/voiceInput.js';
@@ -82,7 +82,7 @@ const VOICE_CSS = `
  * 入力欄に並べるマイクボタン。押すと音声入力のオーバーレイを開く。
  * - disabled: 入力欄が disabled のときに true。開いている途中で true になったらやめる。
  * - ownerKey: 入力先 (例: クラウドのセッション ID)。変わったら進行中の音声入力をやめる (別の入力先へは入れない)。
- * - UI モード (IDE / クラウド) が切り替わったときもやめる。自動では再開しない。
+ * - 実行環境 (クラウド / ローカル) が切り替わったときもやめる (入力欄ごと入れ替わるため)。自動では再開しない。
  */
 export const ButtonVoiceInput = ({ onTranscript, disabled, ownerKey, className, style }: {
 	onTranscript: (text: string) => void,
@@ -92,11 +92,11 @@ export const ButtonVoiceInput = ({ onTranscript, disabled, ownerKey, className, 
 	style?: React.CSSProperties,
 }) => {
 	const { t } = useTranslation()
-	const uiMode = useOrchestraUiMode()
+	const env = useAgentEnv()
 	const [isOpen, setIsOpen] = useState(false)
 
-	// モード切替・入力先の変更・入力欄が使えなくなったら、進行中の音声入力を破棄する (オーバーレイを外すと後始末される)
-	useEffect(() => { setIsOpen(false) }, [uiMode, ownerKey])
+	// 実行環境の切り替え・入力先の変更・入力欄が使えなくなったら、進行中の音声入力を破棄する (オーバーレイを外すと後始末される)
+	useEffect(() => { setIsOpen(false) }, [env, ownerKey])
 	useEffect(() => { if (disabled) setIsOpen(false) }, [disabled])
 
 	const label = isOpen ? t('chat.voice.recording') : t('chat.voice.start')

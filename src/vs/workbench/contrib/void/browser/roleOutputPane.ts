@@ -25,6 +25,7 @@ import { Codicon } from '../../../../base/common/codicons.js';
 import { toDisposable } from '../../../../base/common/lifecycle.js';
 
 import { mountRoleOutputPanel } from './react/out/role-output-tsx/index.js';
+import { IAgentWorkspaceService } from './agentWorkspaceServiceInterface.js';
 
 
 class RoleOutputInput extends EditorInput {
@@ -113,11 +114,13 @@ registerAction2(class extends Action2 {
 		const editorService = accessor.get(IEditorService);
 		const editorGroupService = accessor.get(IEditorGroupsService);
 		const instantiationService = accessor.get(IInstantiationService);
+		// エージェントの画面の下に隠れているものは「開いている」と数えない (閉じずに前面に出す)
+		const codeViewInFront = !accessor.get(IAgentWorkspaceService).state.agentViewVisible;
 
 		const openEditors = editorService.findEditors(RoleOutputInput.RESOURCE);
 		if (openEditors.length !== 0) {
 			const openEditor = openEditors[0].editor;
-			const isCurrentlyOpen = editorService.activeEditor?.resource?.fsPath === openEditor.resource?.fsPath;
+			const isCurrentlyOpen = codeViewInFront && editorService.activeEditor?.resource?.fsPath === openEditor.resource?.fsPath;
 			if (isCurrentlyOpen) {
 				await editorService.closeEditors(openEditors);
 			} else {

@@ -18,8 +18,7 @@ import { EditorPaneDescriptor, IEditorPaneRegistry } from '../../../browser/edit
 import { SyncDescriptor } from '../../../../platform/instantiation/common/descriptors.js';
 import { Action2, MenuRegistry, registerAction2 } from '../../../../platform/actions/common/actions.js';
 import { OrchestraTitleBarMoreMenu } from './orchestraTitleBarMenu.js';
-import { ContextKeyExpr } from '../../../../platform/contextkey/common/contextkey.js';
-import { ORCHESTRA_UI_MODE_CONTEXT_KEY } from './orchestraUiModeTypes.js';
+import { IAgentWorkspaceService } from './agentWorkspaceServiceInterface.js';
 import { Registry } from '../../../../platform/registry/common/platform.js';
 import { ServicesAccessor } from '../../../../editor/browser/editorExtensions.js';
 import { IEditorService } from '../../../services/editor/common/editorService.js';
@@ -190,18 +189,20 @@ registerAction2(class extends Action2 {
 				weight: KeybindingWeight.WorkbenchContrib,
 				primary: KeyMod.CtrlCmd | KeyMod.Alt | KeyCode.KeyK,
 			},
-			// 開閉ボタンはチャット上部のヘッダーに移設したので、タイトルバーへの登録はしない。
+			// タイトルバーには「⋯」の中に「カンバンを開く」がある (下)。
 		});
 	}
 
 	async run(accessor: ServicesAccessor): Promise<void> {
 		const editorService = accessor.get(IEditorService);
+		// エージェントの画面の下に隠れているボードは「見えている」と数えない (閉じずに前面に出す)
+		const codeViewInFront = !accessor.get(IAgentWorkspaceService).state.agentViewVisible;
 
 		const openEditors = findOpenBoard(accessor);
 		if (openEditors.length !== 0) {
-			// 既に見えているなら閉じる。見えていない (裏のタブ / 別ウィンドウ) なら前面に出す。
+			// 既に見えているなら閉じる。見えていない (裏のタブ / 別ウィンドウ / エージェントの画面の下) なら前面に出す。
 			const openEditor = openEditors[0].editor;
-			const isActive = editorService.activeEditor?.resource?.toString() === openEditor.resource?.toString();
+			const isActive = codeViewInFront && editorService.activeEditor?.resource?.toString() === openEditor.resource?.toString();
 			if (isActive) {
 				await editorService.closeEditors(openEditors);
 				return;
@@ -247,8 +248,8 @@ registerAction2(class extends Action2 {
 });
 
 
-// クラウドエージェントモードではチャット (上部のヘッダーにボードの開閉ボタンがある) を隠しているので、
-// タイトルバーにボードを開くボタンを出す。ボードはエディタ領域 (または別ウィンドウ) に開くので、チャットは戻らない。
+// タイトルバーからボードを開けるようにする。ボードはエディタ領域 (または別ウィンドウ) に開くので、
+// エディタ領域に開いたときはコードの画面が前面に出る。
 // タイトルバーにボタンを増やさないよう「⋯」の中に、Division プロジェクトの次に並べる (orchestraTitleBarMenu.ts)
 MenuRegistry.appendMenuItem(OrchestraTitleBarMoreMenu, {
 	command: {
@@ -258,5 +259,4 @@ MenuRegistry.appendMenuItem(OrchestraTitleBarMoreMenu, {
 	},
 	group: '1_orchestra',
 	order: 2,
-	when: ContextKeyExpr.equals(ORCHESTRA_UI_MODE_CONTEXT_KEY, 'cloud'),
 });

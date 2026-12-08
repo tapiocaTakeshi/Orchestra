@@ -28,7 +28,7 @@ import { mountVoidSettings } from './react/out/void-settings-tsx/index.js'
 import { Codicon } from '../../../../base/common/codicons.js';
 import { toDisposable } from '../../../../base/common/lifecycle.js';
 import { ORCHESTRA_OPEN_COST_MANAGEMENT_ACTION_ID, ORCHESTRA_OPEN_DIVISION_PROJECTS_ACTION_ID, ORCHESTRA_OPEN_SOCIAL_ACTION_ID } from './actionIDs.js';
-import { ORCHESTRA_UI_MODE_CONTEXT_KEY } from './orchestraUiModeTypes.js';
+import { IAgentWorkspaceService } from './agentWorkspaceServiceInterface.js';
 import { isVoidSettingsTab, requestVoidSettingsTab, VoidSettingsTab } from './voidSettingsTabRequest.js';
 
 
@@ -148,12 +148,14 @@ registerAction2(class extends Action2 {
 		const editorGroupService = accessor.get(IEditorGroupsService);
 
 		const instantiationService = accessor.get(IInstantiationService);
+		// エージェントの画面の下に隠れている設定画面は「開いている」と数えない (閉じずに前面に出す)
+		const codeViewInFront = !accessor.get(IAgentWorkspaceService).state.agentViewVisible;
 
 		// if is open, close it
 		const openEditors = editorService.findEditors(VoidSettingsInput.RESOURCE); // should only have 0 or 1 elements...
 		if (openEditors.length !== 0) {
 			const openEditor = openEditors[0].editor
-			const isCurrentlyOpen = editorService.activeEditor?.resource?.fsPath === openEditor.resource?.fsPath
+			const isCurrentlyOpen = codeViewInFront && editorService.activeEditor?.resource?.fsPath === openEditor.resource?.fsPath
 			if (isCurrentlyOpen)
 				await editorService.closeEditors(openEditors)
 			else
@@ -204,11 +206,10 @@ registerAction2(class extends Action2 {
 
 
 // ---------------------------------------------------------------------------
-// 設定画面を特定のタブで開く: Division プロジェクト / コスト管理
+// 設定画面を特定のタブで開く: Division プロジェクト / コスト管理 / ソーシャル
 //
-// 右のチャット (プロジェクトの選択やコスト調整のチップがある) を隠すクラウドエージェントモードでも、
-// IDE モードと同じ画面に手が届くようにする。エディタ領域に開くので、チャットは戻さない。
-// 開いていれば (閉じずに) 前面に出してタブを切り替え、なければ今のエディタグループに開く。
+// タイトルバーの「⋯」から、どちらの実行環境でも同じ画面に手が届くようにする。エディタ領域に開くので、
+// コードの画面が前面に出る。開いていれば (閉じずに) 前面に出してタブを切り替え、なければ今のエディタグループに開く。
 // ---------------------------------------------------------------------------
 
 const openVoidSettingsAtTab = async (accessor: ServicesAccessor, tab: VoidSettingsTab): Promise<void> => {
@@ -228,8 +229,6 @@ const openVoidSettingsAtTab = async (accessor: ServicesAccessor, tab: VoidSettin
 	await editorGroupService.activeGroup.openEditor(instantiationService.createInstance(VoidSettingsInput), { pinned: true });
 };
 
-const isCloudModeContext = ContextKeyExpr.equals(ORCHESTRA_UI_MODE_CONTEXT_KEY, 'cloud');
-
 registerAction2(class extends Action2 {
 	constructor() {
 		super({
@@ -238,8 +237,8 @@ registerAction2(class extends Action2 {
 			category: nls.localize2('orchestraCategory', "Orchestra"),
 			f1: true,
 			icon: Codicon.organization,
-			// タイトルバーの「⋯」の中 (クラウドエージェントモードのときだけ出る。他のモードではチャットのプロジェクト選択から行ける)
-			menu: { id: OrchestraTitleBarMoreMenu, group: '1_orchestra', order: 1, when: isCloudModeContext },
+			// タイトルバーの「⋯」の中
+			menu: { id: OrchestraTitleBarMoreMenu, group: '1_orchestra', order: 1 },
 		});
 	}
 	async run(accessor: ServicesAccessor): Promise<void> {
@@ -256,7 +255,7 @@ registerAction2(class extends Action2 {
 			f1: true,
 			icon: Codicon.creditCard,
 			// タイトルバーの「⋯」の中、Division プロジェクトの次 (カンバンはその後)
-			menu: { id: OrchestraTitleBarMoreMenu, group: '1_orchestra', order: 1.5, when: isCloudModeContext },
+			menu: { id: OrchestraTitleBarMoreMenu, group: '1_orchestra', order: 1.5 },
 		});
 	}
 	async run(accessor: ServicesAccessor): Promise<void> {
@@ -273,7 +272,7 @@ registerAction2(class extends Action2 {
 			f1: true,
 			icon: Codicon.commentDiscussion,
 			// タイトルバーの「⋯」の中、コスト管理の次 (カンバンはその後)
-			menu: { id: OrchestraTitleBarMoreMenu, group: '1_orchestra', order: 1.7, when: isCloudModeContext },
+			menu: { id: OrchestraTitleBarMoreMenu, group: '1_orchestra', order: 1.7 },
 		});
 	}
 	async run(accessor: ServicesAccessor): Promise<void> {

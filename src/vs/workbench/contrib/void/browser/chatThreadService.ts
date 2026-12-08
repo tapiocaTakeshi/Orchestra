@@ -45,7 +45,7 @@ import { IMCPService } from '../common/mcpService.js';
 import { RawMCPToolCall } from '../common/mcpServiceTypes.js';
 import { ISkillService } from '../common/skillService.js';
 import { IObsidianService } from '../common/obsidianService.js';
-import { IEditorService } from '../../../services/editor/common/editorService.js';
+import { IAgentWorkspaceService } from './agentWorkspaceServiceInterface.js';
 import { IRemoteSessionSyncService, parseRemoteControlCommand, RemoteControlCommand, RemoteGatewayStatus } from './remoteSessionSyncService.js';
 
 
@@ -369,7 +369,7 @@ class ChatThreadService extends Disposable implements IChatThreadService {
 		@IMCPService private readonly _mcpService: IMCPService,
 		@ISkillService private readonly _skillService: ISkillService,
 		@IObsidianService private readonly _obsidianService: IObsidianService,
-		@IEditorService private readonly _editorService: IEditorService,
+		@IAgentWorkspaceService private readonly _agentWorkspaceService: IAgentWorkspaceService,
 		@IRemoteSessionSyncService private readonly _remoteSessionSyncService: IRemoteSessionSyncService,
 		@IDialogService private readonly _dialogService: IDialogService,
 	) {
@@ -406,9 +406,10 @@ class ChatThreadService extends Disposable implements IChatThreadService {
 							searchReplaceBlocks: op.searchReplaceBlocks,
 						});
 						// 緑 / 赤の diff ハイライトはエディタ表示中のファイルにしか乗らない。
-						// 該当ファイルをアクティブにしてユーザーが必ず差分を見られるようにする。
+						// 該当ファイルをエディタで開いておき、コードの画面に移れば必ず差分を見られるようにする
+						// (エージェントの画面を見ている最中なら、画面は切り替えずに裏で開く)。
 						try {
-							await this._editorService.openEditor({ resource: uri, options: { preserveFocus: true, pinned: false } });
+							await this._agentWorkspaceService.openEditorInBackground({ resource: uri, options: { pinned: false } });
 						} catch (openErr) {
 							console.warn(`[FileOperation] failed to reveal edited file ${op.filePath}:`, openErr);
 						}
@@ -435,7 +436,7 @@ class ChatThreadService extends Disposable implements IChatThreadService {
 							newContent: op.content ?? '',
 						});
 						try {
-							await this._editorService.openEditor({ resource: uri, options: { preserveFocus: true, pinned: false } });
+							await this._agentWorkspaceService.openEditorInBackground({ resource: uri, options: { pinned: false } });
 						} catch (openErr) {
 							console.warn(`[FileOperation] failed to reveal created/overwritten file ${op.filePath}:`, openErr);
 						}
@@ -1061,6 +1062,12 @@ class ChatThreadService extends Disposable implements IChatThreadService {
 			isRunningWhenEnd = undefined
 			nMessagesSent += 1
 
+			// スレッドが途中で削除された (deleteThread)。消えたスレッドのために次の依頼を送らない
+			if (!this.state.allThreads[threadId]) {
+				this._setStreamState(threadId, undefined)
+				return
+			}
+
 			this._setStreamState(threadId, { isRunning: 'idle', interrupt: idleInterruptor })
 
 			// Auto-compaction (as in Codex): summarize the conversation when it nears the context window.
@@ -1570,6 +1577,12 @@ We only need to do it for files that were edited since `from`, ie files between 
 	}
 
 
+	/** このスレッドの会話が、いま画面に出ているか (出ていれば、終わったことは見れば分かるので通知しない) */
+	private _isThreadInFront(threadId: string): boolean {
+		const { env, agentViewVisible } = this._agentWorkspaceService.state
+		return agentViewVisible && env === 'local' && threadId === this.state.currentThreadId
+	}
+
 	private _wrapRunAgentToNotify(p: Promise<void>, threadId: string) {
 		const notify = ({ error }: { error: string | null }) => {
 			const thread = this.state.allThreads[threadId]
@@ -1581,18 +1594,20 @@ We only need to do it for files that were edited since `from`, ie files between 
 
 			this._notificationService.notify({
 				severity: error ? Severity.Warning : Severity.Info,
-				message: error ? `Error: ${error} ` : `A new Chat result is ready.`,
+				message: error ? `エージェントがエラーで止まりました: ${error}` : `エージェントの作業が終わりました。`,
 				source: messageContent,
 				sticky: true,
 				actions: {
 					primary: [{
 						id: 'void.goToChat',
 						enabled: true,
-						label: `Jump to Chat`,
+						label: `会話を開く`,
 						tooltip: '',
 						class: undefined,
 						run: () => {
+							if (!this.state.allThreads[threadId]) return
 							this.switchToThread(threadId)
+							this._agentWorkspaceService.reveal({ env: 'local' })
 							// scroll to bottom
 							this.state.allThreads[threadId]?.state.mountedInfo?.whenMounted.then(m => {
 								m.scrollToBottom()
@@ -1604,9 +1619,9 @@ We only need to do it for files that were edited since `from`, ie files between 
 		}
 
 		p.then(() => {
-			if (threadId !== this.state.currentThreadId) notify({ error: null })
+			if (!this._isThreadInFront(threadId)) notify({ error: null })
 		}).catch((e) => {
-			if (threadId !== this.state.currentThreadId) notify({ error: getErrorMessage(e) })
+			if (!this._isThreadInFront(threadId)) notify({ error: getErrorMessage(e) })
 			throw e
 		})
 	}
@@ -2203,10 +2218,25 @@ We only need to do it for files that were edited since `from`, ie files between 
 
 
 	deleteThread(threadId: string): void {
-		const { allThreads: currentThreads } = this.state
+		if (!this.state.allThreads[threadId]) return
+
+		// 動いている最中なら止める。消したスレッドに書き込み続けないよう、状態は待たずにその場で消す
+		// (abortRunning は「中断した」というメッセージを足してから止めるが、スレッドごと消すので要らない)
+		const stream = this.streamState[threadId]
+		if (stream?.isRunning) {
+			Promise.resolve(stream.interrupt).then(interrupt => {
+				if (typeof interrupt === 'function') interrupt()
+			}).catch(() => { /* 止める手段が無いまま終わっていた */ })
+		}
+		if (stream) this._setStreamState(threadId, undefined)
+
+		// 見ているスレッドを消すときは、先に別のスレッド (空の新しいスレッド) へ移る。常にどれかのスレッドに居る前提なので
+		if (this.state.currentThreadId === threadId) {
+			this.openNewThread()
+		}
 
 		// delete the thread
-		const newThreads = { ...currentThreads };
+		const newThreads = { ...this.state.allThreads };
 		delete newThreads[threadId];
 
 		// store the updated threads

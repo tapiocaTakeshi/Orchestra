@@ -12,14 +12,16 @@ import './editCodeService.js'
 // するのはここだけなので、この副作用 import が無いと registerSingleton が走らない。
 import './voidCommandBarService.js'
 
-// register Sidebar pane, state, actions (keybinds, menus) (Ctrl+L)
+// register エージェントの画面の状態 (手前の実行環境・前面かどうか)
+import './agentWorkspaceService.js'
+
+// register chat actions (keybinds) (Ctrl+L)。チャットはエージェントの画面 (cloudAgentsPane.js) の中にある
 import './sidebarActions.js'
-import './sidebarPane.js'
 
 // register quick edit (Ctrl+K)
 import './quickEditActions.js'
 
-// register editor diagnostic Quick Fix「Fix with Agent」 (送信先はチャットサイドバー)
+// register editor diagnostic Quick Fix「Fix with Agent」 (送信先はローカルのエージェント)
 import './voidFixWithAgent.js'
 
 
@@ -72,7 +74,7 @@ import './voidOnboardingService.js'
 // register misc service
 import './miscWokrbenchContrib.js'
 
-// register Orchestra 表示モード (エージェント / 上級者)。IDE 的な部品の表示切替・エージェント制御のタイトルバーボタン
+// register Orchestra の画面まわり (実行環境の切り替え・コードの画面との行き来・見た目の既定値・タイトルバー)
 import './orchestraUiMode.js'
 
 // register file service (for explorer context menu)
@@ -95,7 +97,8 @@ import './kanbanActions.js'
 // .division/workflow.json opens as a diagram (the Division Project workflow)
 import './workflowFilePane.js'
 
-// register クラウドエージェント (Division のサンドボックスでエージェントを並列に動かす, Ctrl+Alt+A)
+// register クラウドエージェント (Division のサンドボックスでエージェントを並列に動かす, Ctrl+Alt+A) と、
+// エージェントの画面そのもの (クラウドとローカルで共通。cloudAgentsPane.js)
 import './cloudAgentService.js'
 import './cloudAgentsPane.js'
 import './cloudDocumentAiEdit.js'

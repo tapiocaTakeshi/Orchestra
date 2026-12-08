@@ -4,8 +4,8 @@
  *--------------------------------------------------------------------------------------*/
 
 /*
- * タイトルバーの表示モード切り替えスイッチ (orchestraModeSwitch.ts)。
- *   ( ☁ クラウド | ☁̸ IDE )
+ * タイトルバーの実行環境スイッチと「コードの画面」ボタン (orchestraModeSwitch.ts)。
+ *   ( クラウド | ローカル )
  * 2 つの区画は同じ幅 (grid 1fr 1fr) にして、つまみは translateX(0 / 100%) で滑らせるだけにする (幅の計測が要らない)。
  * 色はタイトルバーの文字色 (currentColor) から作るので、テーマ・ウィンドウの非アクティブ状態にそのまま追従する。
  */
@@ -43,7 +43,7 @@
 	background-color: color-mix(in srgb, currentColor 11%, transparent);
 }
 
-/* つまみ: 今のモードの区画の下に敷く */
+/* つまみ: 今の実行環境の区画の下に敷く */
 .orchestra-mode-switch-thumb {
 	position: absolute;
 	top: 2px;
@@ -60,8 +60,19 @@
 	pointer-events: none;
 }
 
-.orchestra-mode-switch[data-mode='pro'] .orchestra-mode-switch-thumb {
+.orchestra-mode-switch[data-mode='local'] .orchestra-mode-switch-thumb {
 	transform: translateX(100%);
+}
+
+/* コードの画面が前面のあいだ: どちらの会話も見えていないので、つまみと選択中の区画を弱める */
+.orchestra-mode-switch.behind .orchestra-mode-switch-thumb {
+	background-color: color-mix(in srgb, currentColor 8%, transparent);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.orchestra-mode-switch.behind .orchestra-mode-switch-segment.active {
+	opacity: 0.75;
+	font-weight: 500;
 }
 
 .orchestra-mode-switch-segment {
@@ -95,25 +106,83 @@
 	color: inherit;
 }
 
-/* IDE 側: ☁ に左上→右下の斜線を重ねる */
-.orchestra-mode-switch-icon.orchestra-mode-switch-icon-off::after {
-	content: '';
-	position: absolute;
-	left: 50%;
-	top: 50%;
-	width: 15px;
-	height: 1.5px;
-	border-radius: 1px;
-	background-color: currentColor;
-	transform: translate(-50%, -50%) rotate(45deg);
-}
-
 .orchestra-mode-switch-label {
 	letter-spacing: 0.01em;
 }
 
+/*
+ * その左隣の「コードの画面」ボタン。
+ *   エージェントの画面が前面:  </>            (アイコンだけ)
+ *   コードの画面が前面:        ← エージェントに戻る  (.back。ボタンの色で目立たせる)
+ */
+.monaco-workbench .action-item.orchestra-code-view-toggle-item {
+	display: flex;
+	align-items: center;
+	margin: 0 2px;
+	border-radius: 999px;
+	outline-offset: 2px;
+	cursor: pointer;
+	-webkit-app-region: no-drag;
+}
+
+.orchestra-code-view-toggle {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	height: 22px;
+	min-width: 26px;
+	padding: 0 6px;
+	box-sizing: border-box;
+	border-radius: 999px;
+	font-size: 11px;
+	line-height: 1;
+	white-space: nowrap;
+	user-select: none;
+	-webkit-user-select: none;
+	transition: background-color 120ms ease;
+}
+
+.orchestra-code-view-toggle-item:hover .orchestra-code-view-toggle {
+	background-color: color-mix(in srgb, currentColor 11%, transparent);
+}
+
+.orchestra-code-view-toggle-icon.codicon {
+	font-size: 14px;
+	width: 14px;
+	height: 14px;
+	line-height: 14px;
+	color: inherit;
+}
+
+.orchestra-code-view-toggle-label {
+	display: none;
+	font-weight: 600;
+	letter-spacing: 0.01em;
+}
+
+.orchestra-code-view-toggle.back {
+	padding: 0 11px 0 8px;
+	background-color: var(--vscode-button-background);
+	color: var(--vscode-button-foreground);
+}
+
+.orchestra-code-view-toggle.back .orchestra-code-view-toggle-label {
+	display: inline;
+}
+
+.orchestra-code-view-toggle-item:hover .orchestra-code-view-toggle.back {
+	background-color: var(--vscode-button-hoverBackground, var(--vscode-button-background));
+}
+
+.monaco-workbench.hc-black .orchestra-code-view-toggle.back,
+.monaco-workbench.hc-light .orchestra-code-view-toggle.back {
+	box-shadow: inset 0 0 0 1px var(--vscode-contrastActiveBorder);
+}
+
 /* キーボードで選んだときだけ枠を出す */
-.monaco-workbench .action-item.orchestra-mode-switch-item:focus-visible {
+.monaco-workbench .action-item.orchestra-mode-switch-item:focus-visible,
+.monaco-workbench .action-item.orchestra-code-view-toggle-item:focus-visible {
 	outline: 1px solid var(--vscode-focusBorder);
 }
 
