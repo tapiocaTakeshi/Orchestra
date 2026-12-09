@@ -225,7 +225,7 @@ const ReasoningOptionSlider = ({ featureName }: { featureName: FeatureName }) =>
 
 	if (canTurnOffReasoning && !reasoningBudgetSlider) { // if it's just a on/off toggle without a power slider
 		return <div className='flex items-center gap-x-2'>
-			<span className='text-void-fg-3 text-xs pointer-events-none inline-block w-10 pr-1'>思考中</span>
+			<span className='text-void-fg-3 text-xs pointer-events-none'>思考</span>
 			<VoidSwitch
 				size='xxs'
 				value={isReasoningEnabled}
@@ -249,7 +249,7 @@ const ReasoningOptionSlider = ({ featureName }: { featureName: FeatureName }) =>
 			: valueIfOff
 
 		return <div className='flex items-center gap-x-2'>
-			<span className='text-void-fg-3 text-xs pointer-events-none inline-block w-10 pr-1'>思考中</span>
+			<span className='text-void-fg-3 text-xs pointer-events-none'>思考</span>
 			<VoidSlider
 				width={50}
 				size='xs'
@@ -280,7 +280,7 @@ const ReasoningOptionSlider = ({ featureName }: { featureName: FeatureName }) =>
 		const currentEffortCapitalized = currentEffort.charAt(0).toUpperCase() + currentEffort.slice(1, Infinity)
 
 		return <div className='flex items-center gap-x-2'>
-			<span className='text-void-fg-3 text-xs pointer-events-none inline-block w-10 pr-1'>思考中</span>
+			<span className='text-void-fg-3 text-xs pointer-events-none'>思考</span>
 			<VoidSlider
 				width={30}
 				size='xs'
@@ -1466,7 +1466,7 @@ const ToolHeaderWrapper = ({
 	const isDesc1Clickable = !!desc1OnClick
 
 	const desc1HTML = <span
-		className={`text-void-fg-4 text-[11px] truncate ml-1.5
+		className={`text-void-fg-4 text-[11px] truncate
 			${isDesc1Clickable ? 'cursor-pointer hover:text-void-fg-2' : ''}
 		`}
 		onClick={desc1OnClick}
@@ -1478,34 +1478,33 @@ const ToolHeaderWrapper = ({
 		} : {}}
 	>{desc1}</span>
 
+	// 行の形はクラウドの会話のツールの行と同じ: [見出し] [対象] [件数] [›] を文字の幅だけの 1 つの押せる塊にし、
+	// ホバーで薄い地を付ける。開閉の印は文字のすぐ右 (左に置くと、開閉できる行とできない行で文字の始まりがずれる)。
+	// 承認 / 拒否などのボタン (desc2) だけは右端に置く
 	return (<div className={className}>
-		<div className={`select-none flex items-center min-h-[24px] py-0.5`}>
-			<div className={`flex items-center w-full gap-x-2 overflow-hidden justify-between ${isRejected ? 'line-through opacity-50' : ''}`}>
-				<div className='flex items-center overflow-hidden'>
-					<div className={`flex items-center min-w-0 overflow-hidden grow ${isClickable ? 'cursor-pointer hover:text-void-fg-1' : ''}`}
-						onClick={() => {
-							if (isDropdown) { setIsOpen(v => !v); }
-							if (onClick) { onClick(); }
-						}}
-					>
-						{isDropdown && (<ChevronRight
-							className={`text-void-fg-4 mr-1 h-3 w-3 flex-shrink-0 transition-transform duration-100 ${isExpanded ? 'rotate-90' : ''}`}
-						/>)}
-						<span className="text-void-fg-3 text-[12px] flex-shrink-0">{title}</span>
-						{!isDesc1Clickable && desc1HTML}
-					</div>
-					{isDesc1Clickable && desc1HTML}
-				</div>
-
-				<div className="flex items-center gap-x-1.5 flex-shrink-0">
-					{isError && <AlertTriangle className='text-void-warning flex-shrink-0' size={12} />}
-					{isRejected && <Ban className='text-void-fg-4 flex-shrink-0' size={12} />}
-					{desc2 && <span className="text-void-fg-4 text-[11px]" onClick={desc2OnClick}>{desc2}</span>}
-					{numResults !== undefined && (
-						<span className="text-void-fg-4 text-[10px]">{`${numResults}${hasNextPage ? '+' : ''}`}</span>
-					)}
-				</div>
+		<div className={`select-none flex items-center gap-x-2 min-h-[24px]`}>
+			<div
+				className={`inline-flex items-center gap-x-1.5 min-w-0 max-w-full -mx-1.5 px-1.5 py-[3px] rounded-md
+					${isClickable ? 'cursor-pointer hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)] hover:text-void-fg-1' : ''}
+					${isRejected ? 'line-through opacity-50' : ''}`}
+				onClick={() => {
+					if (isDropdown) { setIsOpen(v => !v); }
+					if (onClick) { onClick(); }
+				}}
+			>
+				<span className="text-void-fg-3 text-[12px] flex-shrink-0">{title}</span>
+				{!isDesc1Clickable && desc1HTML}
+				{numResults !== undefined && (
+					<span className="text-void-fg-4 text-[10.5px] flex-shrink-0 tabular-nums">{`${numResults}${hasNextPage ? '+' : ''}`}</span>
+				)}
+				{isError && <AlertTriangle className='text-void-warning flex-shrink-0' size={12} />}
+				{isRejected && <Ban className='text-void-fg-4 flex-shrink-0' size={12} />}
+				{isDropdown && (<ChevronRight
+					className={`text-void-fg-4 h-3 w-3 flex-shrink-0 transition-transform duration-100 ${isExpanded ? 'rotate-90' : 'opacity-60'}`}
+				/>)}
 			</div>
+			{isDesc1Clickable && desc1HTML}
+			{desc2 && <span className="ml-auto flex-shrink-0 text-void-fg-4 text-[11px]" onClick={desc2OnClick}>{desc2}</span>}
 		</div>
 		{<div className={`overflow-hidden ${isExpanded ? 'py-0.5' : 'max-h-0 opacity-0'} text-void-fg-4 overflow-x-auto`}>
 			{children}
@@ -1951,8 +1950,8 @@ const UserMessageComponent = ({ chatMessage, messageIdx, isCheckpointGhost, curr
 		ref={stickyRef}
 		data-orchestra-enter="user"
 		className={`
-        group relative mb-1.5
-        ${mode === 'edit' ? 'w-full max-w-full rounded-lg overflow-hidden' : 'mt-3 flex items-start justify-end gap-1'}
+        group relative mb-2.5
+        ${mode === 'edit' ? 'w-full max-w-full rounded-lg overflow-hidden' : 'mt-[18px] flex items-start justify-end gap-1'}
 
         ${isCheckpointGhost && !isMsgAfterCheckpoint ? 'opacity-50 pointer-events-none' : ''}
     `}
@@ -3211,7 +3210,7 @@ const AssistantMessageComponent = ({ chatMessage, isCheckpointGhost, isCommitted
 	// 可能性が高いので隠しておき、コミット済みのときだけボタンを露出する。
 	const reviewerNote = isCommitted ? extractReviewerNoteFromContent(chatMessage.displayContent) : null
 
-	return <div className="py-0.5">
+	return <div className="py-0.5 my-1">
 		{/* reasoning token */}
 		{hasReasoning &&
 			<div className={`${isCheckpointGhost ? 'opacity-50' : ''}`}>
@@ -3855,17 +3854,18 @@ const PatchFileList = ({ files }: { files: { kind: 'add' | 'update' | 'delete', 
 		{files.map((f, i) => (
 			<div
 				key={i}
-				className={`flex items-center gap-2 text-xs leading-5 min-w-0 ${f.uri && f.kind !== 'delete' ? 'cursor-pointer hover:brightness-125' : ''}`}
+				className={`flex items-center gap-2 text-[12px] leading-[22px] min-w-0 ${f.uri && f.kind !== 'delete' ? 'cursor-pointer hover:brightness-125' : ''}`}
 				title={f.fromPath ? `${f.fromPath} → ${f.path}` : f.path}
 				onClick={() => { if (f.uri && f.kind !== 'delete') voidOpenFileFn(f.uri, accessor) }}
 			>
 				{/* 色のクラスは className の中に直接書く (定数に置くと、ビルドで void- が付かず色が付かない) */}
 				<span className={`flex-shrink-0 w-8 ${f.kind === 'add' ? 'text-green-500' : f.kind === 'delete' ? 'text-red-500' : 'text-void-fg-2'}`}>{patchKindLabel[f.kind]}</span>
 				<span className={`min-w-0 truncate ${f.kind === 'delete' ? 'line-through text-void-fg-4' : 'text-void-fg-1'}`}>{getBasename(f.path)}</span>
+				{f.uri ? <span className='min-w-0 truncate text-void-fg-4 text-[11px]'>{getBasename(f.path, 3).split('/').slice(0, -1).join('/')}</span> : null}
 				{f.fromPath && <span className='flex-shrink-0 text-void-fg-4'>← {getBasename(f.fromPath)}</span>}
 				<span className='flex-1' />
-				{f.added !== null && f.added > 0 && <span className='flex-shrink-0 text-green-500'>+{f.added}</span>}
-				{f.removed !== null && f.removed > 0 && <span className='flex-shrink-0 text-red-500'>-{f.removed}</span>}
+				{f.added !== null && f.added > 0 && <span className='flex-shrink-0 text-green-500 font-mono text-[11px]'>+{f.added}</span>}
+				{f.removed !== null && f.removed > 0 && <span className='flex-shrink-0 text-red-500 font-mono text-[11px]'>−{f.removed}</span>}
 			</div>
 		))}
 	</div>
@@ -3886,11 +3886,12 @@ const patchFilesFromResult = (files: ApplyPatchFileResult[]) => files.map(f => (
 
 /** update_plan の計画 (エージェント自身のチェックリスト。Codex の update_plan と同じ) */
 const AgentPlanChecklist = ({ plan, explanation }: { plan: AgentPlanStep[], explanation: string | null }) => {
-	return <div className='flex flex-col gap-0.5 px-2 py-1'>
-		{explanation && <div className='text-void-fg-3 text-xs pb-1 whitespace-pre-wrap break-words'>{explanation}</div>}
+	// クラウドの会話の計画のカードと同じ大きさ・枠 (text-xs はこの設定では 10px なので使わない)
+	return <div className='flex flex-col gap-0.5 mt-1 mb-1.5 px-3 py-2 rounded-lg border border-void-border-2 bg-[color-mix(in_srgb,var(--void-fg-1)_2%,transparent)]'>
+		{explanation && <div className='text-void-fg-3 text-[12px] leading-5 pb-1 whitespace-pre-wrap break-words'>{explanation}</div>}
 		{plan.map((s, i) => (
-			<div key={i} className='flex items-start gap-2 text-xs leading-5' title={s.step}>
-				<span className='flex-shrink-0 mt-[3px]'>
+			<div key={i} className='flex items-start gap-2 text-[12.5px] leading-[22px]' title={s.step}>
+				<span className='flex-shrink-0 mt-[4px]'>
 					{s.status === 'completed' ? <CheckCircle2 size={13} className='text-green-500' />
 						: s.status === 'in_progress' ? <CircleDot size={13} className='text-void-fg-1' />
 							: <Circle size={13} className='text-void-fg-4' />}
@@ -5088,7 +5089,10 @@ const CommandBarInChat = () => {
 	)
 
 
-	const threadStatusHTML = <StatusIndicator className='mx-1' indicatorColor={threadStatus.color} title={threadStatus.title} />
+	// 出すのは承認待ちのときだけ (作業中は入力欄の停止ボタンが、終わったことは会話が示すので、ここで繰り返さない)
+	const threadStatusHTML = chatThreadsStreamState?.isRunning === 'awaiting_user'
+		? <StatusIndicator className='mx-1' indicatorColor={threadStatus.color} title={threadStatus.title} />
+		: null
 
 
 	// ======== info about changes ========
@@ -5275,8 +5279,9 @@ const CommandBarInChat = () => {
 					justify-between
 				`}
 			>
+				{/* 変更が無いときは「変更されたファイルはありません」と書かない (何も無いことを毎回知らせる必要はない) */}
 				<div className="flex gap-2 items-center">
-					{fileDetailsButton}
+					{numFilesChanged > 0 ? fileDetailsButton : null}
 				</div>
 				<div className="flex gap-2 items-center">
 					<IconShell1
@@ -5290,7 +5295,7 @@ const CommandBarInChat = () => {
 									'チャットログをコピー'
 						}
 					/>
-					{acceptRejectAllButtons}
+					{numFilesChanged > 0 ? acceptRejectAllButtons : null}
 					{threadStatusHTML}
 				</div>
 			</div>
@@ -6027,10 +6032,10 @@ export const SidebarChat = ({ viewOverride, composerLead }: { viewOverride?: Rea
 		scrollContainerRef={scrollContainerRef}
 		// 送るたびに最新まで戻って追いかける
 		followKey={previousMessages.filter(m => m.role === 'user').length}
-		// スクロールする要素は幅いっぱい (スクロールバーは右端)。余白 12px 20px 8px と中身の列の幅はクラウドの会話と同じ
+		// スクロールする要素は幅いっぱい (スクロールバーは右端)。余白 6px 20px 12px と中身の列の幅はクラウドの会話と同じ
 		className={`
 			flex flex-col
-			px-5 pt-3 pb-2
+			px-5 pt-1.5 pb-3
 			w-full
 			overflow-x-hidden
 			overflow-y-auto
