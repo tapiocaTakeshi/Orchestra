@@ -1619,14 +1619,14 @@ const DecisionCard = ({ decision, busy, onOption }: { decision: CloudDecision; b
 	const secondary = working ? [] : decision.options.filter(o => o.id !== primary?.id);
 	const btn: React.CSSProperties = { padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontFamily: 'inherit', cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 };
 	return (
-		<div style={{ textAlign: 'left', border: `1px solid ${C.border}`, borderLeft: `3px solid ${tone}`, borderRadius: '8px', padding: '10px 12px', background: C.bgWidget, display: 'flex', flexDirection: 'column', gap: '6px' }}>
-			<div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-				<span style={{ fontSize: '10.5px', fontWeight: 600, color: tone, padding: '1px 6px', borderRadius: '6px', background: tint(tone, 14), flexShrink: 0 }}>
-					{working ? t('cloudAgents.inbox.working') : t(`cloudAgents.inbox.kind.${decision.kind}` as TranslationKey)}
-				</span>
-				<span style={{ fontSize: '12.5px', fontWeight: 600, color: C.fg, ...ellipsis }} title={decision.title}>{decision.title}</span>
+		// 重要度は左端の太い線ではなく、種類のラベルの前の点と文字色で示す (カードが並んでも騒がしくならないように)
+		<div style={{ textAlign: 'left', border: `1px solid ${C.border}`, borderRadius: '12px', padding: '12px 14px', background: C.bgWidget, display: 'flex', flexDirection: 'column', gap: '6px', boxShadow: '0 1px 2px rgba(0, 0, 0, 0.06)' }}>
+			<div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 600, color: tone }}>
+				{working ? <Spinner size={10} color={tone} /> : <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: tone, flexShrink: 0 }} />}
+				<span>{working ? t('cloudAgents.inbox.working') : t(`cloudAgents.inbox.kind.${decision.kind}` as TranslationKey)}</span>
 			</div>
-			{decision.summary ? <div style={{ fontSize: '12px', lineHeight: 1.55, color: C.fgMuted }}>{decision.summary}</div> : null}
+			<div style={{ fontSize: '13px', lineHeight: 1.45, fontWeight: 600, color: C.fg, ...ellipsis }} title={decision.title}>{decision.title}</div>
+			{decision.summary ? <div style={{ fontSize: '12px', lineHeight: 1.6, color: C.fgMuted }}>{decision.summary}</div> : null}
 			{decision.evidence.length ? (
 				<div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', fontSize: '11.5px' }}>
 					{decision.evidence.slice(0, 4).map((e, i) => e.url ? (
@@ -1644,10 +1644,13 @@ const DecisionCard = ({ decision, busy, onOption }: { decision: CloudDecision; b
 				</div>
 			))}
 			{!working && decision.recommendation ? (
-				<div style={{ fontSize: '11.5px', color: C.fg }}>{t('cloudAgents.inbox.recommendation')} {decision.recommendation}</div>
+				<div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', fontSize: '12px', lineHeight: 1.5, color: C.fg }}>
+					<Sparkles size={12} style={{ flexShrink: 0, marginTop: '3px', color: C.accent }} />
+					<span><span style={{ color: C.fgMuted }}>{t('cloudAgents.inbox.recommendation')}</span> {decision.recommendation}</span>
+				</div>
 			) : null}
 			{primary || secondary.length ? (
-				<div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '2px' }}>
+				<div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '4px' }}>
 					{primary ? (
 						<button type='button' disabled={busy} onClick={() => onOption(primary)} style={{ ...btn, background: C.buttonBg, color: C.buttonFg, border: '1px solid transparent', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
 							{busy ? <Spinner size={11} /> : null}{primary.label}
@@ -1684,12 +1687,14 @@ const DecisionInboxSection = () => {
 		}
 	};
 	return (
-		<div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-			<div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: 600, color: C.fg }}>
-				<Inbox size={14} />{t('cloudAgents.inbox.title')}
-				<span style={{ fontSize: '10.5px', fontWeight: 600, padding: '0 6px', borderRadius: '8px', background: tint(C.error, 18), color: C.error }}>{items.filter(d => d.status === 'open').length}</span>
+		<div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '8px', margin: '10px 0 6px' }}>
+			{/* 見出しと 1 行のまとめは同じ行に (まとめは件数の言い直しのことが多いので、弱い色で添えるだけ) */}
+			<div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0, padding: '0 2px' }}>
+				<Inbox size={13} style={{ flexShrink: 0, color: C.fgMuted }} />
+				<span style={{ fontSize: '12px', fontWeight: 600, color: C.fg, flexShrink: 0 }}>{t('cloudAgents.inbox.title')}</span>
+				<span style={{ fontSize: '10.5px', fontWeight: 600, padding: '0 6px', borderRadius: '8px', background: tint(C.error, 18), color: C.error, flexShrink: 0 }}>{items.filter(d => d.status === 'open').length}</span>
+				{headline ? <span title={headline} style={{ flex: 1, minWidth: 0, fontSize: '11.5px', color: C.fgMuted, textAlign: 'right', ...ellipsis }}>{headline}</span> : null}
 			</div>
-			{headline ? <div style={{ fontSize: '12px', color: C.fgMuted, textAlign: 'left' }}>{headline}</div> : null}
 			{visible.map(d => <DecisionCard key={d.id} decision={d} busy={busyId === d.id} onOption={o => onOption(d, o)} />)}
 			{items.length > INBOX_COLLAPSED ? (
 				<button type='button' onClick={() => setExpanded(v => !v)} style={{ alignSelf: 'flex-start', border: 'none', background: 'transparent', color: C.link, cursor: 'pointer', fontSize: '12px', padding: 0, fontFamily: 'inherit' }}>
@@ -1804,8 +1809,9 @@ const ChangesChip = ({ changes }: { changes: CloudChange[] }) => {
 	const { t } = useTranslation();
 	const { additions, deletions } = sumChanges(changes);
 	return (
-		<span title={t('cloudAgents.filesChanged').replace('{count}', String(changes.length))} style={{ fontFamily: C.monoFont, fontSize: '10.5px', color: C.fgMuted, flexShrink: 0, whiteSpace: 'nowrap' }}>
-			+{additions} −{deletions}
+		<span title={t('cloudAgents.filesChanged').replace('{count}', String(changes.length))} style={{ display: 'inline-flex', gap: '4px', fontFamily: C.monoFont, fontSize: '10.5px', flexShrink: 0, whiteSpace: 'nowrap' }}>
+			<span style={{ color: C.added }}>+{additions}</span>
+			<span style={{ color: C.deleted }}>−{deletions}</span>
 		</span>
 	);
 };
@@ -1814,11 +1820,12 @@ const ChangesChip = ({ changes }: { changes: CloudChange[] }) => {
  * 一覧の列の、押せる 1 行 (「新しいスレッド」・スレッド・「あと N 件」)。
  * 背景は oca-row の :hover と data-selected に任せる (inline で付けると CSS より強く、ホバーしても色が変わらなくなる)。
  */
-const SidebarRow = ({ selected, title, onClick, children }: {
+const SidebarRow = ({ selected, title, onClick, children, style }: {
 	selected?: boolean;
 	title?: string;
 	onClick: () => void;
 	children: React.ReactNode;
+	style?: React.CSSProperties;
 }) => (
 	<div
 		role='button'
@@ -1833,23 +1840,28 @@ const SidebarRow = ({ selected, title, onClick, children }: {
 			if (e.target !== e.currentTarget) return;
 			if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); }
 		}}
-		style={{ display: 'flex', alignItems: 'center', gap: '8px', height: '30px', boxSizing: 'border-box', padding: '0 8px 0 10px', margin: '0 6px', borderRadius: '6px', minWidth: 0, fontSize: '12.5px', color: C.fg }}
+		style={{ display: 'flex', alignItems: 'center', gap: '8px', height: '30px', boxSizing: 'border-box', padding: '0 8px 0 10px', margin: '0 6px', borderRadius: '6px', minWidth: 0, fontSize: '12.5px', color: C.fg, ...style }}
 	>
 		{children}
 	</div>
 );
 
 /**
- * スレッドの 1 行。クラウドでもローカルでも同じ形: [状態] [見出し] [変更量 (クラウド)] [実行環境] [時刻]。
+ * スレッドの 1 項目。クラウドでもローカルでも同じ形の 2 行:
+ *   1 行目: [状態] [見出し]                    [時刻]
+ *   2 行目:        [実行環境] [作業している場所]  [変更量]
+ * 見出しを 1 行目の幅いっぱいに使えるよう、補足は 2 行目に回す (1 行に並べると見出しが数文字で切れてしまう)。
  * ホバーしている間は、時刻の場所に操作 (止める・アーカイブ / 削除) を出す。
  * 一覧はクラウドの状態が変わるたびに描き直されるので、行は memo にする
  * (受け取るのは、行が変わらなければ同じままの値だけ: 文字列・変更の配列・作り直さない関数)。
  */
-const ThreadRow = React.memo(({ kind, id, title, tooltip, mark, markTitle, selected, time, changes, onSelect, onStop, onRemove }: {
+const ThreadRow = React.memo(({ kind, id, title, tooltip, meta, mark, markTitle, selected, time, changes, onSelect, onStop, onRemove }: {
 	kind: AgentEnv;
 	id: string;
 	title: string;
 	tooltip: string;
+	/** 2 行目に出す、作業している場所 (リポジトリ・フォルダ) */
+	meta: string;
 	mark: ThreadMark;
 	markTitle: string;
 	selected: boolean;
@@ -1863,21 +1875,30 @@ const ThreadRow = React.memo(({ kind, id, title, tooltip, mark, markTitle, selec
 	const { t } = useTranslation();
 	const removeLabel = t(kind === 'cloud' ? 'cloudAgents.detail.archive' : 'workspace.deleteThread');
 	return (
-		<SidebarRow selected={selected} title={tooltip} onClick={() => onSelect(kind, id)}>
-			<ThreadStatusMark mark={mark} title={markTitle} />
-			<span style={{ flex: 1, minWidth: 0, fontWeight: selected ? 600 : 400, ...ellipsis }}>{title}</span>
-			{changes && changes.length > 0 ? <ChangesChip changes={changes} /> : null}
-			<EnvIcon env={kind} size={11} style={{ color: C.fgFaint }} />
-			<span className='oca-row-hide-on-hover' style={{ fontSize: '10.5px', color: C.fgMuted, flexShrink: 0, whiteSpace: 'nowrap' }}>{time}</span>
-			<span className='oca-row-actions' style={{ alignItems: 'center', gap: '1px', flexShrink: 0 }}>
-				{mark === 'running' && (
-					<button type='button' className='oca-iconbtn' title={t('workspace.stop')} aria-label={t('workspace.stop')} onClick={e => { e.stopPropagation(); onStop(kind, id); }} style={{ width: '20px', height: '20px' }}>
-						<Square size={11} />
-					</button>
-				)}
-				<button type='button' className='oca-iconbtn' title={removeLabel} aria-label={removeLabel} onClick={e => { e.stopPropagation(); onRemove(kind, id, title); }} style={{ width: '20px', height: '20px' }}>
-					{kind === 'cloud' ? <Archive size={11} /> : <Trash2 size={11} />}
-				</button>
+		<SidebarRow selected={selected} title={tooltip} onClick={() => onSelect(kind, id)} style={{ height: 'auto', alignItems: 'flex-start', padding: '7px 8px 7px 10px', marginBottom: '1px' }}>
+			<span style={{ display: 'inline-flex', height: '18px', alignItems: 'center', flexShrink: 0 }}>
+				<ThreadStatusMark mark={mark} title={markTitle} />
+			</span>
+			<span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '1px' }}>
+				<span style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, height: '18px' }}>
+					<span style={{ flex: 1, minWidth: 0, lineHeight: '18px', fontWeight: selected ? 600 : 500, color: selected || mark === 'running' ? C.fg : tint(C.fg, 88), ...ellipsis }}>{title}</span>
+					<span className='oca-row-hide-on-hover' style={{ fontSize: '10.5px', color: C.fgFaint, flexShrink: 0, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{time}</span>
+					<span className='oca-row-actions' style={{ alignItems: 'center', gap: '1px', flexShrink: 0, margin: '-1px -4px -1px 0' }}>
+						{mark === 'running' && (
+							<button type='button' className='oca-iconbtn' title={t('workspace.stop')} aria-label={t('workspace.stop')} onClick={e => { e.stopPropagation(); onStop(kind, id); }} style={{ width: '20px', height: '20px' }}>
+								<Square size={11} />
+							</button>
+						)}
+						<button type='button' className='oca-iconbtn' title={removeLabel} aria-label={removeLabel} onClick={e => { e.stopPropagation(); onRemove(kind, id, title); }} style={{ width: '20px', height: '20px' }}>
+							{kind === 'cloud' ? <Archive size={11} /> : <Trash2 size={11} />}
+						</button>
+					</span>
+				</span>
+				<span style={{ display: 'flex', alignItems: 'center', gap: '5px', minWidth: 0, fontSize: '11px', lineHeight: '15px', color: C.fgFaint }}>
+					<EnvIcon env={kind} size={11} />
+					<span style={{ flex: 1, minWidth: 0, ...ellipsis }}>{meta}</span>
+					{changes && changes.length > 0 ? <ChangesChip changes={changes} /> : null}
+				</span>
 			</span>
 		</SidebarRow>
 	);
@@ -2001,6 +2022,7 @@ const ThreadSidebar = ({ width, onNew, onSelectCloud, onSelectLocal, onOpenInbox
 					id={it.id}
 					title={title}
 					tooltip={title}
+					meta={t('workspace.env.local')}
 					mark={it.row.status}
 					markTitle={t(LOCAL_MARK_KEY[it.row.status])}
 					selected={selectedKey === `local:${it.id}`}
@@ -2015,7 +2037,7 @@ const ThreadSidebar = ({ width, onNew, onSelectCloud, onSelectLocal, onOpenInbox
 		const s = it.session;
 		const title = sessionTitle(s);
 		const project = projectLabel(s.projectId);
-		// 作業している場所・プロジェクト・料金は行に並べず、ツールチップで見られるようにする (行は 1 行に保つ)
+		// 作業している場所は 2 行目に出す。プロジェクト・料金は行に並べず、ツールチップで見られるようにする
 		const tooltip = [
 			s.prompt.length > TOOLTIP_PROMPT_CHARS ? `${s.prompt.slice(0, TOOLTIP_PROMPT_CHARS)}…` : s.prompt,
 			sessionRepoLabel(s) ?? s.workspaceName ?? t('cloudAgents.source.empty'),
@@ -2029,6 +2051,7 @@ const ThreadSidebar = ({ width, onNew, onSelectCloud, onSelectLocal, onOpenInbox
 				id={it.id}
 				title={title}
 				tooltip={tooltip}
+				meta={sessionRepoLabel(s) ?? s.workspaceName ?? t('cloudAgents.source.empty')}
 				mark={cloudMarkOf(s.status)}
 				markTitle={t(statusKey(s.status))}
 				selected={selectedKey === `cloud:${it.id}`}
@@ -2252,6 +2275,16 @@ const PatchFileRows = ({ files }: { files: PatchFile[] }) => {
 };
 
 /**
+ * ツールの行 (と要約の行) の押せるところ。幅は中身に合わせる
+ * (列の右端まで伸ばすと、開閉の ▸ や所要時間が文字から離れて、どの行のものか分かりにくい)
+ */
+const toolRowButtonStyle: React.CSSProperties = {
+	display: 'flex', alignItems: 'center', gap: '7px', width: 'fit-content', maxWidth: '100%', boxSizing: 'border-box',
+	padding: '3px 8px 3px 6px', border: 'none', background: 'transparent', color: C.fgMuted,
+	cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px', textAlign: 'left', minHeight: '24px',
+};
+
+/**
  * ツールの実行 1 件 (1 行。押すと出力が開く)。
  * 会話の主役は発言なので、行の文字は弱い色・細い字にする。
  */
@@ -2323,15 +2356,11 @@ const ToolRow = ({ data }: { data: any }) => {
 				className='oca-tool'
 				onClick={() => setOpen(v => !v)}
 				aria-expanded={open}
-				style={{
-					display: 'flex', alignItems: 'center', gap: '7px', width: '100%', boxSizing: 'border-box',
-					padding: '3px 6px', border: 'none', background: 'transparent', color: C.fgMuted,
-					cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px', textAlign: 'left', minHeight: '24px',
-				}}
+				style={toolRowButtonStyle}
 			>
 				{toolIcon(kind)}
-				<span style={{ flex: 1, minWidth: 0, display: 'flex' }}>{label}</span>
-				{typeof data?.durationMs === 'number' && <span style={{ color: C.fgMuted, fontSize: '10px', flexShrink: 0 }}>{(data.durationMs / 1000).toFixed(1)}s</span>}
+				<span style={{ flex: '0 1 auto', minWidth: 0, display: 'flex' }}>{label}</span>
+				{typeof data?.durationMs === 'number' && <span style={{ color: C.fgFaint, fontSize: '10.5px', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{(data.durationMs / 1000).toFixed(1)}s</span>}
 				{!ok && <span title={t('cloudAgents.tool.failed')} style={{ display: 'inline-flex' }}><XCircle size={12} style={{ color: C.error, flexShrink: 0 }} /></span>}
 				{open ? <ChevronDown size={12} style={{ flexShrink: 0, color: C.fgMuted }} /> : <ChevronRight size={12} style={{ flexShrink: 0, color: C.fgMuted, opacity: 0.6 }} />}
 			</button>
@@ -2393,14 +2422,10 @@ const ToolGroupRow = ({ events }: { events: CloudSessionEvent[] }) => {
 				className='oca-tool'
 				onClick={() => setOpen(v => !v)}
 				aria-expanded={open}
-				style={{
-					display: 'flex', alignItems: 'center', gap: '7px', width: '100%', boxSizing: 'border-box',
-					padding: '3px 6px', border: 'none', background: 'transparent', color: C.fgMuted,
-					cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px', textAlign: 'left', minHeight: '24px',
-				}}
+				style={toolRowButtonStyle}
 			>
 				{toolIcon(mainKind)}
-				<span style={{ flex: 1, minWidth: 0, ...ellipsis }}>{parts.join(' · ')}</span>
+				<span style={{ flex: '0 1 auto', minWidth: 0, ...ellipsis }}>{parts.join(' · ')}</span>
 				{failed > 0 && <XCircle size={12} style={{ color: C.error, flexShrink: 0 }} />}
 				{open ? <ChevronDown size={12} style={{ flexShrink: 0 }} /> : <ChevronRight size={12} style={{ flexShrink: 0, opacity: 0.6 }} />}
 			</button>
@@ -3043,15 +3068,11 @@ const CompactionRow = ({ data, roleName }: { data: any; roleName?: string }) => 
 				onClick={() => setOpen(v => !v)}
 				aria-expanded={open}
 				title={t('cloudAgents.compaction.hint')}
-				style={{
-					display: 'flex', alignItems: 'center', gap: '7px', width: '100%', boxSizing: 'border-box',
-					padding: '3px 6px', border: 'none', background: 'transparent', color: C.fgMuted,
-					cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px', textAlign: 'left', minHeight: '24px',
-				}}
+				style={toolRowButtonStyle}
 			>
 				<Layers size={12} style={{ flexShrink: 0 }} />
 				{roleName && <RoleChip role={String(data?.role ?? '')} name={roleName} />}
-				<span style={{ flex: 1, minWidth: 0, ...ellipsis }}>{t(data?.auto === false ? 'cloudAgents.compaction.manualTitle' : 'cloudAgents.compaction.title')}</span>
+				<span style={{ flex: '0 1 auto', minWidth: 0, ...ellipsis }}>{t(data?.auto === false ? 'cloudAgents.compaction.manualTitle' : 'cloudAgents.compaction.title')}</span>
 				{chars > 0 && <span style={{ fontSize: '10px', flexShrink: 0 }}>{t('cloudAgents.compaction.size').replace('{k}', String(Math.round(chars / 1000)))}</span>}
 				{open ? <ChevronDown size={12} style={{ flexShrink: 0 }} /> : <ChevronRight size={12} style={{ flexShrink: 0, opacity: 0.6 }} />}
 			</button>
@@ -3633,7 +3654,8 @@ const EventView = ({ event, onReview, division, active, onContinueGoal, continue
 			return (
 				<div style={{
 					// 右寄せの、枠のない吹き出し (ローカルの会話のユーザーメッセージと同じ寸法と色)
-					alignSelf: 'flex-end', maxWidth: '85%', marginTop: '6px',
+					// 前の発言・ツールとは間を空けて、ターンの区切りが一目で分かるようにする
+					alignSelf: 'flex-end', maxWidth: '85%', margin: '14px 0 6px',
 					padding: '8px 14px', borderRadius: '16px',
 					background: USER_BUBBLE_BG, color: C.fg,
 					fontSize: '13.5px', lineHeight: 1.6, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
@@ -3647,7 +3669,7 @@ const EventView = ({ event, onReview, division, active, onContinueGoal, continue
 			// Division Project モードでは、どのロールの発言かを小さなチップで横に出す (目標ループのレビュアーも)
 			const role = typeof data.role === 'string' && data.role ? data.role : data.phase === 'review' ? 'reviewer' : '';
 			return (
-				<div className='oca-md' style={{ fontSize: '13.5px', lineHeight: 1.6, color: C.fg, padding: '0 2px' }}>
+				<div className='oca-md' style={{ fontSize: '13.5px', lineHeight: 1.65, color: C.fg, padding: '0 2px', margin: '4px 0' }}>
 					{role && (
 						<span style={{ float: 'left', margin: '2px 7px 0 0', display: 'inline-flex' }}>
 							<RoleChip role={role} name={division?.roleNames.get(role) || (data.phase === 'review' ? t('cloudAgents.goal.reviewer') : role)} />
@@ -3866,7 +3888,7 @@ const Stream = ({ session, events, onReview, footer }: {
 					if (shown !== atBottom) setAtBottom(shown);
 				}}
 				// 余白と列の幅はローカルの会話と同じ (実行環境を切り替えても、文字の左右の端が動かない)
-				style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '12px 20px 8px', boxSizing: 'border-box' }}
+				style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '6px 20px 12px', boxSizing: 'border-box' }}
 			>
 				<div ref={contentRef} style={{ ...conversationColumnStyle, display: 'flex', flexDirection: 'column', gap: '5px' }}>
 					{events === undefined ? (
@@ -4301,25 +4323,31 @@ const ReviewPanel = ({ session, onClose, style }: { session: CloudSession; onClo
 				<button type='button' className='oca-iconbtn' title={changes?.changes ? t('cloudAgents.changes.reload') : t('cloudAgents.changes.load')} aria-label={t('cloudAgents.changes.reload')} onClick={() => { void cloudAgentService.loadChanges(session.id); }} style={{ width: '26px', height: '26px' }}>
 					{changes?.loading ? <Spinner size={12} /> : <RefreshCw size={12} />}
 				</button>
+				{/* 主な操作はヘッダーの右に小さく置く (パネルの幅いっぱいのボタンにすると、作業中もいちばん目立ってしまう)。説明はツールチップ */}
+				<button
+					type='button'
+					disabled={applyDisabled}
+					title={noFolder ? t('cloudAgents.changes.noFolder') : t('cloudAgents.changes.applyHint')}
+					onClick={() => { void cloudAgentService.applyChanges(session.id); }}
+					style={{ ...buttonStyle('primary', applyDisabled), padding: '4px 10px' }}
+				>
+					{applying ? <Spinner /> : <Download size={12} />}
+					{applying ? t('cloudAgents.changes.applying') : t('cloudAgents.review.applyAll')}
+				</button>
 				<button type='button' className='oca-iconbtn' title={t('cloudAgents.review.close')} aria-label={t('cloudAgents.review.close')} onClick={onClose} style={{ width: '26px', height: '26px' }}>
 					<X size={14} />
 				</button>
 			</div>
 
-			<div style={{ padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '6px', borderBottom: `1px solid ${C.border}`, flexShrink: 0 }}>
-				<button
-					type='button'
-					disabled={applyDisabled}
-					title={noFolder ? t('cloudAgents.changes.noFolder') : undefined}
-					onClick={() => { void cloudAgentService.applyChanges(session.id); }}
-					style={{ ...buttonStyle('primary', applyDisabled), justifyContent: 'center', padding: '6px 10px' }}
-				>
-					{applying ? <Spinner /> : <Download size={12} />}
-					{applying ? t('cloudAgents.changes.applying') : t('cloudAgents.review.applyAll')}
-				</button>
-				<div style={{ fontSize: '11px', lineHeight: 1.45, color: noFolder ? C.warning : C.fgMuted }}>
-					{noFolder ? t('cloudAgents.changes.noFolder') : t('cloudAgents.changes.applyHint')}
-				</div>
+			{/* 取り込みの結果・注意は、あるときだけ */}
+			{(noFolder || changes?.lastApply || conflicts.size > 0 || changes?.changesTruncated || changes?.patchTruncated || changes?.error) && (
+			<div style={{ padding: '8px 14px', display: 'flex', flexDirection: 'column', gap: '5px', borderBottom: `1px solid ${C.border}`, flexShrink: 0 }}>
+				{noFolder && (
+					<div style={{ display: 'flex', gap: '6px', fontSize: '11px', lineHeight: 1.45, color: C.warning }}>
+						<AlertTriangle size={12} style={{ marginTop: '1px', flexShrink: 0 }} />
+						<span>{t('cloudAgents.changes.noFolder')}</span>
+					</div>
+				)}
 				{changes?.lastApply && (
 					<div style={{ fontSize: '11px', color: C.fgMuted }}>
 						{t('cloudAgents.changes.lastApply')
@@ -4339,6 +4367,7 @@ const ReviewPanel = ({ session, onClose, style }: { session: CloudSession; onClo
 				{changes?.patchTruncated && <div style={{ fontSize: '11px', color: C.warning }}>{t('cloudAgents.changes.patchTruncated')}</div>}
 				{changes?.error && <div style={{ fontSize: '11.5px', color: C.error, whiteSpace: 'pre-wrap' }}>{changes.error}</div>}
 			</div>
+			)}
 
 			{changes?.loading && !changes.changes ? (
 				<div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '14px', fontSize: '12px', color: C.fgMuted }}><Spinner /> {t('cloudAgents.changes.loading')}</div>
@@ -4371,7 +4400,7 @@ const ReviewPanel = ({ session, onClose, style }: { session: CloudSession; onClo
 										if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedPath(c.path); }
 									}}
 									title={c.oldPath ? `${c.oldPath} → ${c.path}` : c.path}
-									style={{ display: 'flex', alignItems: 'center', gap: '7px', padding: '3px 10px 3px 12px', fontSize: '12px', minWidth: 0 }}
+									style={{ display: 'flex', alignItems: 'center', gap: '8px', minHeight: '26px', padding: '2px 10px 2px 14px', fontSize: '12px', minWidth: 0 }}
 								>
 									<span title={t(changeStatusKey(c.status))} style={{ width: '12px', flexShrink: 0, fontFamily: C.monoFont, fontWeight: 700, fontSize: '11px', color }}>{changeStatusLetter[c.status]}</span>
 									<span style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'baseline', gap: '6px' }}>

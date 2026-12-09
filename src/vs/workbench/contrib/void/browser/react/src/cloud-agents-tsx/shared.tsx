@@ -58,8 +58,11 @@ export const C = {
 	shadow: 'rgba(0, 0, 0, 0.35)',
 	added: 'var(--vscode-gitDecoration-addedResourceForeground)',
 	deleted: 'var(--vscode-gitDecoration-deletedResourceForeground)',
-	addedBg: 'var(--vscode-diffEditor-insertedLineBackground)',
-	deletedBg: 'var(--vscode-diffEditor-removedLineBackground)',
+	// 差分の行の地は、追加 / 削除の文字色を薄く混ぜる (エディタの差分の色そのままだと、細いパネルでは強すぎて読みにくい)
+	addedBg: 'color-mix(in srgb, var(--vscode-gitDecoration-addedResourceForeground) 11%, transparent)',
+	deletedBg: 'color-mix(in srgb, var(--vscode-gitDecoration-deletedResourceForeground) 11%, transparent)',
+	addedGutterBg: 'color-mix(in srgb, var(--vscode-gitDecoration-addedResourceForeground) 20%, transparent)',
+	deletedGutterBg: 'color-mix(in srgb, var(--vscode-gitDecoration-deletedResourceForeground) 20%, transparent)',
 	monoFont: 'var(--vscode-editor-font-family, monospace)',
 };
 
@@ -153,7 +156,8 @@ export const DiffView = ({ lines }: { lines: string[] | undefined }) => {
 		return <div style={{ padding: '14px', fontSize: '12px', color: C.fgMuted, lineHeight: 1.5 }}>{t('cloudAgents.review.noDiff')}</div>;
 	}
 	const shown = parsed.length > MAX_DIFF_LINES ? parsed.slice(0, MAX_DIFF_LINES) : parsed;
-	const gutter: React.CSSProperties = { display: 'inline-block', width: '34px', textAlign: 'right', paddingRight: '6px', color: C.fgMuted, opacity: 0.6, userSelect: 'none', flexShrink: 0 };
+	const gutter: React.CSSProperties = { display: 'inline-block', width: '34px', textAlign: 'right', paddingRight: '6px', color: C.fgMuted, userSelect: 'none', flexShrink: 0, fontVariantNumeric: 'tabular-nums' };
+	const gutterBg = (type: DiffLine['type']) => type === 'add' ? C.addedGutterBg : type === 'del' ? C.deletedGutterBg : undefined;
 	return (
 		<div style={{ fontFamily: C.monoFont, fontSize: '11.5px', lineHeight: '18px', minWidth: 'max-content', paddingBottom: '8px' }}>
 			{shown.map((l, i) => (
@@ -166,12 +170,12 @@ export const DiffView = ({ lines }: { lines: string[] | undefined }) => {
 					}}
 				>
 					{l.type === 'hunk' || l.type === 'meta' ? (
-						<span style={{ paddingLeft: '10px' }}>{l.text}</span>
+						<span style={{ padding: '2px 0 2px 10px', fontSize: '11px' }}>{l.text}</span>
 					) : (
 						<>
-							<span style={gutter}>{l.oldNo ?? ''}</span>
-							<span style={gutter}>{l.newNo ?? ''}</span>
-							<span style={{ width: '14px', flexShrink: 0, color: l.type === 'add' ? C.added : l.type === 'del' ? C.deleted : C.fgMuted, userSelect: 'none' }}>{l.type === 'add' ? '+' : l.type === 'del' ? '−' : ' '}</span>
+							<span style={{ ...gutter, background: gutterBg(l.type), opacity: l.type === 'ctx' ? 0.6 : 0.9 }}>{l.oldNo ?? ''}</span>
+							<span style={{ ...gutter, background: gutterBg(l.type), opacity: l.type === 'ctx' ? 0.6 : 0.9 }}>{l.newNo ?? ''}</span>
+							<span style={{ width: '18px', flexShrink: 0, textAlign: 'center', color: l.type === 'add' ? C.added : l.type === 'del' ? C.deleted : C.fgMuted, userSelect: 'none' }}>{l.type === 'add' ? '+' : l.type === 'del' ? '−' : ' '}</span>
 							<span>{l.text}</span>
 						</>
 					)}
