@@ -32,7 +32,7 @@ export const VoidOnboarding = () => {
 			<div
 				className={`
 					bg-void-bg-3 @@void-onboarding-bg fixed top-0 right-0 bottom-0 left-0 width-full z-[99999]
-					transition-all duration-1000 ${isOnboardingComplete ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}
+					transition-all duration-1000 ${isOnboardingComplete ? 'opacity-0 pointer-events-none invisible' : 'opacity-100 pointer-events-auto visible'}
 				`}
 				style={{ height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
 			>

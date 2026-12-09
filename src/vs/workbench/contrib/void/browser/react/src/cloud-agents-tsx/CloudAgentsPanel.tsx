@@ -4635,10 +4635,13 @@ const CloudAgentsPanelInner = ({ width }: { width: number }) => {
 		didInitialFocus.current = true;
 		const doc = rootRef.current?.ownerDocument;
 		if (!doc) return;
-		// 「どこにもフォーカスが無い」とみなすのは、body と、この画面に覆われて操作できない部品 (inert) の中。
+		// 「どこにもフォーカスが無い」とみなすのは、body と、この画面に覆われているもの
+		// (操作不可 = inert にした部品の中、隠した Webview・ノートブックの中) にあるとき。
 		// 起動直後はエディタにフォーカスが残っていることがあり、放っておくと少し後で外れて body になる
 		const active = doc.activeElement;
-		if (active && active !== doc.body && !active.closest('[inert]')) return;
+		const covered = !active || active === doc.body || !!active.closest('[inert]')
+			|| doc.defaultView?.getComputedStyle(active).visibility === 'hidden';
+		if (!covered) return;
 		focusComposer();
 	}, [onboardingDone, focusComposer]);
 

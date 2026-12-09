@@ -115,12 +115,13 @@ registerAction2(class extends Action2 {
 		const editorGroupService = accessor.get(IEditorGroupsService);
 		const instantiationService = accessor.get(IInstantiationService);
 		// エージェントの画面の下に隠れているものは「開いている」と数えない (閉じずに前面に出す)
-		const codeViewInFront = !accessor.get(IAgentWorkspaceService).state.agentViewVisible;
+		const agentViewVisible = accessor.get(IAgentWorkspaceService).state.agentViewVisible;
 
 		const openEditors = editorService.findEditors(RoleOutputInput.RESOURCE);
 		if (openEditors.length !== 0) {
 			const openEditor = openEditors[0].editor;
-			const isCurrentlyOpen = codeViewInFront && editorService.activeEditor?.resource?.fsPath === openEditor.resource?.fsPath;
+			const covered = agentViewVisible && accessor.get(IEditorGroupsService).getGroup(openEditors[0].groupId)?.windowId === accessor.get(IEditorGroupsService).mainPart.windowId;
+			const isCurrentlyOpen = !covered && editorService.activeEditor?.resource?.fsPath === openEditor.resource?.fsPath;
 			if (isCurrentlyOpen) {
 				await editorService.closeEditors(openEditors);
 			} else {

@@ -51,7 +51,7 @@ Orchestra は VS Code をベースにしているが、主役は「AI エージ�
 | 実行環境を切り替える | 入力欄の **☁ クラウド / 🖥 ローカル** のスイッチ / タイトルバー右の同じスイッチ / `Ctrl+Alt+U` (macOS: `Cmd+Alt+U`) |
 | 一覧から開く | 左の一覧でスレッドを押す。クラウドのスレッドならクラウドに、ローカルのスレッドならローカルに自動で切り替わる |
 | 新しいスレッド | 左上の **＋ 新しいスレッド** / `Ctrl+N` (macOS: `Cmd+N`)。今の実行環境で始まる |
-| 最初の実行環境を決める | Settings > **一般** > エージェントの実行環境 |
+| 最初の実行環境を決める | Settings > **一般** > エージェントを動かす場所 |
 
 最後に選んだ実行環境は覚えている (プロファイルごと)。まだ一度も切り替えていないときだけ、VS Code 設定
 `orchestra.ui.mode` (`"cloud"` / `"local"`) を初期値として読む。以前の値 `"pro"` は `"local"` として扱い、
@@ -74,10 +74,14 @@ Orchestra は VS Code をベースにしているが、主役は「AI エージ�
   コマンドパレットからの設定画面・カンバンなど、エディタに何かを開く操作はすべてコードの画面を前面に出す。
 - **エージェントが裏で開いたファイルでは切り替わらない。** ローカルのエージェントは編集したファイルをエディタで開いておくが
   (差分の色はエディタにしか乗らない)、会話を読んでいる最中に画面が勝手に切り替わることはない。
-- エージェントの画面が前面のあいだ、裏の IDE はキーボードでもマウスでも触れない (`inert`)。フォーカスが裏に逃げることはない。
+- エージェントの画面が前面のあいだ、裏の IDE はキーボードでもマウスでも触れない (`inert`。Webview とノートブックは隠す)。フォーカスが裏に逃げることはない。
+  ショートカットも裏を黙って操作しない: `Ctrl+B` はファイル一覧、`Ctrl+J` / `` Ctrl+` `` はターミナルを、コードの画面に切り替えて表示する。
+  `Ctrl+W` (タブを閉じる) は何もしない。入力欄の外での `Ctrl+Z` / `Ctrl+Y` / `Ctrl+A` も、隠れているエディタには届かない。
+  別ウィンドウに出したエディタは覆われないので、そちらのショートカットは変わらない (`Ctrl+L` で選択範囲を添付できる)。
 - コードの画面で `Ctrl+L` を押すと、選択中のコード (なければ開いているファイル) を添付してローカルのエージェントの入力欄に戻る。
   `Ctrl+Shift+L` は同じことを新しいスレッドで行う。
-- ファイルやフォルダを指定して起動したとき (`orchestra path/to/file`・diff / merge) は、最初からコードの画面で始まる。
+- メニュー (ファイル / 編集 / …) は横に並べず、コードの画面のサイドバー上端の「☰」にまとめてある (`window.menuBarVisibility: compact`。macOS は OS のメニューバー)。
+- ファイルを指定して起動したとき (`orchestra path/to/file`・diff / merge) は、最初からコードの画面で始まる (フォルダだけを指定したときはエージェントの画面)。
 - コードの画面でエディタを全部閉じると、**エージェントに戻る** と「ファイルを探して開く」(フォルダを開いていないときは
   「フォルダを開く」「SSH で開く」と最近開いたもの) の案内が出る。
 
@@ -105,17 +109,15 @@ Orchestra は VS Code をベースにしているが、主役は「AI エージ�
   (**会話を開く** でそのスレッドへ)。コードの画面を見ているあいだ・クラウドのスレッドを見ているあいだも「見ていない」に含む。
 - クラウドのエージェントが待機中 / 失敗になったときも通知が出る (**結果を見る**)。
 - コマンドパレット `Orchestra: エージェントの確認待ちを見る` で、承認を待っているローカルのスレッドへ移動する。
-  `Orchestra: エージェントを止める` は動いているローカルのエージェントをすべて止める。
+  `Orchestra: ローカルのエージェントを止める` は動いているローカルのエージェントをすべて止める。
 
 ---
 
 ## コマンド
 
-| コマンド | ID | 既定のキー |
-| --- | --- | --- |
-コマンドパレットでは、どれも先頭に `Orchestra:` が付く。
+コマンドパレットでは、先頭に `Orchestra:` が付く (※ の付いたものを除く)。
 
-| コマンド (コマンドパレットでの名前) | ID | 既定のキー |
+| コマンド | ID | 既定のキー |
 | --- | --- | --- |
 | エージェントの実行環境を切り替える (クラウド / ローカル) | `orchestra.ui.toggleMode` | `Ctrl+Alt+U` |
 | クラウドのエージェントを開く | `orchestra.ui.setCloudMode` (引数 `{ newAgent: true }` / `{ sessionId }` も可) | |
@@ -123,10 +125,10 @@ Orchestra は VS Code をベースにしているが、主役は「AI エージ�
 | コードの画面を表示 / エージェントの画面に戻る | `orchestra.ui.toggleCodeView` | `Ctrl+Alt+E` |
 | エージェントの画面に戻る | `orchestra.ui.showAgentView` | |
 | 新しいスレッド | `orchestra.ui.newThread` | `Ctrl+N` (エージェントの画面が前面のとき) |
-| ローカルのエージェントを開く | `void.sidebar.open` (旧 `void.openSidebar` は別名) | |
-| Add Selection to Chat (選択中のコードを添付して、ローカルのエージェントの入力欄へ) | `void.ctrlLAction` | `Ctrl+L` |
+| ローカルのエージェントを開く ※ コマンドパレットには出ない (ID で呼ぶ) | `void.sidebar.open` (旧 `void.openSidebar` は別名) | |
+| ※ `Void: Add Selection to Chat` (選択中のコードを添付して、ローカルのエージェントの入力欄へ) | `void.ctrlLAction` | `Ctrl+L` |
 | クラウドエージェントを開く | `orchestra.cloudAgents.open` | `Ctrl+Alt+A` |
-| エージェントにメッセージを送る | `orchestra.chat.sendPrompt` (引数: 文字列) | |
+| エージェントにメッセージを送る ※ コマンドパレットには出ない (ID で呼ぶ) | `orchestra.chat.sendPrompt` (引数: 文字列) | |
 
 ---
 
@@ -178,5 +180,5 @@ openEditorInBackground(input) // エージェントの画面を前面に出し�
 | `react/src/cloud-agents-tsx/shared.tsx` | 両方の実行環境で共有する部品 (色・スイッチ・入力欄の枠・新しいスレッドの画面・差分) |
 | `react/src/sidebar-tsx/SidebarChat.tsx` | ローカルの会話と入力欄 |
 | `react/src/util/services.ts` | `useAgentWorkspaceState()` / `useAgentEnv()` / `useLocalThreadStatuses()` |
-| `react/src/void-settings-tsx/UiModeSettings.tsx` | Settings > 一般 の「エージェントの実行環境」 |
+| `react/src/void-settings-tsx/UiModeSettings.tsx` | Settings > 一般 の「エージェントを動かす場所」 |
 | `browser/parts/editor/editorGroupWatermark.ts` (`src/vs/workbench/`) | コードの画面でエディタが空のときの案内 (`.orchestra-home`) |

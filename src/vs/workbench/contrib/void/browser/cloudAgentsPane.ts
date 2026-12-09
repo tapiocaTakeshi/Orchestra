@@ -54,6 +54,9 @@ const CloudAgentsActiveContext = new RawContextKey<boolean>('orchestra.cloudAgen
 /** エージェントの画面に隠れているあいだ、操作もフォーカスも受け付けないようにする VS Code の部品 */
 const COVERED_PARTS = [Parts.ACTIVITYBAR_PART, Parts.SIDEBAR_PART, Parts.EDITOR_PART, Parts.PANEL_PART, Parts.AUXILIARYBAR_PART, Parts.STATUSBAR_PART] as const;
 
+/** エージェントの画面が前面のあいだ、ウィンドウの一番外側に付ける印 (media/void.css が見る) */
+const AGENT_VIEW_FRONT_CLASS = 'orchestra-agent-view-front';
+
 /** コードの画面の初期化 (下記 prepareCodeView) を済ませたワークスペースの印 */
 const CODE_VIEW_PREPARED_KEY = 'orchestra.agentWorkspace.codeViewPrepared';
 /** 以前の「クラウドエージェントモード」が、入る前のサイドバー・パネルの表示状態を覚えていたキー */
@@ -146,7 +149,7 @@ class AgentWorkspaceHost extends Disposable implements IWorkbenchContribution {
 		}));
 		this._register(this.editorService.onWillOpenEditor(e => {
 			if (!this.agentWorkspaceService.state.agentViewVisible) return;
-			if (this.agentWorkspaceService.isOpeningInBackground || this.closingEditor) return;
+			if (this.agentWorkspaceService.isBackgroundOpen(e.editor.resource) || this.closingEditor) return;
 			if (Date.now() - this.lastFileMoveAt < FILE_MOVE_GRACE_MS) return;
 			// 別ウィンドウ (カンバンを別ウィンドウで開いたときなど) に開いたものは、このウィンドウの画面を変えない
 			const group = this.editorGroupsService.getGroup(e.groupId);
@@ -209,6 +212,9 @@ class AgentWorkspaceHost extends Disposable implements IWorkbenchContribution {
 		for (const part of COVERED_PARTS) {
 			this.layoutService.getContainer(mainWindow, part)?.toggleAttribute('inert', agentViewVisible);
 		}
+		// Webview (ブラウザのタブ・Markdown のプレビューなど) とノートブックの中身は、エディタ領域の中ではなく
+		// この画面と同じ階層に置かれる。そちらは void.css がこの印を見て隠す (フォーカスも Tab も届かなくなる)
+		this.layoutService.mainContainer.classList.toggle(AGENT_VIEW_FRONT_CLASS, agentViewVisible);
 
 		// クラウドの会話を見ているあいだだけ、一覧の取得を速くする (完了の通知も、見ている会話の分は出さない)。
 		// 起動の途中 (start より前) はサービスを起こさない

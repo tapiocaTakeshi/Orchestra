@@ -196,13 +196,14 @@ registerAction2(class extends Action2 {
 	async run(accessor: ServicesAccessor): Promise<void> {
 		const editorService = accessor.get(IEditorService);
 		// エージェントの画面の下に隠れているボードは「見えている」と数えない (閉じずに前面に出す)
-		const codeViewInFront = !accessor.get(IAgentWorkspaceService).state.agentViewVisible;
+		const agentViewVisible = accessor.get(IAgentWorkspaceService).state.agentViewVisible;
 
 		const openEditors = findOpenBoard(accessor);
 		if (openEditors.length !== 0) {
 			// 既に見えているなら閉じる。見えていない (裏のタブ / 別ウィンドウ / エージェントの画面の下) なら前面に出す。
 			const openEditor = openEditors[0].editor;
-			const isActive = codeViewInFront && editorService.activeEditor?.resource?.toString() === openEditor.resource?.toString();
+			const covered = agentViewVisible && accessor.get(IEditorGroupsService).getGroup(openEditors[0].groupId)?.windowId === accessor.get(IEditorGroupsService).mainPart.windowId;
+			const isActive = !covered && editorService.activeEditor?.resource?.toString() === openEditor.resource?.toString();
 			if (isActive) {
 				await editorService.closeEditors(openEditors);
 				return;
