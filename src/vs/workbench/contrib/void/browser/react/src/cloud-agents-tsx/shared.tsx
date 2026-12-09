@@ -13,10 +13,11 @@ import { Cloud, Laptop, Loader2 } from 'lucide-react';
 
 import { useAccessor, useAgentEnv } from '../util/services.js';
 import { useTranslation } from '../util/i18n.js';
+import { CLASS_PREFIX, scopedCss } from '../util/scopedCss.js';
 import type { AgentEnv } from '../../../orchestraUiModeTypes.js';
 
 
-// 色は IDE / エージェントモードのチャット (SidebarChat・Sidebar・styles.css) と同じトークンを使う。
+// 色はローカルの会話 (SidebarChat) や設定画面と同じトークン (styles.css) を使う。
 // void-* は styles.css が VS Code のテーマ変数から作る色 (Orchestra Dark / Light / Sun Red のどれにも追従する)。
 //   背景: チャットと同じ void-bg-2 (サイドバーの背景)、入力欄とポップオーバーは void-bg-1
 //   文字: void-fg-1 / 補足は void-fg-3 / さらに弱いものは void-fg-4
@@ -198,7 +199,21 @@ export const COLUMN_MAX_WIDTH = 760;
 /** 各列のヘッダーの高さ */
 export const HEADER_HEIGHT = 44;
 
-/** SHARED_CSS のクラス (oca- で始まる)。CloudAgentsPanel.tsx が PANEL_CSS と一緒に scopedCss に通して 1 回だけ出す */
+/**
+ * エージェントの画面の CSS (oca- で始まるクラス) を <style> に入れる形にする。
+ * - クラス名に接頭辞を付ける (scopedCss)
+ * - 全体を .void-scope の中に入れる (CSS の入れ子)。Tailwind の初期化 CSS は `.void-scope button { padding: 0; color: inherit; font-size: 100% }`
+ *   の形で出ているので、クラス 1 つだけのセレクタでは <button> に付けた余白・色・文字の大きさが負けてしまう。
+ *   入れ子にすると `.void-scope .void-oca-chip` になり、Tailwind のユーティリティと同じ強さになる
+ * - @keyframes は入れ子にできないので外に出す
+ */
+export const workspaceCss = (css: string): string => {
+	const keyframes: string[] = [];
+	const rules = css.replace(/@keyframes[^{]+\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, m => { keyframes.push(m); return ''; });
+	return `${keyframes.join('\n')}\n.${CLASS_PREFIX}scope {\n${scopedCss(rules)}\n}`;
+};
+
+/** SHARED_CSS のクラス (oca- で始まる)。CloudAgentsPanel.tsx が PANEL_CSS と一緒に workspaceCss に通して 1 回だけ出す */
 export const SHARED_CSS = `
 .oca-env { display: inline-flex; align-items: center; gap: 2px; height: 24px; padding: 2px; box-sizing: border-box; border-radius: 8px; background: ${C.hover}; flex-shrink: 0; }
 .oca-env-seg { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border: none; border-radius: 6px; background: transparent; color: ${C.fgMuted}; font-size: 11.5px; line-height: 1; font-family: inherit; cursor: pointer; white-space: nowrap; }
@@ -207,6 +222,9 @@ export const SHARED_CSS = `
 .oca-env-seg:focus-visible { outline: none; box-shadow: 0 0 0 1px ${C.focus}; }
 .oca-composer-shell { border: 1px solid ${C.borderInput}; border-radius: 16px; background: ${C.bgInput}; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 10px 28px -16px rgba(0, 0, 0, 0.35); transition: border-color 0.12s; }
 .oca-composer-shell:focus-within { border-color: ${C.focus}; }
+.oca-example { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; min-width: 0; padding: 6px 8px; border: none; border-radius: 8px; background: transparent; color: ${C.fgMuted}; font-size: 12.5px; font-family: inherit; text-align: left; cursor: pointer; }
+.oca-example:hover { background: ${C.hover}; color: ${C.fg}; }
+.oca-example:focus-visible { outline: none; box-shadow: inset 0 0 0 1px ${C.focus}; }
 `;
 
 export const EnvIcon = ({ env, size = 12, style }: { env: AgentEnv; size?: number; style?: React.CSSProperties }) =>
@@ -234,7 +252,7 @@ export const EnvSwitch = () => {
 					data-active={env === e}
 					className='oca-env-seg'
 					title={t(e === 'cloud' ? 'workspace.env.cloud.hint' : 'workspace.env.local.hint')}
-					onClick={() => { if (env !== e) agentWorkspaceService.reveal({ env: e }); }}
+					onClick={() => { if (env !== e) agentWorkspaceService.switchEnv(e); }}
 				>
 					<EnvIcon env={e} size={12} />
 					<span>{t(e === 'cloud' ? 'workspace.env.cloud' : 'workspace.env.local')}</span>

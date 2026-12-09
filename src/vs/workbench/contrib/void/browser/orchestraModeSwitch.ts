@@ -123,7 +123,7 @@ class OrchestraModeSwitchViewItem extends BaseActionViewItem {
 		const seg = isHTMLElement(target) ? target.closest<HTMLElement>('.orchestra-mode-switch-segment') : null;
 		const env = seg?.dataset.mode;
 		if (env === 'cloud' || env === 'local') {
-			this.agentWorkspaceService.reveal({ env });
+			this.agentWorkspaceService.switchEnv(env);
 			return;
 		}
 		super.onClick(event, preserveFocus);

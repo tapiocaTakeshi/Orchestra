@@ -26,7 +26,7 @@
 // スタイルは inline style + テーマの色 (shared.tsx の C。ダーク / ライトどちらにも追従する)。
 // :hover / :focus-within が要るものだけ、PANEL_CSS (と shared.tsx の SHARED_CSS) の oca- で始まるクラスで書く。
 //
-// Division プロジェクト・コスト管理・ソーシャル・カンバンへは、タイトルバーの「⋯」メニューから開く。
+// Division プロジェクト・コスト管理・カンバンなどの画面へは、タイトルバーの「⋯」メニューから開く (この画面には並べない)。
 
 import '../styles.css'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -137,7 +137,7 @@ import {
 	validateCloudRepoBranch,
 	validateCloudRepoUrl,
 } from '../../../../common/cloudAgentTypes.js';
-import type { CloudChangesState, CloudGitHubPick, CloudModelPick, CloudPullRequestState, CloudSessionSource } from '../../../cloudAgentServiceInterface.js';
+import type { CloudGitHubPick, CloudModelPick, CloudPullRequestState, CloudSessionSource } from '../../../cloudAgentServiceInterface.js';
 import type { DivisionProjectConfig } from '../../../divisionProjectService.js';
 import type { CloudDocument, CloudDocumentKind } from '../../../cloudDocumentFileSystem.js';
 import { ORCHESTRA_CHAT_SHOW_LOGIN_COMMAND_ID, ORCHESTRA_OPEN_DIVISION_PROJECTS_ACTION_ID } from '../../../actionIDs.js';
@@ -145,17 +145,18 @@ import { ORCHESTRA_AGENT_STOP_ACTION_ID, ORCHESTRA_UI_TOGGLE_CODE_VIEW_ACTION_ID
 import type { AgentEnv } from '../../../orchestraUiModeTypes.js';
 import { WorkflowDiagram, WorkflowReview } from '../workflow-tsx/WorkflowReview.js';
 import { normalizeWorkflow } from '../../../../common/divisionWorkflow.js';
-import { scopedCss } from '../util/scopedCss.js';
 import { SidebarChat, OrchestraUpdateBanner } from '../sidebar-tsx/SidebarChat.js';
 import { LoginScreen } from '../void-login-tsx/LoginScreen.js';
-import { C, COLUMN_MAX_WIDTH, DiffView, EnvBadge, EnvIcon, EnvSwitch, HEADER_HEIGHT, NewThreadHero, SHARED_CSS, Spinner, buttonStyle, ellipsis, newThreadColumnStyle, newThreadPageStyle, tint, useRelativeTime } from './shared.js';
-import { LocalChangesPanel, LocalThreadHeader, useCurrentLocalThread, useLocalThreadRows } from './LocalThreads.js';
+import { C, COLUMN_MAX_WIDTH, DiffView, EnvBadge, EnvIcon, EnvSwitch, HEADER_HEIGHT, NewThreadHero, SHARED_CSS, Spinner, buttonStyle, ellipsis, newThreadColumnStyle, newThreadPageStyle, tint, useRelativeTime, workspaceCss } from './shared.js';
+import { LocalChangesPanel, LocalThreadHeader, useCurrentLocalThread, useLocalChangedFileCount, useLocalThreadRows } from './LocalThreads.js';
 import type { LocalThreadRow } from './LocalThreads.js';
 
 /** Orchestra の設定画面。voidSettingsPane.ts の VOID_OPEN_SETTINGS_ACTION_ID と同じ (あちらは React の出力を読み込む側なので、ここからは読み込まず文字列で持つ) */
 const VOID_OPEN_SETTINGS_COMMAND_ID = 'workbench.action.openVoidSettings';
 /** ログインを始める。sidebarActions.ts の 'orchestra.chat.logIn' と同じ (この画面を前に出して、下の LoginScreen を開く) */
 const ORCHESTRA_CHAT_LOG_IN_COMMAND_ID = 'orchestra.chat.logIn';
+/** アカウントのメニュー (ログアウトなど)。sidebarActions.ts が登録している */
+const ORCHESTRA_CHAT_ACCOUNT_COMMAND_ID = 'orchestra.chat.account';
 
 // ---------------------------------------------------------------------------
 // 見た目の共通部品
@@ -180,9 +181,6 @@ const PANEL_CSS = `
 .oca-chip[data-warn="true"] { color: ${C.warning}; }
 .oca-chip:disabled { cursor: default; }
 .oca-textarea::placeholder, .oca-input::placeholder { color: ${C.fgMuted}; }
-.oca-example { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; min-width: 0; padding: 6px 8px; border: none; border-radius: 8px; background: transparent; color: ${C.fgMuted}; font-size: 12.5px; font-family: inherit; text-align: left; cursor: pointer; }
-.oca-example:hover { background: ${C.hover}; color: ${C.fg}; }
-.oca-example:focus-visible { outline: none; box-shadow: inset 0 0 0 1px ${C.focus}; }
 .oca-tool { border-radius: 6px; }
 .oca-tool:hover { background: ${C.hover}; }
 .oca-option { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; padding: 6px 8px; border: none; border-radius: 5px; background: transparent; color: ${C.fg}; font-size: 12px; font-family: inherit; cursor: pointer; text-align: left; }
@@ -263,7 +261,7 @@ const sessionRepoLabel = (s: CloudSession): string | null => {
 	return null;
 };
 
-/** 一覧やヘッダーに出す「どこで作業しているか」: リポジトリ / フォルダ名 / 空のフォルダ */
+/** 会話のヘッダーに出す「どこで作業しているか」: リポジトリ / フォルダ名 / 空のフォルダ */
 const SessionSource = ({ session, size = 11 }: { session: CloudSession; size?: number }) => {
 	const { t } = useTranslation();
 	const repo = sessionRepoLabel(session);
@@ -300,18 +298,6 @@ const useProjectLabel = () => {
 		if (!id) return null;
 		return projects.find(p => p.projectId === id)?.name || `#${id.slice(0, 8)}`;
 	}, [projects]);
-};
-
-/** エージェントの Division プロジェクト (一覧の行・ヘッダー) */
-const ProjectTag = ({ label, size = 10 }: { label: string | null; size?: number }) => {
-	const { t } = useTranslation();
-	if (!label) return null;
-	return (
-		<span title={`${t('cloudAgents.project.label')}: ${label}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', minWidth: 0, flexShrink: 1 }}>
-			<Layers size={size} style={{ flexShrink: 0 }} />
-			<span style={ellipsis}>{label}</span>
-		</span>
-	);
 };
 
 // --- モデル (IDE のチャットのモデル選択と同じ一覧) と Division Project ---
@@ -481,7 +467,7 @@ const useDismiss = (open: boolean, refs: React.RefObject<HTMLElement | null>[], 
 
 
 // ---------------------------------------------------------------------------
-// 新しいエージェント: GitHub のリポジトリを選ぶ部品 (入力欄の「作業する場所」のポップオーバーの中に出す)
+// 新しいスレッド (クラウド): GitHub のリポジトリを選ぶ部品 (入力欄の「作業する場所」のポップオーバーの中に出す)
 //
 //   GitHubConnectBox    … 未連携のときの「GitHub と連携」と、ブラウザで許可してもらうあいだの待ち表示
 //   GitHubAccountChip   … 連携中のアカウント (アバター + @login) と「解除」
@@ -941,14 +927,17 @@ const ComposerBox = ({ value, onChange, onSubmit, placeholder, disabled, textare
 		if (textareaRef) textareaRef.current = el;
 	};
 
-	// 中身に合わせて高さを伸ばす (上限を超えたらスクロール)
+	// 中身に合わせて高さを伸ばす (上限を超えたらスクロール)。
+	// 1px 足すのは、ローカルの入力欄 (inputs.tsx の VoidInputBox2) がそうしているため
+	// (足さないと、実行環境を切り替えたときに入力欄の高さが 1px 変わり、下のものが動く)。
+	// 画面が隠れている間は測れない (scrollHeight が 0) ので最小の高さに任せ、エージェントの画面が前面に戻ったときに測り直す
+	const { agentViewVisible } = useAgentWorkspaceState();
 	useLayoutEffect(() => {
 		const el = localRef.current;
 		if (!el) return;
 		el.style.height = 'auto';
-		// 画面が隠れている間は測れない (scrollHeight が 0)。そのときは最小の高さに任せる
-		if (el.scrollHeight > 0) el.style.height = `${Math.min(el.scrollHeight, COMPOSER_MAX_HEIGHT)}px`;
-	}, [value, minHeight]);
+		if (el.scrollHeight > 0) el.style.height = `${Math.min(el.scrollHeight + 1, COMPOSER_MAX_HEIGHT)}px`;
+	}, [value, minHeight, agentViewVisible]);
 
 	return (
 		<div style={{ minWidth: 0 }}>
@@ -1853,7 +1842,8 @@ const SidebarRow = ({ selected, title, onClick, children }: {
 /**
  * スレッドの 1 行。クラウドでもローカルでも同じ形: [状態] [見出し] [変更量 (クラウド)] [実行環境] [時刻]。
  * ホバーしている間は、時刻の場所に操作 (止める・アーカイブ / 削除) を出す。
- * 一覧はクラウドの状態が変わるたびに描き直されるので、行は文字列と変わらない関数だけを受け取って memo にする。
+ * 一覧はクラウドの状態が変わるたびに描き直されるので、行は memo にする
+ * (受け取るのは、行が変わらなければ同じままの値だけ: 文字列・変更の配列・作り直さない関数)。
  */
 const ThreadRow = React.memo(({ kind, id, title, tooltip, mark, markTitle, selected, time, changes, onSelect, onStop, onRemove }: {
 	kind: AgentEnv;
@@ -1892,6 +1882,7 @@ const ThreadRow = React.memo(({ kind, id, title, tooltip, mark, markTitle, selec
 		</SidebarRow>
 	);
 });
+ThreadRow.displayName = 'ThreadRow';
 
 type ThreadItem =
 	| { kind: 'cloud'; id: string; time: number; session: CloudSession }
@@ -2136,22 +2127,28 @@ const ThreadSidebar = ({ width, onNew, onSelectCloud, onSelectLocal, onOpenInbox
 						</button>
 					</div>
 				) : null}
-				<div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 8px 8px 14px', minWidth: 0 }}>
-					<span style={{ width: '20px', height: '20px', borderRadius: '50%', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: C.hover, color: C.fg, fontSize: '10px', fontWeight: 700 }}>
-						{(email || 'O').slice(0, 1).toUpperCase()}
-					</span>
-					<span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-						<span title={email || undefined} style={{ maxWidth: '100%', fontSize: '11.5px', color: C.fg, ...ellipsis }}>{loggedIn ? (email || 'Orchestra') : t('workspace.loggedOut')}</span>
-						{loggedIn ? (
-							<span style={{ maxWidth: '100%', fontSize: '10px', color: C.fgMuted, ...ellipsis }}>
-								{totalCost !== null ? t('cloudAgents.cost.total').replace('{cost}', formatCloudCostUsd(totalCost)) : t('cloudAgents.sidebar.account')}
+				<div style={{ display: 'flex', alignItems: 'center', gap: '4px', padding: '6px 8px 6px 8px', minWidth: 0 }}>
+					{/* アカウント: ログイン中は押すとアカウントのメニュー (ログアウトなど)、ログイン前はログイン画面 */}
+					<button
+						type='button'
+						className='oca-row'
+						title={loggedIn ? `${email || 'Orchestra'} — ${t('workspace.account')}` : t('workspace.logIn')}
+						onClick={() => { void commandService.executeCommand(loggedIn ? ORCHESTRA_CHAT_ACCOUNT_COMMAND_ID : ORCHESTRA_CHAT_LOG_IN_COMMAND_ID); }}
+						style={{
+							flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '8px', padding: '4px 6px', borderRadius: '6px',
+							border: 'none', background: 'transparent', color: 'inherit', fontFamily: 'inherit', textAlign: 'left', cursor: 'pointer',
+						}}
+					>
+						<span style={{ width: '20px', height: '20px', borderRadius: '50%', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: C.hover, color: C.fg, fontSize: '10px', fontWeight: 700 }}>
+							{(email || 'O').slice(0, 1).toUpperCase()}
+						</span>
+						<span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+							<span style={{ maxWidth: '100%', fontSize: '11.5px', color: C.fg, ...ellipsis }}>{loggedIn ? (email || 'Orchestra') : t('workspace.loggedOut')}</span>
+							<span style={{ maxWidth: '100%', fontSize: '10px', color: loggedIn ? C.fgMuted : C.accent, ...ellipsis }}>
+								{!loggedIn ? t('workspace.logIn') : totalCost !== null ? t('cloudAgents.cost.total').replace('{cost}', formatCloudCostUsd(totalCost)) : t('cloudAgents.sidebar.account')}
 							</span>
-						) : (
-							<button type='button' className='oca-link' style={{ fontSize: '10.5px' }} onClick={() => { void commandService.executeCommand(ORCHESTRA_CHAT_LOG_IN_COMMAND_ID); }}>
-								{t('workspace.logIn')}
-							</button>
-						)}
-					</span>
+						</span>
+					</button>
 					<button type='button' className='oca-iconbtn' title={t('workspace.codeView.hint')} aria-label={t('workspace.codeView')} onClick={() => { void commandService.executeCommand(ORCHESTRA_UI_TOGGLE_CODE_VIEW_ACTION_ID); }} style={{ width: '24px', height: '24px', flexShrink: 0 }}>
 						<CodeXml size={14} />
 					</button>
@@ -2254,7 +2251,10 @@ const PatchFileRows = ({ files }: { files: PatchFile[] }) => {
 	);
 };
 
-/** ツールの実行 1 件 (1 行。押すと出力が開く) */
+/**
+ * ツールの実行 1 件 (1 行。押すと出力が開く)。
+ * 会話の主役は発言なので、行の文字は弱い色・細い字にする。
+ */
 const ToolRow = ({ data }: { data: any }) => {
 	const { t } = useTranslation();
 	const [open, setOpen] = useState(false);
@@ -2276,7 +2276,7 @@ const ToolRow = ({ data }: { data: any }) => {
 			label = (
 				<span style={{ display: 'flex', alignItems: 'baseline', gap: '6px', minWidth: 0 }}>
 					<span style={{ color: C.fgMuted, flexShrink: 0 }}>{t('cloudAgents.tool.edit')}</span>
-					<span title={files.map(f => f.path).join('\n')} style={{ color: C.fg, fontWeight: 600, ...ellipsis }}>
+					<span title={files.map(f => f.path).join('\n')} style={{ color: C.fgMuted, fontWeight: 500, ...ellipsis }}>
 						{files.length === 1 ? basename(files[0].path) : t('cloudAgents.patch.files').replace('{n}', String(files.length))}
 					</span>
 					{added > 0 && <span style={{ color: C.success, fontSize: '11px', flexShrink: 0, fontFamily: C.monoFont }}>+{added}</span>}
@@ -2286,15 +2286,15 @@ const ToolRow = ({ data }: { data: any }) => {
 			break;
 		}
 		case 'command':
-			label = <span style={{ fontFamily: C.monoFont, fontSize: '11.5px', color: C.fg, ...ellipsis }}>{keyArg || name}</span>;
+			label = <span style={{ fontFamily: C.monoFont, fontSize: '11.5px', color: C.fgMuted, ...ellipsis }}>{keyArg || name}</span>;
 			break;
 		case 'read':
 		case 'edit':
 			label = (
 				<span style={{ display: 'flex', alignItems: 'baseline', gap: '6px', minWidth: 0 }}>
 					<span style={{ color: C.fgMuted, flexShrink: 0 }}>{t(kind === 'read' ? 'cloudAgents.tool.read' : 'cloudAgents.tool.edit')}</span>
-					<span title={keyArg} style={{ color: C.fg, fontWeight: kind === 'edit' ? 600 : 400, ...ellipsis }}>{keyArg ? basename(keyArg) : name}</span>
-					{keyArg && dirname(keyArg) && <span style={{ color: C.fgMuted, fontSize: '11px', ...ellipsis }}>{dirname(keyArg)}</span>}
+					<span title={keyArg} style={{ color: C.fgMuted, fontWeight: kind === 'edit' ? 500 : 400, ...ellipsis }}>{keyArg ? basename(keyArg) : name}</span>
+					{keyArg && dirname(keyArg) && <span style={{ color: C.fgFaint, fontSize: '11px', ...ellipsis }}>{dirname(keyArg)}</span>}
 				</span>
 			);
 			break;
@@ -2303,15 +2303,15 @@ const ToolRow = ({ data }: { data: any }) => {
 			label = (
 				<span style={{ display: 'flex', alignItems: 'baseline', gap: '6px', minWidth: 0 }}>
 					<span style={{ color: C.fgMuted, flexShrink: 0 }}>{t(kind === 'search' ? 'cloudAgents.tool.search' : 'cloudAgents.tool.list')}</span>
-					<span title={keyArg} style={{ color: C.fg, fontFamily: C.monoFont, fontSize: '11.5px', ...ellipsis }}>{keyArg || (kind === 'list' ? '.' : '')}</span>
+					<span title={keyArg} style={{ color: C.fgMuted, fontFamily: C.monoFont, fontSize: '11.5px', ...ellipsis }}>{keyArg || (kind === 'list' ? '.' : '')}</span>
 				</span>
 			);
 			break;
 		default:
 			label = (
 				<span style={{ display: 'flex', alignItems: 'baseline', gap: '6px', minWidth: 0 }}>
-					<span style={{ color: C.fg, flexShrink: 0 }}>{name}</span>
-					<span title={keyArg} style={{ color: C.fgMuted, fontFamily: C.monoFont, fontSize: '11px', ...ellipsis }}>{keyArg}</span>
+					<span style={{ color: C.fgMuted, fontWeight: 500, flexShrink: 0 }}>{name}</span>
+					<span title={keyArg} style={{ color: C.fgFaint, fontFamily: C.monoFont, fontSize: '11px', ...ellipsis }}>{keyArg}</span>
 				</span>
 			);
 	}
@@ -2325,7 +2325,7 @@ const ToolRow = ({ data }: { data: any }) => {
 				aria-expanded={open}
 				style={{
 					display: 'flex', alignItems: 'center', gap: '7px', width: '100%', boxSizing: 'border-box',
-					padding: '3px 6px', border: 'none', background: 'transparent', color: C.fg,
+					padding: '3px 6px', border: 'none', background: 'transparent', color: C.fgMuted,
 					cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px', textAlign: 'left', minHeight: '24px',
 				}}
 			>
@@ -2413,32 +2413,35 @@ const ToolGroupRow = ({ events }: { events: CloudSessionEvent[] }) => {
 	);
 };
 
+/**
+ * 作業が終わったときの区切り。まとめは発言と同じ地の文で出し、その下に静かな 1 行を置く
+ * (完了・ラウンド・変更したファイルの数と、変更があるときだけ「変更をレビュー」)。
+ */
 const CompletionCard = ({ data, onReview }: { data: any; onReview: () => void }) => {
 	const { t } = useTranslation();
 	const changed = typeof data?.changedFiles === 'number' ? data.changedFiles : 0;
+	const summary = typeof data?.summary === 'string' && data.summary.trim() ? data.summary : '';
+	const facts = [
+		t('cloudAgents.done.title'),
+		typeof data?.round === 'number' ? t('cloudAgents.goal.round').replace('{round}', String(data.round)) : '',
+		changed > 0 ? t('cloudAgents.filesChanged').replace('{count}', String(changed)) : t('cloudAgents.done.noChanges'),
+	].filter(Boolean).join(' · ');
 	return (
-		<div style={{ border: `1px solid ${C.border}`, borderRadius: '8px', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '8px', background: C.bgSide }}>
-			<div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', fontWeight: 600, color: C.success }}>
-				<CheckCircle2 size={14} />
-				{t('cloudAgents.done.title')}
-				{typeof data?.round === 'number' && <span style={{ fontWeight: 400, color: C.fgMuted }}>· {t('cloudAgents.goal.round').replace('{round}', String(data.round))}</span>}
-				<span style={{ fontWeight: 400, color: C.fgMuted }}>
-					· {changed > 0 ? t('cloudAgents.filesChanged').replace('{count}', String(changed)) : t('cloudAgents.done.noChanges')}
-				</span>
-			</div>
-			{typeof data?.summary === 'string' && data.summary.trim() && (
-				<div className='oca-md' style={{ fontSize: '13px', lineHeight: 1.6, color: C.fg }}>
-					<ChatMarkdownRender string={data.summary} chatMessageLocation={undefined} isApplyEnabled={false} isLinkDetectionEnabled={false} />
+		<div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+			{summary && (
+				<div className='oca-md' style={{ fontSize: '13.5px', lineHeight: 1.6, color: C.fg, padding: '0 2px', wordBreak: 'break-word' }}>
+					<ChatMarkdownRender string={summary} chatMessageLocation={undefined} isApplyEnabled={false} isLinkDetectionEnabled={false} />
 				</div>
 			)}
-			{changed > 0 && (
-				<div>
-					<button type='button' onClick={onReview} style={buttonStyle('primary')}>
-						<FileText size={12} />
+			<div style={{ display: 'flex', alignItems: 'center', gap: '7px', padding: '6px 10px', border: `1px solid ${C.border}`, borderRadius: '8px', fontSize: '12px', color: C.fgMuted, minWidth: 0 }}>
+				<CheckCircle2 size={13} style={{ flexShrink: 0 }} />
+				<span title={facts} style={{ flex: 1, minWidth: 0, ...ellipsis }}>{facts}</span>
+				{changed > 0 && (
+					<button type='button' className='oca-link' onClick={onReview} style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
 						{t('cloudAgents.done.review')}
 					</button>
-				</div>
-			)}
+				)}
+			</div>
 		</div>
 	);
 };
@@ -3605,6 +3608,9 @@ const ApprovalCard = ({ session }: { session: CloudSession }) => {
 	);
 };
 
+/** ユーザーメッセージの吹き出しの背景 (文字色を 7% 混ぜる。ローカルの会話と同じ) */
+const USER_BUBBLE_BG = 'color-mix(in srgb, var(--void-fg-1) 7%, transparent)';
+
 const EventView = ({ event, onReview, division, active, onContinueGoal, continueBusy, latestAgentPlan, onOpenDesign }: {
 	event: CloudSessionEvent;
 	/** デザインを Design モードで開く */
@@ -3626,11 +3632,11 @@ const EventView = ({ event, onReview, division, active, onContinueGoal, continue
 		case 'user':
 			return (
 				<div style={{
-					// Claude のように右寄せの小さな吹き出し
-					alignSelf: 'flex-end', maxWidth: '88%', marginTop: '6px',
-					padding: '5px 10px', borderRadius: '12px',
-					background: C.bgInput, color: C.fgInput, border: `1px solid ${C.borderInput}`,
-					fontSize: '13px', lineHeight: 1.5, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
+					// 右寄せの、枠のない吹き出し (ローカルの会話のユーザーメッセージと同じ寸法と色)
+					alignSelf: 'flex-end', maxWidth: '85%', marginTop: '6px',
+					padding: '8px 14px', borderRadius: '16px',
+					background: USER_BUBBLE_BG, color: C.fg,
+					fontSize: '13.5px', lineHeight: 1.6, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
 				}}>
 					{String(data.text ?? '')}
 				</div>
@@ -3641,7 +3647,7 @@ const EventView = ({ event, onReview, division, active, onContinueGoal, continue
 			// Division Project モードでは、どのロールの発言かを小さなチップで横に出す (目標ループのレビュアーも)
 			const role = typeof data.role === 'string' && data.role ? data.role : data.phase === 'review' ? 'reviewer' : '';
 			return (
-				<div className='oca-md' style={{ fontSize: '13px', lineHeight: 1.55, color: C.fg, padding: '0 2px' }}>
+				<div className='oca-md' style={{ fontSize: '13.5px', lineHeight: 1.6, color: C.fg, padding: '0 2px' }}>
 					{role && (
 						<span style={{ float: 'left', margin: '2px 7px 0 0', display: 'inline-flex' }}>
 							<RoleChip role={role} name={division?.roleNames.get(role) || (data.phase === 'review' ? t('cloudAgents.goal.reviewer') : role)} />
@@ -3668,7 +3674,7 @@ const EventView = ({ event, onReview, division, active, onContinueGoal, continue
 			if (!workflow) return null;
 			return (
 				<div style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '0 6px' }}>
-					<div style={{ fontSize: '12px', color: C.fgMuted }}>🗺️ Leader のワークフロー案{data.leaderModel ? ` (${String(data.leaderModel)})` : ''}</div>
+					<div style={{ fontSize: '12px', color: C.fgMuted }}>Leader のワークフロー案{data.leaderModel ? ` (${String(data.leaderModel)})` : ''}</div>
 					<WorkflowDiagram workflow={workflow} roleNames={division ? Object.fromEntries(division.roleNames) : undefined} />
 				</div>
 			);
@@ -3677,8 +3683,8 @@ const EventView = ({ event, onReview, division, active, onContinueGoal, continue
 			return (
 				<div style={{ fontSize: '11.5px', color: C.fgMuted, padding: '0 6px', whiteSpace: 'pre-wrap' }}>
 					{data.status === 'approved'
-						? `✅ ワークフローを承認しました${data.edited ? ' (図で編集)' : ''}`
-						: `↩️ ワークフローを差し戻しました: ${String(data.feedback ?? '')}`}
+						? `ワークフローを承認しました${data.edited ? ' (図で編集)' : ''}`
+						: `ワークフローを差し戻しました: ${String(data.feedback ?? '')}`}
 				</div>
 			);
 		case 'tool': {
@@ -3859,9 +3865,10 @@ const Stream = ({ session, events, onReview, footer }: {
 					const shown = stickToBottom.current || bottom;
 					if (shown !== atBottom) setAtBottom(shown);
 				}}
-				style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}
+				// 余白と列の幅はローカルの会話と同じ (実行環境を切り替えても、文字の左右の端が動かない)
+				style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '12px 20px 8px', boxSizing: 'border-box' }}
 			>
-				<div ref={contentRef} style={{ maxWidth: '860px', margin: '0 auto', padding: '10px 12px 6px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
+				<div ref={contentRef} style={{ ...conversationColumnStyle, display: 'flex', flexDirection: 'column', gap: '5px' }}>
 					{events === undefined ? (
 						<div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: C.fgMuted }}><Spinner /> {t('cloudAgents.transcript.loading')}</div>
 					) : events.length === 0 ? (
@@ -3948,6 +3955,14 @@ const FollowUpComposer = ({ session, value, setValue }: { session: CloudSession;
 	const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 	const composerDisabled = !state.isLoggedIn || awaitingApproval;
 
+	// 「入力欄にフォーカスして」(実行環境のスイッチ・Ctrl+L など) には、会話の下の入力欄も応える。番号は「新しいスレッド」の入力欄と共有する
+	useEffect(() => {
+		if (state.focusFormRequest > lastHandledFocusRequest) {
+			lastHandledFocusRequest = state.focusFormRequest;
+			textareaRef.current?.focus();
+		}
+	}, [state.focusFormRequest]);
+
 	const send = async () => {
 		if (!canSend) return;
 		// /compact はエージェントへの指示ではなく、ここまでの会話の要約の依頼 (Codex と同じ)
@@ -3965,36 +3980,43 @@ const FollowUpComposer = ({ session, value, setValue }: { session: CloudSession;
 		if (ok) setValue('');
 	};
 
+	// 止まっているセッションに送ると作業が再開する。箱の下に常に出しておくほどではないので、送信ボタンのツールチップで伝える
+	const sendTitle = !active && !awaitingApproval && state.isLoggedIn
+		? `${t('cloudAgents.followup.send')}\n${t('cloudAgents.followup.restartHint')}`
+		: t('cloudAgents.followup.send');
+
 	return (
-		<ComposerBox
-			value={value}
-			onChange={setValue}
-			onSubmit={() => { void send(); }}
-			disabled={composerDisabled}
-			textareaRef={textareaRef}
-			placeholder={!state.isLoggedIn ? t('cloudAgents.followup.loginRequired') : awaitingApproval ? t('cloudAgents.approval.composerHint') : t('cloudAgents.followup.placeholder')}
-			toolbar={
-				<span title={modelLabel} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: C.fgMuted, padding: '0 6px', minWidth: 0 }}>
-					<ModelIcon division={isDivisionProjectSession(session)} size={11} />
-					<span style={ellipsis}>{modelLabel}</span>
-				</span>
-			}
-			actions={
-				<>
-					{(active || awaitingApproval) && <StopButton title={t('cloudAgents.composer.stop')} onClick={() => { void cloudAgentService.stop(session.id); }} />}
-					<ComposerVoiceButton ownerKey={`followup:${session.id}`} disabled={composerDisabled} onTranscript={text => appendVoiceToComposer(textareaRef, value, setValue, text)} />
-					{goalPaused && (
-						<button type='button' disabled={!state.isLoggedIn || sending} title={t('cloudAgents.goal.continueHint')} onClick={() => { void continueGoal(); }} style={buttonStyle('secondary', !state.isLoggedIn || sending)}>
-							<Repeat size={12} />
-							{t('cloudAgents.goal.continue')}
-						</button>
-					)}
-					{(!active || value.trim()) && <SendButton disabled={!canSend} busy={sending} title={t('cloudAgents.followup.send')} onClick={() => { void send(); }} />}
-				</>
-			}
-			hintLeft={t('cloudAgents.composer.hintSend')}
-			hintRight={!active && !awaitingApproval && state.isLoggedIn ? t('cloudAgents.followup.restartHint') : undefined}
-		/>
+		<div style={composerWrapperStyle}>
+			<div style={conversationColumnStyle}>
+				<ComposerBox
+					value={value}
+					onChange={setValue}
+					onSubmit={() => { void send(); }}
+					disabled={composerDisabled}
+					textareaRef={textareaRef}
+					placeholder={!state.isLoggedIn ? t('cloudAgents.followup.loginRequired') : awaitingApproval ? t('cloudAgents.approval.composerHint') : t('cloudAgents.followup.placeholder')}
+					toolbar={
+						<span title={modelLabel} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: C.fgMuted, padding: '0 6px', minWidth: 0 }}>
+							<ModelIcon division={isDivisionProjectSession(session)} size={11} />
+							<span style={ellipsis}>{modelLabel}</span>
+						</span>
+					}
+					actions={
+						<>
+							{(active || awaitingApproval) && <StopButton title={t('cloudAgents.composer.stop')} onClick={() => { void cloudAgentService.stop(session.id); }} />}
+							<ComposerVoiceButton ownerKey={`followup:${session.id}`} disabled={composerDisabled} onTranscript={text => appendVoiceToComposer(textareaRef, value, setValue, text)} />
+							{goalPaused && (
+								<button type='button' disabled={!state.isLoggedIn || sending} title={t('cloudAgents.goal.continueHint')} onClick={() => { void continueGoal(); }} style={buttonStyle('secondary', !state.isLoggedIn || sending)}>
+									<Repeat size={12} />
+									{t('cloudAgents.goal.continue')}
+								</button>
+							)}
+							{(!active || value.trim()) && <SendButton disabled={!canSend} busy={sending} title={sendTitle} onClick={() => { void send(); }} />}
+						</>
+					}
+				/>
+			</div>
+		</div>
 	);
 };
 
@@ -4157,7 +4179,8 @@ const Conversation = ({ session, leftSlot, reviewOpen, onToggleReview, onReview,
 
 	return (
 		<div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-			<div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0 10px 0 14px', height: '44px', flexShrink: 0, borderBottom: `1px solid ${C.border}`, minWidth: 0 }}>
+			{/* ヘッダーの寸法と並びは、ローカルのスレッドのヘッダー (LocalThreads.tsx の LocalThreadHeader) と同じ */}
+			<div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0 10px 0 16px', height: `${HEADER_HEIGHT}px`, flexShrink: 0, borderBottom: `1px solid ${C.border}`, minWidth: 0 }}>
 				{leftSlot}
 				<div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '1px' }}>
 					<div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
@@ -4169,6 +4192,7 @@ const Conversation = ({ session, leftSlot, reviewOpen, onToggleReview, onReview,
 						<StatusPill status={session.status} />
 					</div>
 					<div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '11px', color: C.fgMuted, minWidth: 0 }}>
+						<EnvBadge env='cloud' />
 						<span style={{ display: 'flex', minWidth: 0, flexShrink: 1 }}><SessionSource session={session} size={10} /></span>
 						<CostTag costUsd={session.costUsd} withIcon />
 						{session.workspaceInfo && session.workspaceInfo.skipped > 0 && !sessionRepoLabel(session) && (
@@ -4179,9 +4203,9 @@ const Conversation = ({ session, leftSlot, reviewOpen, onToggleReview, onReview,
 					</div>
 				</div>
 				{active && (
-					<button type='button' className='oca-iconbtn' title={t('cloudAgents.detail.stop')} onClick={() => { void cloudAgentService.stop(session.id); }} style={{ padding: '4px 8px', fontSize: '11.5px', color: C.error, flexShrink: 0 }}>
+					<button type='button' className='oca-iconbtn' title={t('workspace.stop')} onClick={() => { void cloudAgentService.stop(session.id); }} style={{ padding: '4px 8px', fontSize: '11.5px', color: C.error, flexShrink: 0 }}>
 						<Square size={11} />
-						{t('cloudAgents.detail.stop')}
+						{t('workspace.stop')}
 					</button>
 				)}
 				<DocumentsMenu session={session} />
@@ -4193,8 +4217,8 @@ const Conversation = ({ session, leftSlot, reviewOpen, onToggleReview, onReview,
 					type='button'
 					className='oca-iconbtn'
 					data-active={reviewOpen}
-					title={t('cloudAgents.header.toggleReview')}
-					aria-label={t('cloudAgents.header.toggleReview')}
+					title={t('workspace.changes.toggle')}
+					aria-label={t('workspace.changes.toggle')}
 					aria-pressed={reviewOpen}
 					onClick={onToggleReview}
 					style={{ height: '28px', padding: '0 7px', flexShrink: 0, fontSize: '11px' }}
@@ -4264,7 +4288,7 @@ const ReviewPanel = ({ session, onClose, style }: { session: CloudSession; onClo
 
 	return (
 		<div style={{ display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, background: C.bgSide, borderLeft: `1px solid ${C.border}`, ...style }}>
-			<div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0 8px 0 14px', height: '44px', flexShrink: 0, borderBottom: `1px solid ${C.border}` }}>
+			<div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0 10px 0 16px', height: `${HEADER_HEIGHT}px`, flexShrink: 0, borderBottom: `1px solid ${C.border}` }}>
 				<span style={{ fontSize: '13px', fontWeight: 600, color: C.fg }}>{t('cloudAgents.review.title')}</span>
 				{list.length > 0 && (
 					<span style={{ fontSize: '11px', color: C.fgMuted, display: 'inline-flex', gap: '6px', fontFamily: C.monoFont }}>
@@ -4341,7 +4365,11 @@ const ReviewPanel = ({ session, onClose, style }: { session: CloudSession; onClo
 									className='oca-row'
 									data-selected={c.path === currentPath}
 									onClick={() => setSelectedPath(c.path)}
-									onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedPath(c.path); } }}
+									onKeyDown={e => {
+										// 行の中のボタン (取り込む) で押した Enter は、そのボタンのもの
+										if (e.target !== e.currentTarget) return;
+										if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedPath(c.path); }
+									}}
 									title={c.oldPath ? `${c.oldPath} → ${c.path}` : c.path}
 									style={{ display: 'flex', alignItems: 'center', gap: '7px', padding: '3px 10px 3px 12px', fontSize: '12px', minWidth: 0 }}
 								>
@@ -4406,27 +4434,45 @@ const ReviewPanel = ({ session, onClose, style }: { session: CloudSession; onClo
 // ログイン前・エラー
 // ---------------------------------------------------------------------------
 
-/** Orchestra の設定画面 (ログインボタンがある)。voidSettingsPane.ts の VOID_OPEN_SETTINGS_ACTION_ID と同じ */
-const VOID_OPEN_SETTINGS_COMMAND_ID = 'workbench.action.openVoidSettings';
-
-const LoginPrompt = () => {
+/**
+ * ログインしていないときに、クラウドの中央に出す案内。ローカルはログインしなくても使えるので、隠すのはクラウドの中央だけ。
+ * 「新しいスレッド」の画面と同じ枠・同じ見出しで、入力欄の場所に同じ大きさの箱を置く
+ * (実行環境のスイッチも入力欄のときと同じ位置にあるので、そのままローカルへ戻れる)。
+ */
+const LoginPrompt = ({ leftSlot }: { leftSlot?: React.ReactNode }) => {
 	const { t } = useTranslation();
 	const accessor = useAccessor();
 	const commandService = accessor.get('ICommandService');
-	// クラウドエージェントモードではチャット (ログイン画面がある) を隠しているので、設定画面のログインへ
-	const uiMode = useOrchestraUiMode();
+	// 「入力欄にフォーカスして」(起動した直後・実行環境のスイッチなど) には、入力欄の代わりにログインのボタンが応える (Enter でログインへ進める)
+	const { focusFormRequest } = useCloudAgentState();
+	const loginButtonRef = useRef<HTMLButtonElement | null>(null);
+	useEffect(() => {
+		if (focusFormRequest > lastHandledFocusRequest) {
+			lastHandledFocusRequest = focusFormRequest;
+			loginButtonRef.current?.focus();
+		}
+	}, [focusFormRequest]);
 	return (
-		<div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '32px' }}>
-			<div style={{ maxWidth: '460px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', textAlign: 'center' }}>
-				<Cloud size={36} style={{ color: C.fgMuted }} />
-				<div style={{ fontSize: '16px', fontWeight: 600, color: C.fg }}>{t('cloudAgents.login.title')}</div>
-				<div style={{ fontSize: '13px', lineHeight: 1.6, color: C.fgMuted }}>{t('cloudAgents.login.hint')}</div>
-				<button type='button' onClick={() => { void commandService.executeCommand(uiMode === 'cloud' ? VOID_OPEN_SETTINGS_COMMAND_ID : 'orchestra.chat.logIn'); }} style={buttonStyle('primary')}>
-					<LogIn size={12} />
-					{t('cloudAgents.login.button')}
-				</button>
-				{/* カンバンなどはログインしなくても使える */}
-				<div style={{ marginTop: '12px' }}><WorkspaceNav compact /></div>
+		<div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+			{leftSlot ? <ListToggleBar>{leftSlot}</ListToggleBar> : null}
+			<div style={newThreadPageStyle}>
+				<div style={newThreadColumnStyle}>
+					<NewThreadHero />
+					<div className='oca-composer-shell' style={{ display: 'flex', flexDirection: 'column', padding: '10px 10px 8px' }}>
+						{/* 箱の大きさは入力欄と同じ (+1 は ComposerBox が高さに足している 1px) */}
+						<div style={{ minHeight: `${COMPOSER_MIN_HEIGHT_NEW + 1}px`, boxSizing: 'border-box', padding: '2px 4px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+							<div style={{ fontSize: '13.5px', lineHeight: 1.55, fontWeight: 600, color: C.fg }}>{t('cloudAgents.login.title')}</div>
+							<div style={{ fontSize: '12.5px', lineHeight: 1.55, color: C.fgMuted }}>{t('cloudAgents.login.hint')}</div>
+						</div>
+						<div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '8px', paddingTop: '4px', minWidth: 0 }}>
+							<EnvSwitch />
+							<button ref={loginButtonRef} type='button' onClick={() => { void commandService.executeCommand(ORCHESTRA_CHAT_LOG_IN_COMMAND_ID); }} style={{ ...buttonStyle('secondary'), height: '28px', boxSizing: 'border-box' }}>
+								<LogIn size={12} />
+								{t('workspace.logIn')}
+							</button>
+						</div>
+					</div>
+				</div>
 			</div>
 		</div>
 	);
@@ -4466,29 +4512,67 @@ const COMPACT_WIDTH = 700;
 const SIDEBAR_WIDTH = 260;
 const REVIEW_WIDTH = 360;
 
+/** ローカルの入力欄の下段の先頭に置くスイッチ (描き直しのたびに作り直さないよう、1 つを使い回す) */
+const LOCAL_COMPOSER_LEAD = <EnvSwitch />;
+
 const CloudAgentsPanelInner = ({ width }: { width: number }) => {
 	const { t } = useTranslation();
 	const accessor = useAccessor();
 	const cloudAgentService = accessor.get('ICloudAgentService');
+	const chatThreadService = accessor.get('IChatThreadService');
+	const agentWorkspaceService = accessor.get('IAgentWorkspaceService');
 	const state = useCloudAgentState();
+	const { env, focusRequest } = useAgentWorkspaceState();
+	const currentLocal = useCurrentLocalThread();
 	const selected = useMemo(() => state.sessions.find(s => s.id === state.selectedId) ?? null, [state.sessions, state.selectedId]);
 
 	const narrow = width > 0 && width < NARROW_WIDTH;
 	const compact = width > 0 && width < COMPACT_WIDTH;
 
-	const [reviewOpen, setReviewOpen] = useState(true);
+	// 右の変更パネル。クラウドとローカルで 1 つだけ持つ:
+	// - null: おまかせ。広い画面で、手前のスレッドに変更があるときだけ開く (変更が無いのに空のパネルを出さない)
+	// - { open: true, forKey }: そのスレッドで自分で開いた。ほかのスレッドへ移ると、おまかせに戻る
+	// - { open: false }: 自分で閉じた。開き直すまで、どのスレッドでも閉じたまま (件数はヘッダーのボタンに出る)
+	const [reviewChoice, setReviewChoice] = useState<{ open: true; forKey: string } | { open: false } | null>(null);
+	const localChangedCount = useLocalChangedFileCount();
+	const frontKey = env === 'cloud' ? `cloud:${state.selectedId ?? ''}` : `local:${currentLocal.id}`;
+	const frontHasChanges = env === 'cloud'
+		? !!selected && (selected.changedFiles > 0 || !!state.changesById[selected.id]?.changes?.length)
+		: currentLocal.hasMessages && localChangedCount > 0;
+	const autoReviewOpen = !narrow && frontHasChanges;
+	const reviewOpen = reviewChoice === null ? autoReviewOpen
+		: reviewChoice.open ? (reviewChoice.forKey === frontKey || autoReviewOpen)
+			: false;
+	const reviewOpenRef = useRef(reviewOpen);
+	reviewOpenRef.current = reviewOpen;
+	const frontKeyRef = useRef(frontKey);
+	frontKeyRef.current = frontKey;
+	const narrowRef = useRef(narrow);
+	narrowRef.current = narrow;
+
 	const [listOpen, setListOpen] = useState(false);
-	// 幅のしきい値をまたいだときだけ、右パネルの既定 (広ければ開く / 狭ければ閉じる) に戻す
+	// 幅のしきい値をまたいだら、右パネルはおまかせに戻す (狭くなったら閉じ、広くなったら変更があれば開く)
 	const prevNarrow = useRef(narrow);
 	useEffect(() => {
 		if (prevNarrow.current !== narrow) {
 			prevNarrow.current = narrow;
-			setReviewOpen(!narrow);
+			setReviewChoice(null);
 		}
 	}, [narrow]);
 	useEffect(() => { if (!compact) setListOpen(false); }, [compact]);
 
-	// 下書き: 新しいエージェントの入力欄と、エージェントごとの追加の指示 (切り替えても消えないように)
+	// ログイン画面はこの画面の上に重ねて出す (クラウドでもローカルでも同じもの)。
+	// ワークベンチの「ログイン」(orchestra.chat.logIn) は、このコマンドが登録されていればそれを呼び、無ければ設定画面を開く
+	const [loginOpen, setLoginOpen] = useState(false);
+	useEffect(() => {
+		const registration = CommandsRegistry.registerCommand(ORCHESTRA_CHAT_SHOW_LOGIN_COMMAND_ID, () => setLoginOpen(true));
+		return () => registration.dispose();
+	}, []);
+	// LoginScreen は onClose が変わるたびに監視を張り直すので、同じ関数を渡し続ける
+	const closeLogin = useCallback(() => setLoginOpen(false), []);
+
+	// 下書き: クラウドの新しいスレッドの入力欄と、クラウドのスレッドごとの追加の指示 (切り替えても消えないように)。
+	// ローカルの入力欄の中身は SidebarChat が持つ
 	const [draft, setDraftState] = useState<NewAgentDraft>(() => ({
 		prompt: '',
 		count: 1,
@@ -4502,7 +4586,7 @@ const CloudAgentsPanelInner = ({ width }: { width: number }) => {
 	const setDraft = useCallback((patch: Partial<NewAgentDraft>) => setDraftState(prev => ({ ...prev, ...patch })), []);
 	const [followDrafts, setFollowDrafts] = useState<Record<string, string>>({});
 
-	// 実行中 → 終わった を見て、変更を読み直す。選んでいるエージェントが変更付きで終わったら右パネルを開く
+	// 実行中 → 終わった を見て、変更を読み直す。手前のクラウドのスレッドが変更付きで終わったら右パネルを開く
 	const prevStatuses = useRef<Record<string, CloudSessionStatus>>({});
 	useEffect(() => {
 		const next: Record<string, CloudSessionStatus> = {};
@@ -4511,7 +4595,9 @@ const CloudAgentsPanelInner = ({ width }: { width: number }) => {
 			next[s.id] = s.status;
 			if (!prev || !isCloudSessionActive(prev) || isCloudSessionActive(s.status)) continue;
 			if (s.id === state.selectedId && s.status === 'idle' && s.changedFiles > 0) {
-				setReviewOpen(true);
+				// 自分で閉じていても、開き直す (新しい変更が届いたので)。狭い画面ではおまかせだと開かないので、このスレッドに限って開く。
+				// パネルの開閉はローカルと共有しているので、ローカルの会話を見ている間は触らない
+				if (agentWorkspaceService.state.env === 'cloud') setReviewChoice(narrowRef.current ? { open: true, forKey: `cloud:${s.id}` } : null);
 				void cloudAgentService.loadChanges(s.id);
 			} else if (state.changesById[s.id]?.changes) {
 				void cloudAgentService.loadChanges(s.id);
@@ -4521,74 +4607,207 @@ const CloudAgentsPanelInner = ({ width }: { width: number }) => {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [state.sessions]);
 
-	const newAgent = useCallback(() => {
-		cloudAgentService.select(null);
-		cloudAgentService.requestFocusForm();
-		setListOpen(false);
-	}, [cloudAgentService]);
+	// 手前に出ている入力欄 (新しいスレッドの画面でも、会話の下でも) にフォーカスする。クラウドとローカルで同じ動き。
+	// ローカルは SidebarChat 自身も入力欄にフォーカスする。ここからは、スレッドが替わった直後でもマウントを待てるサービス経由で重ねて頼む
+	const focusComposer = useCallback(() => {
+		const workspace = agentWorkspaceService.state;
+		if (!workspace.agentViewVisible) return;
+		if (workspace.env === 'local') void chatThreadService.focusCurrentChat();
+		// クラウドがログイン前なら入力欄は無いので、ログインのボタンが受ける (LoginPrompt)
+		else cloudAgentService.requestFocusForm();
+	}, [agentWorkspaceService, chatThreadService, cloudAgentService]);
 
-	const selectSession = useCallback((id: string) => {
+	// 「入力欄にフォーカスして」(実行環境のスイッチ・新しいスレッド・ワークベンチのコマンド) に応える
+	const handledFocusRequest = useRef(focusRequest);
+	useEffect(() => {
+		if (handledFocusRequest.current === focusRequest) return;
+		handledFocusRequest.current = focusRequest;
+		focusComposer();
+	}, [focusRequest, focusComposer]);
+
+	// 起動した直後: どこにもフォーカスが無ければ、入力欄にフォーカスする (開いてすぐ書き始められるように)。
+	// 初回の設定 (オンボーディング) が上に重なっているあいだは、その下の入力欄へは移さない (終わったときに移す)
+	const onboardingDone = useSettingsState().globalSettings.isOnboardingComplete;
+	const rootRef = useRef<HTMLDivElement | null>(null);
+	const didInitialFocus = useRef(false);
+	useEffect(() => {
+		if (didInitialFocus.current || !onboardingDone) return;
+		didInitialFocus.current = true;
+		const doc = rootRef.current?.ownerDocument;
+		if (!doc) return;
+		// 「どこにもフォーカスが無い」とみなすのは、body と、この画面に覆われて操作できない部品 (inert) の中。
+		// 起動直後はエディタにフォーカスが残っていることがあり、放っておくと少し後で外れて body になる
+		const active = doc.activeElement;
+		if (active && active !== doc.body && !active.closest('[inert]')) return;
+		focusComposer();
+	}, [onboardingDone, focusComposer]);
+
+	// 実行環境のスイッチ (タイトルバー・入力欄・ショートカット) で切り替えるとき:
+	// 「新しいスレッド」の画面から切り替えたら、切り替え先でも「新しいスレッド」の画面を出す
+	// (「これをクラウドで / ローカルで」と選び直しているので、前に開いていた別の会話へは飛ばさない。書きかけの文は下の処理が運ぶ)。
+	// 会話を開いているときは、切り替え先で最後に見ていたものをそのまま出す。一覧の行やコマンドで特定のスレッドを出すときは、ここを通らない
+	useEffect(() => {
+		const listener = agentWorkspaceService.onWillSwitchEnv(({ from, to }) => {
+			const cloud = cloudAgentService.state;
+			const localIsNew = chatThreadService.getCurrentThread().messages.length === 0;
+			const fromIsNew = from === 'cloud' ? cloud.isLoggedIn && cloud.selectedId === null : localIsNew;
+			if (!fromIsNew) return;
+			if (to === 'cloud') cloudAgentService.select(null);
+			else if (!localIsNew) chatThreadService.openNewThread();
+		});
+		return () => listener.dispose();
+	}, [agentWorkspaceService, cloudAgentService, chatThreadService]);
+
+	// 実行環境を切り替えたとき、どちらも「新しいスレッド」の画面なら、書きかけの文を持っていく
+	// (書いてから「やはりクラウドで」と切り替えても、書き直さずに済むように)。移す先に何か書いてあれば、どちらも触らない
+	const draftRef = useRef(draft);
+	draftRef.current = draft;
+	const prevEnv = useRef(env);
+	useEffect(() => {
+		if (prevEnv.current === env) return;
+		const from = prevEnv.current;
+		prevEnv.current = env;
+		// クラウドがログイン前 (入力欄が無い) か、どちらかで会話を開いているなら、移さない
+		if (!cloudAgentService.state.isLoggedIn || cloudAgentService.state.selectedId !== null) return;
+		const thread = chatThreadService.getCurrentThread();
+		if (thread.messages.length > 0) return;
+		let cancelled = false;
+		void (async () => {
+			const ui = await thread.state.mountedInfo?.whenMounted;
+			if (cancelled || !ui?.setInputText) return;
+			const localText = ui.textAreaRef.current?.value ?? '';
+			const cloudText = draftRef.current.prompt;
+			if (from === 'cloud' && cloudText.trim() && !localText.trim()) {
+				ui.setInputText(cloudText);
+				setDraft({ prompt: '' });
+			} else if (from === 'local' && localText.trim() && !cloudText.trim()) {
+				setDraft({ prompt: localText });
+				ui.setInputText('');
+			}
+		})();
+		return () => { cancelled = true; };
+	}, [env, cloudAgentService, chatThreadService, setDraft]);
+
+	// 新しいスレッド: 今の実行環境で始める
+	const newThread = useCallback(() => {
+		setListOpen(false);
+		if (agentWorkspaceService.state.env === 'cloud') {
+			cloudAgentService.select(null);
+			cloudAgentService.requestFocusForm();
+		} else {
+			chatThreadService.openNewThread();
+			// 画面を前に出し、入力欄にフォーカスする (上の focusRequest の処理が受ける)
+			agentWorkspaceService.reveal();
+		}
+	}, [agentWorkspaceService, cloudAgentService, chatThreadService]);
+
+	// 一覧の行を押した: そのスレッドを手前に出す。先にスレッドを選んでから実行環境を切り替える
+	// (実行環境が替わった時点でもう会話が開いているので、「新しいスレッド」の画面どうしのときだけ働く上の下書きの受け渡しは、決して働かない)
+	const selectCloud = useCallback((id: string) => {
 		cloudAgentService.select(id);
+		agentWorkspaceService.setEnv('cloud');
 		setListOpen(false);
-	}, [cloudAgentService]);
+	}, [agentWorkspaceService, cloudAgentService]);
 
+	const selectLocal = useCallback((id: string) => {
+		// ファイルは巻き戻さない (revertFiles は付けない)。会話を切り替えるだけ
+		chatThreadService.switchToThread(id);
+		agentWorkspaceService.setEnv('local');
+		setListOpen(false);
+	}, [agentWorkspaceService, chatThreadService]);
+
+	// 判断が必要な項目は、クラウドの「新しいスレッド」の画面にある
+	const openInbox = useCallback(() => {
+		cloudAgentService.select(null);
+		agentWorkspaceService.setEnv('cloud');
+		setListOpen(false);
+	}, [agentWorkspaceService, cloudAgentService]);
+
+	const toggleReview = useCallback(() => setReviewChoice(reviewOpenRef.current ? { open: false } : { open: true, forKey: frontKeyRef.current }), []);
+	const closeReview = useCallback(() => setReviewChoice({ open: false }), []);
 	const openReview = useCallback(() => {
-		setReviewOpen(true);
+		setReviewChoice({ open: true, forKey: frontKeyRef.current });
 		if (selected) void cloudAgentService.loadChanges(selected.id);
 	}, [cloudAgentService, selected]);
 
-	if (!state.isLoggedIn) {
-		return <LoginPrompt />;
-	}
-
 	const listToggle = compact ? (
-		<button type='button' className='oca-iconbtn' data-active={listOpen} title={t('cloudAgents.header.showList')} aria-label={t('cloudAgents.header.showList')} onClick={() => setListOpen(v => !v)} style={{ width: '28px', height: '28px', flexShrink: 0 }}>
+		<button type='button' className='oca-iconbtn' data-active={listOpen} title={t('workspace.showList')} aria-label={t('workspace.showList')} onClick={() => setListOpen(v => !v)} style={{ width: '28px', height: '28px', flexShrink: 0 }}>
 			<PanelLeft size={14} />
 		</button>
 	) : undefined;
 
 	const overlayStyle: React.CSSProperties = { position: 'absolute', top: 0, bottom: 0, zIndex: 25, boxShadow: `0 0 24px ${C.shadow}` };
+	// 右の変更パネルの置き方は、クラウドでもローカルでも同じ (狭ければ重ねる)
+	const sidePanelStyle: React.CSSProperties = narrow
+		? { ...overlayStyle, right: 0, width: `min(${REVIEW_WIDTH}px, 92%)` }
+		: { width: `${REVIEW_WIDTH}px`, flexShrink: 0 };
+	const sidebarProps = { onNew: newThread, onSelectCloud: selectCloud, onSelectLocal: selectLocal, onOpenInbox: openInbox };
 
 	return (
 		<div
+			ref={rootRef}
 			style={{ height: '100%', display: 'flex', flexDirection: 'column' }}
 			onKeyDown={e => {
-				// Ctrl / Cmd+N: 新しいエージェント (パネルにフォーカスがあるときだけ。VS Code の「新しいファイル」より先に拾う)
+				// Ctrl / Cmd+N: 新しいスレッド (この画面にフォーカスがあるときだけ。VS Code の「新しいファイル」より先に拾う)
 				if (isModKey(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'n') {
 					e.preventDefault();
 					e.stopPropagation();
-					newAgent();
+					newThread();
 				}
 			}}
 		>
 			<ErrorBanner />
 			<div style={{ flex: 1, minHeight: 0, display: 'flex', position: 'relative' }}>
-				{!compact && <AgentSidebar width={SIDEBAR_WIDTH} onNew={newAgent} onSelect={selectSession} />}
+				{!compact && <ThreadSidebar width={SIDEBAR_WIDTH} {...sidebarProps} />}
 				{compact && listOpen && (
 					<>
 						<div onClick={() => setListOpen(false)} style={{ position: 'absolute', inset: 0, zIndex: 24, background: tint('var(--void-bg-3)', 60) }} />
-						<AgentSidebar width={`min(${SIDEBAR_WIDTH}px, 85%)`} onNew={newAgent} onSelect={selectSession} style={{ ...overlayStyle, left: 0 }} />
+						<ThreadSidebar width={`min(${SIDEBAR_WIDTH}px, 85%)`} {...sidebarProps} style={{ ...overlayStyle, left: 0 }} />
 					</>
 				)}
 
-				{selected ? (
-					<Conversation
-						session={selected}
-						leftSlot={listToggle}
-						reviewOpen={reviewOpen}
-						onToggleReview={() => setReviewOpen(v => !v)}
-						onReview={openReview}
-						draft={followDrafts[selected.id] ?? ''}
-						setDraft={v => setFollowDrafts(prev => ({ ...prev, [selected.id]: v }))}
-					/>
-				) : (
-					<NewAgentView leftSlot={listToggle} draft={draft} setDraft={setDraft} />
-				)}
+				<div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+					<OrchestraUpdateBanner />
+					<div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex' }}>
+						{/*
+							ローカルの会話と入力欄。実行環境がクラウドのあいだも、隠したままマウントし続ける:
+							スレッドごとの送信待ちが SidebarChat の中の state にあり、chatThreadService の mountedInfo もここが解決する。
+							key を付けたり条件で出し入れしたりすると、それらが消える。
+						*/}
+						<div style={{ display: env === 'local' ? 'flex' : 'none', flex: 1, minWidth: 0, minHeight: 0, flexDirection: 'column' }}>
+							{currentLocal.hasMessages
+								? <LocalThreadHeader leftSlot={listToggle} changesOpen={reviewOpen} onToggleChanges={toggleReview} />
+								: listToggle ? <ListToggleBar>{listToggle}</ListToggleBar> : null}
+							<div style={{ flex: 1, minHeight: 0 }}>
+								<ErrorBoundary>
+									<SidebarChat composerLead={LOCAL_COMPOSER_LEAD} />
+								</ErrorBoundary>
+							</div>
+						</div>
 
-				{selected && reviewOpen && (narrow
-					? <ReviewPanel session={selected} onClose={() => setReviewOpen(false)} style={{ ...overlayStyle, right: 0, width: `min(${REVIEW_WIDTH}px, 92%)` }} />
-					: <ReviewPanel session={selected} onClose={() => setReviewOpen(false)} style={{ width: `${REVIEW_WIDTH}px`, flexShrink: 0 }} />)}
+						{/* クラウドの中央。ログインしていなければ、ここだけが案内に替わる */}
+						{env === 'cloud' && (!state.isLoggedIn ? (
+							<LoginPrompt leftSlot={listToggle} />
+						) : selected ? (
+							<Conversation
+								session={selected}
+								leftSlot={listToggle}
+								reviewOpen={reviewOpen}
+								onToggleReview={toggleReview}
+								onReview={openReview}
+								draft={followDrafts[selected.id] ?? ''}
+								setDraft={v => setFollowDrafts(prev => ({ ...prev, [selected.id]: v }))}
+							/>
+						) : (
+							<NewAgentView leftSlot={listToggle} draft={draft} setDraft={setDraft} />
+						))}
+					</div>
+				</div>
+
+				{env === 'cloud' && state.isLoggedIn && selected && reviewOpen && <ReviewPanel session={selected} onClose={closeReview} style={sidePanelStyle} />}
+				{env === 'local' && currentLocal.hasMessages && reviewOpen && <LocalChangesPanel onClose={closeReview} style={sidePanelStyle} />}
 			</div>
+			{loginOpen && <LoginScreen onClose={closeLogin} />}
 		</div>
 	);
 };
@@ -4603,7 +4822,7 @@ export const CloudAgentsPanel = () => {
 			className={`@@void-scope ${isDark ? 'dark' : ''}`}
 			style={{ height: '100%', width: '100%', overflow: 'hidden', background: C.bg, color: C.fg, fontSize: '13px' }}
 		>
-			<style>{scopedCss(PANEL_CSS + SHARED_CSS)}</style>
+			<style>{workspaceCss(PANEL_CSS + SHARED_CSS)}</style>
 			<ErrorBoundary>
 				<CloudAgentsPanelInner width={width} />
 			</ErrorBoundary>

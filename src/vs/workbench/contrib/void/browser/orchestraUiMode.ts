@@ -266,8 +266,12 @@ registerAction2(class extends Action2 {
 	run(accessor: ServicesAccessor): void {
 		const agentWorkspaceService = accessor.get(IAgentWorkspaceService);
 		const { env, agentViewVisible } = agentWorkspaceService.state;
-		// コードの画面が前面のときは、まず今の実行環境のまま戻る (戻った先がどちらか分からなくならないように)
-		agentWorkspaceService.reveal({ env: !agentViewVisible ? env : env === 'cloud' ? 'local' : 'cloud' });
+		if (!agentViewVisible) {
+			// コードの画面が前面のときは、まず今の実行環境のまま戻る (戻った先がどちらか分からなくならないように)
+			agentWorkspaceService.reveal();
+		} else {
+			agentWorkspaceService.switchEnv(env === 'cloud' ? 'local' : 'cloud');
+		}
 	}
 });
 

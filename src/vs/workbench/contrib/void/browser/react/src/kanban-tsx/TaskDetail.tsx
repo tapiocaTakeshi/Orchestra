@@ -143,7 +143,7 @@ export const TaskDetail = ({ task, board, onClose, isCloudRunning, onRunInCloud 
 		void commandService.executeCommand('void.sidebar.open');
 	};
 
-	// クラウドエージェントモードに切り替えて、そのエージェントを選ぶ
+	// エージェントの画面を前面に出し、実行環境をクラウドにして、そのエージェントを選ぶ
 	const openCloud = (sessionId: string) => {
 		void commandService.executeCommand(ORCHESTRA_UI_SET_CLOUD_MODE_ACTION_ID, { sessionId });
 	};

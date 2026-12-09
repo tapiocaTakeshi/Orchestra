@@ -44,6 +44,17 @@ export interface IAgentWorkspaceService {
 
 	/** 実行環境を切り替える (画面の前後は変えない) */
 	setEnv(env: AgentEnv): void;
+
+	/**
+	 * ユーザーが実行環境のスイッチを切り替えた (タイトルバー・入力欄のスイッチ・ショートカット)。
+	 * エージェントの画面を前面に出し、入力欄にフォーカスする。reveal({ env }) との違いは、実行環境が変わる直前に
+	 * onWillSwitchEnv を知らせること: 「新しいスレッド」の画面で切り替えたときは、切り替え先も「新しいスレッド」の画面にして
+	 * 書きかけの文を持っていく (エージェントの画面がそれを受けて用意する)。特定のスレッドを見せたいときは reveal を使う。
+	 */
+	switchEnv(env: AgentEnv): void;
+
+	/** switchEnv で実行環境が変わる直前 (状態はまだ切り替え前) */
+	readonly onWillSwitchEnv: Event<{ from: AgentEnv; to: AgentEnv }>;
 	/** エージェントの画面を前面に出す。コマンドや通知から「この会話を見せたい」ときはこれを使う */
 	reveal(options?: AgentWorkspaceRevealOptions): void;
 	/** コードの画面 (エディタ・ファイル一覧・ターミナル) を前面に出す */
