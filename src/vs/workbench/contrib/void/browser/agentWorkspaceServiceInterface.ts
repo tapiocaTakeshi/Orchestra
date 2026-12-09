@@ -10,6 +10,7 @@
 // このファイルは createDecorator 以外に実行時依存を持たない (型は import type だけ)。
 
 import type { Event } from '../../../../base/common/event.js';
+import type { URI } from '../../../../base/common/uri.js';
 import type { IResourceEditorInput } from '../../../../platform/editor/common/editor.js';
 import { createDecorator } from '../../../../platform/instantiation/common/instantiation.js';
 import type { AgentEnv } from './orchestraUiModeTypes.js';
@@ -66,8 +67,8 @@ export interface IAgentWorkspaceService {
 	 * ふつうにエディタを開くと、ユーザーが開いたものとみなしてコードの画面に切り替わる。
 	 */
 	openEditorInBackground(input: IResourceEditorInput): Promise<void>;
-	/** openEditorInBackground の最中か (オーバーレイが「コードの画面に切り替えない」判断に使う) */
-	readonly isOpeningInBackground: boolean;
+	/** そのファイルを openEditorInBackground が開いている最中か (オーバーレイが「コードの画面に切り替えない」判断に使う) */
+	isBackgroundOpen(resource: URI | undefined): boolean;
 }
 
 export const IAgentWorkspaceService = createDecorator<IAgentWorkspaceService>('orchestraAgentWorkspaceService');

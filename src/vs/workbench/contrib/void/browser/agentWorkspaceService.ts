@@ -12,6 +12,7 @@
 
 import { Emitter, Event } from '../../../../base/common/event.js';
 import { Disposable } from '../../../../base/common/lifecycle.js';
+import { URI } from '../../../../base/common/uri.js';
 import { IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
 import { IResourceEditorInput } from '../../../../platform/editor/common/editor.js';
 import { InstantiationType, registerSingleton } from '../../../../platform/instantiation/common/extensions.js';
@@ -35,8 +36,11 @@ class AgentWorkspaceService extends Disposable implements IAgentWorkspaceService
 	private readonly _onWillSwitchEnv = this._register(new Emitter<{ from: AgentEnv; to: AgentEnv }>());
 	readonly onWillSwitchEnv: Event<{ from: AgentEnv; to: AgentEnv }> = this._onWillSwitchEnv.event;
 
-	private _backgroundOpens = 0;
-	get isOpeningInBackground(): boolean { return this._backgroundOpens > 0; }
+	/** openEditorInBackground が開いている最中のファイル (同じものを重ねて開くことがあるので数える) */
+	private readonly _backgroundOpens = new Map<string, number>();
+	isBackgroundOpen(resource: URI | undefined): boolean {
+		return !!resource && this._backgroundOpens.has(resource.toString());
+	}
 
 	constructor(
 		@IStorageService private readonly _storageService: IStorageService,
@@ -90,12 +94,17 @@ class AgentWorkspaceService extends Disposable implements IAgentWorkspaceService
 	}
 
 	async openEditorInBackground(input: IResourceEditorInput): Promise<void> {
-		this._backgroundOpens++;
+		const key = input.resource.toString();
+		this._backgroundOpens.set(key, (this._backgroundOpens.get(key) ?? 0) + 1);
 		try {
 			await this._editorService.openEditor({ ...input, options: { ...input.options, preserveFocus: true } });
 		} finally {
 			// 「アクティブなエディタが変わった」の通知は開き終わる前後に届くので、それが済んでから解除する
-			setTimeout(() => { this._backgroundOpens--; }, 0);
+			setTimeout(() => {
+				const left = (this._backgroundOpens.get(key) ?? 1) - 1;
+				if (left > 0) this._backgroundOpens.set(key, left);
+				else this._backgroundOpens.delete(key);
+			}, 0);
 		}
 	}
 }

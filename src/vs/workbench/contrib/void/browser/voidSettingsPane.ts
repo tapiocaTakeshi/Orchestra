@@ -149,13 +149,14 @@ registerAction2(class extends Action2 {
 
 		const instantiationService = accessor.get(IInstantiationService);
 		// エージェントの画面の下に隠れている設定画面は「開いている」と数えない (閉じずに前面に出す)
-		const codeViewInFront = !accessor.get(IAgentWorkspaceService).state.agentViewVisible;
+		const agentViewVisible = accessor.get(IAgentWorkspaceService).state.agentViewVisible;
 
 		// if is open, close it
 		const openEditors = editorService.findEditors(VoidSettingsInput.RESOURCE); // should only have 0 or 1 elements...
 		if (openEditors.length !== 0) {
 			const openEditor = openEditors[0].editor
-			const isCurrentlyOpen = codeViewInFront && editorService.activeEditor?.resource?.fsPath === openEditor.resource?.fsPath
+			const covered = agentViewVisible && accessor.get(IEditorGroupsService).getGroup(openEditors[0].groupId)?.windowId === accessor.get(IEditorGroupsService).mainPart.windowId;
+			const isCurrentlyOpen = !covered && editorService.activeEditor?.resource?.fsPath === openEditor.resource?.fsPath
 			if (isCurrentlyOpen)
 				await editorService.closeEditors(openEditors)
 			else

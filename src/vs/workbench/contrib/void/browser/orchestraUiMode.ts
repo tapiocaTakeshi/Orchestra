@@ -30,8 +30,13 @@ import { CommandsRegistry } from '../../../../platform/commands/common/commands.
 import { Extensions as ConfigurationExtensions, IConfigurationDefaults, IConfigurationRegistry } from '../../../../platform/configuration/common/configurationRegistry.js';
 import { ContextKeyExpr, IContextKey, IContextKeyService, RawContextKey } from '../../../../platform/contextkey/common/contextkey.js';
 import { ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
-import { KeybindingWeight } from '../../../../platform/keybinding/common/keybindingsRegistry.js';
+import { KeybindingsRegistry, KeybindingWeight } from '../../../../platform/keybinding/common/keybindingsRegistry.js';
+import { RedoCommand, SelectAllCommand, UndoCommand } from '../../../../editor/browser/editorExtensions.js';
+import { getActiveWindow } from '../../../../base/browser/dom.js';
+import { mainWindow } from '../../../../base/browser/window.js';
 import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
+import { IsAuxiliaryWindowFocusedContext } from '../../../common/contextkeys.js';
+import { ConfigurationKeyValuePairs, Extensions as WorkbenchConfigurationExtensions, IConfigurationMigrationRegistry } from '../../../common/configuration.js';
 import { IWorkbenchLayoutService, Parts } from '../../../services/layout/browser/layoutService.js';
 import { IViewsService } from '../../../services/views/common/viewsService.js';
 import { VIEWLET_ID as EXPLORER_VIEWLET_ID } from '../../files/common/files.js';
@@ -92,6 +97,17 @@ Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).regis
 	},
 });
 
+// 以前の版は、選んだモードをこの設定に書き込んでいた ('pro' = 今の 'local'、'agent' / 'simple' = 廃止)。
+// 今の選択肢に無い値が settings.json に残ると警告が出るので、読み替えておく
+Registry.as<IConfigurationMigrationRegistry>(WorkbenchConfigurationExtensions.ConfigurationMigration).registerConfigurationMigrations([{
+	key: ORCHESTRA_UI_MODE_SETTING,
+	migrateFn: (value: unknown): ConfigurationKeyValuePairs => {
+		if (value === 'pro') return [[ORCHESTRA_UI_MODE_SETTING, { value: 'local' }]];
+		if (value === 'agent' || value === 'simple') return [[ORCHESTRA_UI_MODE_SETTING, { value: undefined }]];
+		return [];
+	},
+}]);
+
 
 // ---------------------------------------------------------------------------------------
 // 見た目の既定値
@@ -109,6 +125,8 @@ const AGENT_WORKSPACE_DEFAULTS: IConfigurationDefaults = {
 		'workbench.statusBar.visible': false,
 		'workbench.layoutControl.enabled': false,
 		'window.commandCenter': false,
+		// メニュー (ファイル / 編集 / …) は横に並べず、「☰」1 つにまとめる (macOS は OS のメニューバーなので変わらない)
+		'window.menuBarVisibility': 'compact',
 		'workbench.tips.enabled': false,
 		'workbench.startupEditor': 'none',
 		// エージェントが変更したファイルを眺めるのに要らない要素を減らす。
@@ -125,6 +143,9 @@ const AGENT_WORKSPACE_DEFAULTS: IConfigurationDefaults = {
 		'explorer.compactFolders': false,
 		'explorer.confirmDelete': true,
 		'explorer.confirmDragAndDrop': true,
+		// ターミナルにフォーカスがあっても、エージェントの画面へ戻る / 実行環境を切り替えるショートカットは効くようにする
+		// (既定では、ターミナルの中のキーはシェルに渡る)
+		'terminal.integrated.commandsToSkipShell': [ORCHESTRA_UI_TOGGLE_CODE_VIEW_ACTION_ID, ORCHESTRA_UI_SHOW_AGENT_VIEW_ACTION_ID, ORCHESTRA_UI_TOGGLE_MODE_ACTION_ID],
 	},
 };
 Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).registerDefaultConfigurations([AGENT_WORKSPACE_DEFAULTS]);
@@ -196,6 +217,11 @@ registerWorkbenchContribution2(OrchestraAgentActivityContribution.ID, OrchestraA
 
 const category = localize2('orchestraUi.category', "Orchestra");
 const isAgentViewVisible = ContextKeyExpr.equals(ORCHESTRA_AGENT_VIEW_VISIBLE_CONTEXT_KEY, true);
+/**
+ * エージェントの画面が前面で、かつ操作しているのがそのウィンドウ (メインウィンドウ) のとき。
+ * エージェントの画面が覆うのはメインウィンドウだけなので、別ウィンドウに出したエディタのショートカットは変えない
+ */
+const isAgentViewCoveringFocus = ContextKeyExpr.and(isAgentViewVisible, IsAuxiliaryWindowFocusedContext.toNegated());
 const isAgentRunning = ContextKeyExpr.equals(ORCHESTRA_AGENT_RUNNING_CONTEXT_KEY, true);
 const isAgentAwaiting = ContextKeyExpr.equals(ORCHESTRA_AGENT_AWAITING_CONTEXT_KEY, true);
 
@@ -328,7 +354,7 @@ registerAction2(class extends Action2 {
 				// エージェントの画面が前面のあいだだけ、Ctrl/Cmd+N を「新しいファイル」ではなく「新しいスレッド」にする
 				weight: KeybindingWeight.VoidExtension,
 				primary: KeyMod.CtrlCmd | KeyCode.KeyN,
-				when: isAgentViewVisible,
+				when: isAgentViewCoveringFocus,
 			},
 		});
 	}
@@ -402,6 +428,45 @@ registerAction2(class extends Action2 {
 		}
 	}
 });
+
+// エージェントの画面が前面のあいだ、VS Code のショートカットが「下に隠れているコードの画面」を黙って操作しないようにする。
+// 隠れている部品は操作不可 (inert) にしてあるが、それはフォーカスとマウスを止めるだけで、ショートカットは止めない。
+// - ファイル一覧 / パネル / ターミナルの開閉は、上の 2 つのコマンドに回す (コードの画面に切り替えて、必ず表示する)
+// - タブを閉じる (Ctrl/Cmd+W) は、見えていないタブを閉じてしまうので何もしない
+// - 元に戻す / やり直す / すべて選択は、フォーカスが入力欄に無いと「アクティブなエディタ」に回される。それは
+//   エージェントが直前に書き換えたファイルなので、見えないところで編集が取り消されてしまう。ここで受け止めて何もしない
+const ORCHESTRA_UI_NOOP_COMMAND_ID = 'orchestra.ui.agentViewNoop';
+CommandsRegistry.registerCommand(ORCHESTRA_UI_NOOP_COMMAND_ID, () => { });
+
+KeybindingsRegistry.registerKeybindingRule({
+	id: ORCHESTRA_UI_TOGGLE_FILES_ACTION_ID,
+	weight: KeybindingWeight.VoidExtension,
+	when: isAgentViewCoveringFocus,
+	primary: KeyMod.CtrlCmd | KeyCode.KeyB,
+});
+KeybindingsRegistry.registerKeybindingRule({
+	id: ORCHESTRA_UI_TOGGLE_TERMINAL_ACTION_ID,
+	weight: KeybindingWeight.VoidExtension,
+	when: isAgentViewCoveringFocus,
+	primary: KeyMod.CtrlCmd | KeyCode.KeyJ,
+	secondary: [KeyMod.CtrlCmd | KeyCode.Backquote],
+	mac: { primary: KeyMod.CtrlCmd | KeyCode.KeyJ, secondary: [KeyMod.WinCtrl | KeyCode.Backquote] },
+});
+KeybindingsRegistry.registerKeybindingRule({
+	id: ORCHESTRA_UI_NOOP_COMMAND_ID,
+	weight: KeybindingWeight.VoidExtension,
+	when: isAgentViewCoveringFocus,
+	primary: KeyMod.CtrlCmd | KeyCode.KeyW,
+	win: { primary: KeyMod.CtrlCmd | KeyCode.F4, secondary: [KeyMod.CtrlCmd | KeyCode.KeyW] },
+});
+
+for (const command of [UndoCommand, RedoCommand, SelectAllCommand]) {
+	// 優先度 1: エディタや入力欄にフォーカスがあるとき (それぞれ自分で処理する) より後、「アクティブなエディタに回す」(0) より前
+	command.addImplementation(1, 'orchestra-agent-view', accessor => {
+		return accessor.get(IAgentWorkspaceService).state.agentViewVisible && getActiveWindow() === mainWindow;
+	});
+}
+
 
 // 以前は「右のチャットを表示 / 隠す」。チャットはエージェントの画面に移ったので、ローカルの会話を前面に出す
 // (既にそれが前面なら、コードの画面に戻る)。
