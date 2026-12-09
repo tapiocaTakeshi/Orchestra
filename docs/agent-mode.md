@@ -7,11 +7,11 @@ Orchestra は VS Code をベースにしているが、主役は「AI エージ�
 ```
 ┌──────────────┬───────────────────────────────────────┬──────────────────┐
 │ ＋ 新しいスレッド │ スレッドのタイトル          [変更] [⋯]  │ 変更               │
-│ 🔍 検索          │                                       │ M src/app.ts +12 −3│
-│                  │   (エージェントとの会話)              │ A src/new.ts +40   │
-│ ☁ ログイン修正   │                                       │                    │
-│ 🖥 テスト追加    │                                       │ (選んだファイルの  │
-│ ☁ README 更新    │ ╭───────────────────────────────╮     │  差分)             │
+│ 実行中           │                                       │ M src/app.ts +12 −3│
+│  ☁ ログイン修正  │   (エージェントとの会話)              │ A src/new.ts +40   │
+│ 完了             │                                       │                    │
+│  🖥 テスト追加   │                                       │ (選んだファイルの  │
+│  ☁ README 更新   │ ╭───────────────────────────────╮     │  差分)             │
 │ …                │ │ 依頼を書く…                    │     │                    │
 │                  │ │ [☁ クラウド|🖥 ローカル]  モデル ↑│     │                    │
 │ アカウント・設定 │ ╰───────────────────────────────╯     │                    │
@@ -20,7 +20,10 @@ Orchestra は VS Code をベースにしているが、主役は「AI エージ�
 
 - **左**: スレッドの一覧。クラウドで動かしたものも手元で動かしたものも **同じ一覧** に並ぶ (行の ☁ / 🖥 で見分ける)。
 - **中央**: 選んだスレッドの会話と入力欄。
-- **右**: エージェントが変えたファイルの一覧と差分。
+- **右**: エージェントが変えたファイルの一覧と差分。広い画面では、開いたスレッドに変更があるときだけ自動で開く
+  (変更が無いスレッドでは出ない)。会話のヘッダーのボタンでいつでも開閉でき、自分で閉じたあとは、開き直すまで閉じたまま。
+
+開くとすぐに入力欄にフォーカスがあるので、そのまま書き始められる。
 
 画面はこれ 1 つだけ。以前あった「クラウドエージェントモード / 上級者モード (IDE 表示)」という 2 つの表示モードと、
 右端のチャット (補助バー) は廃止した。
@@ -36,7 +39,12 @@ Orchestra は VS Code をベースにしているが、主役は「AI エージ�
 | ☁ クラウド (既定) | Division のサンドボックス。ワークスペースのコピー (または GitHub のリポジトリ) の上で作業する | 並列にいくつも任せる・PC を閉じても進めてほしい ([クラウドエージェント](./cloud-agents.md)) |
 | 🖥 ローカル | 手元の PC。開いているフォルダを直接書き換え、コマンドも手元で実行する | 手元の環境が要る・すぐ動かして確かめたい |
 
-切り替えはレイアウトを一切変えない。中央の会話が入れ替わるだけで、左の一覧・右の変更パネルの開閉・書きかけの入力はそのまま残る。
+切り替えはレイアウトを一切変えない。中央が入れ替わるだけで、左の一覧はそのまま、入力欄も同じ位置・同じ大きさのまま残る。
+
+- **「新しいスレッド」の画面で切り替えたとき**: 切り替え先も「新しいスレッド」の画面になり、書きかけの文もそのまま付いてくる。
+  書いてから「やっぱりクラウドで / ローカルで」と選び直しても、書き直さずに送れる。
+- **会話を開いているときに切り替えたとき**: 切り替え先で最後に見ていたものが出る (戻せば、元の会話に戻る)。
+- どちらの場合も、切り替えたあとは入力欄にフォーカスがある。
 
 | 操作 | やり方 |
 | --- | --- |
@@ -105,15 +113,20 @@ Orchestra は VS Code をベースにしているが、主役は「AI エージ�
 
 | コマンド | ID | 既定のキー |
 | --- | --- | --- |
-| 実行環境を切り替える (クラウド ⇄ ローカル) | `orchestra.ui.toggleMode` | `Ctrl+Alt+U` |
-| 実行環境をクラウドにする | `orchestra.ui.setCloudMode` (引数 `{ newAgent: true }` / `{ sessionId }` も可) | |
-| 実行環境をローカルにする | `orchestra.ui.setLocalMode` (旧 `orchestra.ui.setProMode` は別名) | |
+コマンドパレットでは、どれも先頭に `Orchestra:` が付く。
+
+| コマンド (コマンドパレットでの名前) | ID | 既定のキー |
+| --- | --- | --- |
+| エージェントの実行環境を切り替える (クラウド / ローカル) | `orchestra.ui.toggleMode` | `Ctrl+Alt+U` |
+| クラウドのエージェントを開く | `orchestra.ui.setCloudMode` (引数 `{ newAgent: true }` / `{ sessionId }` も可) | |
+| ローカルのエージェントを開く | `orchestra.ui.setLocalMode` (旧 `orchestra.ui.setProMode` は別名) | |
 | コードの画面を表示 / エージェントの画面に戻る | `orchestra.ui.toggleCodeView` | `Ctrl+Alt+E` |
-| エージェントの画面を前面に出す | `orchestra.ui.showAgentView` | |
+| エージェントの画面に戻る | `orchestra.ui.showAgentView` | |
 | 新しいスレッド | `orchestra.ui.newThread` | `Ctrl+N` (エージェントの画面が前面のとき) |
-| ローカルのエージェントを開く | `void.sidebar.open` (旧 `void.openSidebar` は別名) | `Ctrl+L` |
-| クラウドのエージェントを開く | `orchestra.cloudAgents.open` | `Ctrl+Alt+A` |
-| ローカルのエージェントに文字列を送る | `orchestra.chat.sendPrompt` (引数: 文字列) | |
+| ローカルのエージェントを開く | `void.sidebar.open` (旧 `void.openSidebar` は別名) | |
+| Add Selection to Chat (選択中のコードを添付して、ローカルのエージェントの入力欄へ) | `void.ctrlLAction` | `Ctrl+L` |
+| クラウドエージェントを開く | `orchestra.cloudAgents.open` | `Ctrl+Alt+A` |
+| エージェントにメッセージを送る | `orchestra.chat.sendPrompt` (引数: 文字列) | |
 
 ---
 
@@ -123,13 +136,16 @@ Orchestra は VS Code をベースにしているが、主役は「AI エージ�
 
 ```ts
 state: { env: 'cloud' | 'local'; agentViewVisible: boolean; focusRequest: number }
-setEnv(env)            // 実行環境だけ切り替える
+setEnv(env)            // 実行環境だけ切り替える (一覧の行を押したときなど、出すスレッドが決まっているとき)
+switchEnv(env)         // 実行環境のスイッチ・ショートカットからの切り替え。直前に onWillSwitchEnv を出してから reveal({ env }) する
 reveal({ env?, focus? }) // エージェントの画面を前面に出す (入力欄にフォーカス)
 showCodeView()         // コードの画面を前面に出す
 openEditorInBackground(input) // エージェントの画面を前面に出したままエディタで開く
 ```
 
 実行環境の切り替えは **メモリ上の状態を変えて通知するだけ** で、設定ファイルもレイアウトも触らない。だから即座に切り替わる。
+`onWillSwitchEnv` は React の画面 (`CloudAgentsPanel`) が受け、「新しいスレッド」の画面から切り替えるときに、切り替え先も
+「新しいスレッド」の画面にしておく (書きかけの文は、実行環境が替わったあとに移す)。
 選択はストレージ (`orchestra.agentWorkspace.env`、プロファイル) に覚える。
 
 エージェントの画面は、ワークベンチの上にかぶせる **全画面のオーバーレイ** (`cloudAgentsPane.ts` の `AgentWorkspaceHost`)。
@@ -142,6 +158,8 @@ openEditorInBackground(input) // エージェントの画面を前面に出し�
   `openEditorInBackground` の最中・タブを閉じた直後に隣のタブが開くとき・ファイルの移動に伴う開き直し・別ウィンドウのエディタは除く。
 - ローカルの会話 (`SidebarChat`) は React の木の中に **常に 1 つだけ** マウントしてあり、実行環境がクラウドのあいだは `display: none`。
   `IChatThreadService` の `mountedInfo` (入力欄へのフォーカスなど) はこの 1 つを指す。
+- クラウドとローカルで共有する見た目 (`oca-` で始まるクラス) は `shared.tsx` の `workspaceCss()` を通して 1 回だけ出す。
+  全体を `.void-scope { … }` の入れ子にして、Tailwind の初期化 CSS (`.void-scope button { padding: 0; … }`) に負けないようにしている。
 - コンテキストキー: `orchestra.uiMode` (`cloud` / `local`)、`orchestra.agentViewVisible`、
   `orchestra.agentRunning` / `orchestra.agentAwaitingUser` (ローカルのエージェントの稼働状況)。
 

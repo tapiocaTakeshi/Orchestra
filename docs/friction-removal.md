@@ -45,8 +45,8 @@ GitHub で CI 失敗 ──(webhook, 人の指示なし)──▶ Friction Detec
 
 ### どこに出るか
 
-- **デスクトップ** (`browser/react/src/cloud-agents-tsx/CloudAgentsPanel.tsx`): 左の列「新しいエージェント」の下に「判断が必要な項目 N」。
-  押すと中央 (新しいエージェントの画面) の上にカードが並ぶ。状態は `ICloudAgentService.state.decisions`
+- **デスクトップ** (`browser/react/src/cloud-agents-tsx/CloudAgentsPanel.tsx`): 左の列「新しいスレッド」の下に「判断が必要な項目 N」。
+  押すと実行環境がクラウドになり、中央 (新しいスレッドの画面) の入力欄の下にカードが並ぶ。状態は `ICloudAgentService.state.decisions`
   (`refreshDecisions` / `dismissDecision` / `investigateDecision`)。一覧のポーリングのうち、セッションの状態が変わったときと 1 分ごとにだけ読み直す。
 - **モバイル** (`Orchestra-Mobile/src/components/DecisionInbox.tsx`): ホームのセッション一覧の上。API クライアントは `src/lib/divisionDecisions.ts`
   (セッション操作の `divisionCloud.ts` とは分けた)。

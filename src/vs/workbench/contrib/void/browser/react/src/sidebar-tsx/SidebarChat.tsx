@@ -30,7 +30,7 @@ import { AgentRole, ChatMode, displayInfoOfProviderName, contextTags, contextTag
 import { ICommandService } from '../../../../../../../platform/commands/common/commands.js';
 import { WarningBox } from '../void-settings-tsx/WarningBox.js';
 import { getModelCapabilities, getIsReasoningEnabledState } from '../../../../common/modelCapabilities.js';
-import { AlertTriangle, File, Ban, Check, ChevronDown, ChevronRight, Dot, FileIcon, Pencil, Undo, Undo2, X, Flag, Copy as CopyIcon, Info, CirclePlus, Ellipsis, CircleEllipsis, Folder, ALargeSmall, TypeOutline, Text, Image as ImageIcon, Paperclip, Palette, Blocks, SendHorizontal, Code, Package, RotateCcw, Loader2, ListPlus, Sun, Moon, Flame, ClipboardCheck, CornerUpLeft, CheckCircle2, Circle, CircleDot, Download as DownloadIcon, ExternalLink as ExternalLinkIcon, Coins, Repeat, LogIn } from 'lucide-react';
+import { AlertTriangle, ArrowUp, File, Ban, Check, ChevronDown, ChevronRight, Dot, FileIcon, Pencil, Undo, Undo2, X, Flag, Copy as CopyIcon, Info, CirclePlus, Ellipsis, CircleEllipsis, Folder, ALargeSmall, TypeOutline, Text, Image as ImageIcon, Paperclip, Palette, Blocks, SendHorizontal, Code, Package, RotateCcw, Loader2, ListPlus, Sun, Moon, Flame, ClipboardCheck, CornerUpLeft, CheckCircle2, Circle, CircleDot, Download as DownloadIcon, ExternalLink as ExternalLinkIcon, Coins, Repeat, LogIn, Square } from 'lucide-react';
 import { ChatMessage, CheckpointEntry, StagingSelectionItem, ToolMessage } from '../../../../common/chatThreadServiceTypes.js';
 import { WorkflowReview } from '../workflow-tsx/WorkflowReview.js';
 import { approvalTypeOfBuiltinToolName, ApplyPatchFileResult, BuiltinToolCallParams, BuiltinToolName, ToolName, LintErrorItem, ToolApprovalType, toolApprovalTypes } from '../../../../common/toolsServiceTypes.js';
@@ -340,7 +340,8 @@ const ChatModeDropdown = ({ className }: { className: string }) => {
 
 }
 
-// title を渡すと、ラベルの代わりにツールチップで「プロジェクト」と示す (何も出さないときは枠も出さない)
+// title を渡すと (エージェントの画面の入力欄)、ラベルの代わりにツールチップで「プロジェクト」と示す。何も出さないときは枠も出さない。
+// 枠は、下段が折り返す前に縮む (VoidChatArea の下段のコメントを参照。クラス名は className= の中に直接書いたものだけが変換される)
 const DivisionProjectDropdown = ({ className, title }: { className: string, title?: string }) => {
 	const accessor = useAccessor()
 	const projects = useDivisionProjects()
@@ -372,7 +373,7 @@ const DivisionProjectDropdown = ({ className, title }: { className: string, titl
 			getOptionsEqual={(a, b) => a.projectId === b.projectId}
 		/>
 	)
-	return title ? <span className='inline-flex items-center' title={title}>{dropdown}</span> : dropdown
+	return title ? <span className='inline-flex items-center min-w-0 max-w-max flex-[1_1_72px]' title={title}>{dropdown}</span> : dropdown
 }
 
 
@@ -700,6 +701,7 @@ export const VoidChatArea: React.FC<VoidChatAreaProps> = ({
 			>
 				{isWorkspace ? (
 					// 操作は 1 行に並べ、入りきらなければ折り返す。「プロジェクト」「モデル」のラベルはツールチップにして場所を取らない。
+					// プロジェクト名とモデル名は、折り返す前にまず縮む (72px を基準に、名前の長さまで伸びる)。長い名前でも、中央の列の幅なら 1 行に収まる。
 					// 思考の強さは、選んだモデルが対応しているときだけ同じ行の末尾に出る (出ないときに空の行を残さない)。
 					<div className='flex items-center flex-wrap gap-x-1 gap-y-1 min-w-0 flex-1 text-nowrap'>
 						{leadSlot}
@@ -711,14 +713,14 @@ export const VoidChatArea: React.FC<VoidChatAreaProps> = ({
 						{featureName === 'Chat' && (
 							<DivisionProjectDropdown
 								title={tUI('chat.project')}
-								className='text-[11.5px] text-void-fg-3 hover:text-void-fg-1 rounded-md px-1.5 py-[3px] max-w-[180px] hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)] transition-colors'
+								className='text-[11.5px] text-void-fg-3 hover:text-void-fg-1 rounded-md px-1.5 py-[3px] min-w-0 max-w-[180px] hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)] transition-colors'
 							/>
 						)}
-						<span className='inline-flex items-center min-w-0' title={tUI('chat.model')}>
+						<span className='inline-flex items-center min-w-0 max-w-max flex-[1_1_72px]' title={tUI('chat.model')}>
 							{/* コスト調整が有効なら、モデルはステップごとに自動で選ばれる */}
 							{featureName === 'Chat' && autoRoutingOn
-								? <span className='text-[11.5px] text-void-fg-3 px-1.5 py-[3px]' title={tUI('chat.model.autoByCost.hint')}>{tUI('chat.model.autoByCost')}</span>
-								: <ModelDropdown featureName={featureName} className='text-[11.5px] text-void-fg-3 hover:text-void-fg-1 rounded-md px-1.5 py-[3px] max-w-[220px] hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)] transition-colors' />}
+								? <span className='text-[11.5px] text-void-fg-3 px-1.5 py-[3px] truncate' title={tUI('chat.model.autoByCost.hint')}>{tUI('chat.model.autoByCost')}</span>
+								: <ModelDropdown featureName={featureName} className='text-[11.5px] text-void-fg-3 hover:text-void-fg-1 rounded-md px-1.5 py-[3px] min-w-0 max-w-[220px] hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)] transition-colors' />}
 						</span>
 						{toolbarSlot}
 						<ReasoningOptionSlider featureName={featureName} />
@@ -828,14 +830,16 @@ export const ButtonSubmit = ({ className, disabled, shell, ...props }: ButtonPro
 					? 'bg-void-fg-1 text-void-bg-1 cursor-pointer hover:opacity-85'
 					: 'bg-void-fg-1 text-void-bg-1 cursor-pointer shadow-[0_2px_8px_color-mix(in_srgb,var(--void-fg-1)_25%,transparent)] hover:shadow-[0_4px_14px_color-mix(in_srgb,var(--void-fg-1)_40%,transparent)] hover:scale-[1.06] active:scale-95'
 			}
+			${disabled && isWorkspace ? 'opacity-60' : ''}
 			${className ?? ''}
 		`}
 		aria-label={tUI('chat.send')}
 		aria-disabled={disabled}
 		{...props}
 	>
+		{/* メインの入力欄の絵柄と、押せないときの濃さ (60%) は、クラウドの入力欄の送信ボタンと同じにする (実行環境を切り替えてもボタンが変わって見えないように) */}
 		{isWorkspace
-			? <IconArrowUp size={18} />
+			? <ArrowUp size={16} strokeWidth={2.25} />
 			: <IconArrowUp size={DEFAULT_BUTTON_SIZE} className="stroke-[2] p-[2px]" />}
 	</button>
 }
@@ -871,7 +875,7 @@ export const ButtonStop = ({ className, shell, ...props }: ButtonHTMLAttributes<
 		{...props}
 	>
 		{isWorkspace
-			? <IconSquare size={10} />
+			? <Square size={10} fill='currentColor' strokeWidth={0} />
 			: <IconSquare size={DEFAULT_BUTTON_SIZE} className="stroke-[3] p-[7px] relative z-10" />}
 	</button>
 }
@@ -3843,7 +3847,6 @@ const MCPToolWrapper = ({ toolMessage }: WrapperProps<string>) => {
 type ResultWrapper<T extends ToolName> = (props: WrapperProps<T>) => React.ReactNode
 
 const patchKindLabel = { add: '追加', update: '変更', delete: '削除' } as const
-const patchKindClass = { add: 'text-green-500', update: 'text-void-fg-2', delete: 'text-red-500' } as const
 
 /** apply_patch で変わる / 変わったファイルの一覧 (押すと開く) */
 const PatchFileList = ({ files }: { files: { kind: 'add' | 'update' | 'delete', path: string, uri: URI | null, fromPath: string | null, added: number | null, removed: number | null }[] }) => {
@@ -3856,7 +3859,8 @@ const PatchFileList = ({ files }: { files: { kind: 'add' | 'update' | 'delete', 
 				title={f.fromPath ? `${f.fromPath} → ${f.path}` : f.path}
 				onClick={() => { if (f.uri && f.kind !== 'delete') voidOpenFileFn(f.uri, accessor) }}
 			>
-				<span className={`flex-shrink-0 w-8 ${patchKindClass[f.kind]}`}>{patchKindLabel[f.kind]}</span>
+				{/* 色のクラスは className の中に直接書く (定数に置くと、ビルドで void- が付かず色が付かない) */}
+				<span className={`flex-shrink-0 w-8 ${f.kind === 'add' ? 'text-green-500' : f.kind === 'delete' ? 'text-red-500' : 'text-void-fg-2'}`}>{patchKindLabel[f.kind]}</span>
 				<span className={`min-w-0 truncate ${f.kind === 'delete' ? 'line-through text-void-fg-4' : 'text-void-fg-1'}`}>{getBasename(f.path)}</span>
 				{f.fromPath && <span className='flex-shrink-0 text-void-fg-4'>← {getBasename(f.fromPath)}</span>}
 				<span className='flex-1' />
@@ -5518,7 +5522,8 @@ const ComposerChip = ({ icon, label, title, active, expanded, hasPopup, onClick 
 		title={title}
 		aria-expanded={expanded}
 		aria-haspopup={hasPopup ? 'dialog' : undefined}
-		className={`flex items-center gap-1 px-1.5 py-1 rounded-md text-[11px] whitespace-nowrap transition-colors ${active || expanded
+		// 高さはクラウドの入力欄のチップ (oca-chip) と同じ 22px
+		className={`flex items-center gap-1 h-[22px] px-1.5 rounded-md text-[11.5px] whitespace-nowrap transition-colors ${active || expanded
 			? 'text-void-fg-1 bg-[color-mix(in_srgb,var(--void-fg-1)_8%,transparent)]'
 			: 'text-void-fg-3 hover:text-void-fg-1 hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)]'
 			}`}
@@ -5587,8 +5592,9 @@ const CostTuningDropdown = ({ isOpen, setIsOpen, prompt, onOpen }: {
 		<span ref={refs.setReference} className='inline-flex'>
 			<ComposerChip
 				icon={<Coins size={12} />}
-				label={`${tUI('chat.costTuning')}: ${tUI(policy ? 'chat.costTuning.on' : 'chat.costTuning.off')}`}
-				title={tUI('chat.costTuning')}
+				// オフのあいだは名前だけ (下段を 1 行に収める)。オンのときは色と ● でも分かる
+				label={policy ? `${tUI('chat.costTuning')}: ${tUI('chat.costTuning.on')}` : tUI('chat.costTuning')}
+				title={`${tUI('chat.costTuning')}: ${tUI(policy ? 'chat.costTuning.on' : 'chat.costTuning.off')}`}
 				active={!!policy}
 				expanded={isOpen}
 				hasPopup
@@ -6166,9 +6172,10 @@ export const SidebarChat = ({ viewOverride, composerLead }: { viewOverride?: Rea
 	>
 		<VoidInputBox2
 			enableAtToMention
-			// 新しいスレッドの画面では広め (72px)、会話の下では 44px。文字の大きさも含めてクラウドの入力欄と同じ
-			className={`${isNewThread ? 'min-h-[72px]' : 'min-h-[44px]'} px-1 py-0.5 text-[13.5px] leading-[1.55] !bg-transparent`}
-			placeholder={isRunning === 'awaiting_user' ? tUI('chat.agent.placeholderAwaiting') : isRunning ? tUI('chat.agent.placeholderStreaming') : tUI('chat.agent.placeholder')}
+			// 新しいスレッドの画面では広め (72px)、会話の下では 44px。文字の大きさも含めてクラウドの入力欄と同じ。
+			// block: textarea は既定だとインライン扱いで、下に文字の下端ぶんの隙間 (約 4px) ができ、クラウドの入力欄より箱が高くなる
+			className={`block ${isNewThread ? 'min-h-[72px]' : 'min-h-[44px]'} px-1 py-0.5 text-[13.5px] leading-[1.55] !bg-transparent`}
+			placeholder={isRunning === 'awaiting_user' ? tUI('chat.agent.placeholderAwaiting') : isRunning ? tUI('chat.agent.placeholderStreaming') : tUI(isNewThread ? 'chat.agent.placeholder' : 'chat.agent.placeholderFollowUp')}
 			onChangeText={onChangeText}
 			onKeyDown={onKeyDown}
 			onFocus={() => { chatThreadsService.setCurrentlyFocusedMessageIdx(undefined) }}
@@ -6209,11 +6216,12 @@ export const SidebarChat = ({ viewOverride, composerLead }: { viewOverride?: Rea
 		if (textArea) textAreaFnsRef.current?.setValue(textArea.value)
 	}, [isNewThread])
 
-	// 新しいスレッドの画面で、入力欄の下に並べる例。押すとそのまま送る。
-	const suggestedPrompts: { text: string; icon: React.ReactNode; hint: string }[] = [
-		{ text: tUI('chat.suggested.summarize'), icon: <Folder size={13} />, hint: tUI('chat.suggested.summarize.hint') },
-		{ text: tUI('chat.suggested.types'), icon: <Info size={13} />, hint: tUI('chat.suggested.types.hint') },
-		{ text: tUI('chat.suggested.voidrules'), icon: <CirclePlus size={13} />, hint: tUI('chat.suggested.voidrules.hint') },
+	// 新しいスレッドの画面で、入力欄の下に並べる例。押すと入力欄に入るだけで、送るのはユーザー
+	// (クラウドの例と同じ動き。確認なしで進む設定のときに、押しただけでファイルの編集が始まらないようにする)。
+	const suggestedPrompts: { text: string; icon: React.ReactNode }[] = [
+		{ text: tUI('chat.suggested.summarize'), icon: <Folder size={13} /> },
+		{ text: tUI('chat.suggested.types'), icon: <Info size={13} /> },
+		{ text: tUI('chat.suggested.voidrules'), icon: <CirclePlus size={13} /> },
 	]
 
 	// 新しいスレッドの画面で入力欄の下に置くもの。見出しと入力欄の位置をクラウドとそろえるため、
@@ -6229,20 +6237,17 @@ export const SidebarChat = ({ viewOverride, composerLead }: { viewOverride?: Rea
 				</div>
 			)}
 			<div className='flex flex-col select-none'>
-				{suggestedPrompts.map(({ text, icon, hint }) => (
+				{suggestedPrompts.map(({ text, icon }) => (
+					// クラウドの例と同じ行 (oca-example は shared.tsx の SHARED_CSS)
 					<button
 						key={text}
 						type='button'
-						onClick={() => onSubmit(text)}
+						className='oca-example'
 						title={text}
-						className='flex items-center gap-2 w-full min-w-0 text-left px-2 py-1.5 rounded-lg cursor-pointer
-							text-[12.5px] text-void-fg-3 hover:text-void-fg-1
-							hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)]
-							transition-colors duration-150'
+						onClick={() => { textAreaFnsRef.current?.setValue(text); textAreaRef.current?.focus() }}
 					>
-						<span className='flex-shrink-0 text-void-fg-4'>{icon}</span>
+						<span style={{ display: 'inline-flex', flexShrink: 0, color: C.fgFaint }}>{icon}</span>
 						<span className='truncate'>{text}</span>
-						<span className='ml-auto pl-3 flex-shrink-0 text-[11px] text-void-fg-4'>{hint}</span>
 					</button>
 				))}
 			</div>

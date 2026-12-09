@@ -104,7 +104,8 @@ export const ButtonVoiceInput = ({ onTranscript, disabled, ownerKey, className, 
 		<style>{scopedCss(VOICE_CSS)}</style>
 		<button
 			type='button'
-			className={`orchestra-voice-btn ${className ?? `p-1 rounded text-void-fg-3 transition-colors duration-150 ${disabled ? 'opacity-50 cursor-default' : 'cursor-pointer hover:text-void-fg-1 hover:bg-void-bg-2'}`}`}
+			// 既定のクラスは ?? ではなく三項演算子で書く (ビルドが void- を付けるのは、文字列・テンプレート・三項演算子の中だけ)
+			className={`orchestra-voice-btn ${className !== undefined ? className : `p-1 rounded text-void-fg-3 transition-colors duration-150 ${disabled ? 'opacity-50 cursor-default' : 'cursor-pointer hover:text-void-fg-1 hover:bg-void-bg-2'}`}`}
 			style={style}
 			onClick={(e) => { e.stopPropagation(); if (!disabled) setIsOpen(true) }}
 			disabled={disabled}

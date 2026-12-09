@@ -32,6 +32,9 @@ class AgentWorkspaceService extends Disposable implements IAgentWorkspaceService
 	private readonly _onDidChangeState = this._register(new Emitter<void>());
 	readonly onDidChangeState: Event<void> = this._onDidChangeState.event;
 
+	private readonly _onWillSwitchEnv = this._register(new Emitter<{ from: AgentEnv; to: AgentEnv }>());
+	readonly onWillSwitchEnv: Event<{ from: AgentEnv; to: AgentEnv }> = this._onWillSwitchEnv.event;
+
 	private _backgroundOpens = 0;
 	get isOpeningInBackground(): boolean { return this._backgroundOpens > 0; }
 
@@ -65,6 +68,13 @@ class AgentWorkspaceService extends Disposable implements IAgentWorkspaceService
 
 	setEnv(env: AgentEnv): void {
 		this._setState({ env });
+	}
+
+	switchEnv(env: AgentEnv): void {
+		if (env !== this._state.env) {
+			this._onWillSwitchEnv.fire({ from: this._state.env, to: env });
+		}
+		this.reveal({ env });
 	}
 
 	reveal(options?: AgentWorkspaceRevealOptions): void {

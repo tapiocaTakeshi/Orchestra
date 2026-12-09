@@ -9,7 +9,7 @@
 // Jev がロール別ランキングを読んでロールとモデルを選び、その Division プロジェクトを作る。
 //
 // チャットの「コスト調整」チップ (SidebarChat.tsx の CostTuningDropdown) と同じ AutoRouting を、チャットを開かずに
-// 使えるようにする (右のチャットを隠すクラウドエージェントモードでも、コマンド / タイトルバー / 左の列から開ける)。
+// 使えるようにする (コマンドやタイトルバーの「⋯」メニューから開ける)。
 // あわせて、クレジットの残高とプラン (divisionBilling)、クラウドエージェントごとの料金 (costUsd) をまとめて見せる。
 
 import React, { useCallback, useEffect, useState } from 'react';
