@@ -48,7 +48,7 @@
 }
 
 .monaco-workbench[data-minimal-theme="true"] .tabs-container .tab.active {
-	box-shadow: inset 0 -2px 0 0 var(--vscode-tab-activeBorderTop, currentColor);
+	box-shadow: inset 0 -2px 0 0 var(--vscode-panelTitle-activeBorder, currentColor);
 }
 
 /* アクティビティバーのアクション余白を広げる */
