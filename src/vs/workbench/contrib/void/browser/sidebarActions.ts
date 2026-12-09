@@ -12,6 +12,9 @@ import { ServicesAccessor } from '../../../../editor/browser/editorExtensions.js
 import { KeybindingWeight } from '../../../../platform/keybinding/common/keybindingsRegistry.js';
 
 import { ICodeEditorService } from '../../../../editor/browser/services/codeEditorService.js';
+import { ICodeEditor } from '../../../../editor/browser/editorBrowser.js';
+import { getWindow } from '../../../../base/browser/dom.js';
+import { mainWindow } from '../../../../base/browser/window.js';
 import { IRange } from '../../../../editor/common/core/range.js';
 import { IMetricsService } from '../common/metricsService.js';
 import { CommandsRegistry, ICommandService } from '../../../../platform/commands/common/commands.js';
@@ -81,6 +84,16 @@ CommandsRegistry.registerCommandAlias('void.openSidebar', VOID_OPEN_SIDEBAR_ACTI
 
 
 // cmd L
+/**
+ * そのエディタが、エージェントの画面の下に隠れているか。
+ * エージェントの画面が覆うのはメインウィンドウだけ。別ウィンドウに出したエディタは、前面がどちらでも見えている
+ */
+const isEditorCoveredByAgentView = (editor: ICodeEditor | null, agentWorkspaceService: IAgentWorkspaceService): boolean => {
+	if (!agentWorkspaceService.state.agentViewVisible) return false
+	const node = editor?.getDomNode()
+	return !node || getWindow(node) === mainWindow
+}
+
 registerAction2(class extends Action2 {
 	constructor() {
 		super({
@@ -101,15 +114,15 @@ registerAction2(class extends Action2 {
 
 		metricsService.capture('Ctrl+L', {})
 
-		// エージェントの画面が前面のときは、入力欄に移るだけ。下に隠れているエディタの選択は拾わない
+		// エージェントの画面の下に隠れているエディタからは、入力欄に移るだけ。選択は拾わない
 		// (見えていないものを、気づかないうちに添付しないように)
-		if (agentWorkspaceService.state.agentViewVisible) {
+		const editor = editorService.getActiveCodeEditor()
+		if (isEditorCoveredByAgentView(editor, agentWorkspaceService)) {
 			agentWorkspaceService.reveal()
 			return
 		}
 
-		// コードの画面から: 選択範囲 (無ければ今のファイル) をローカルのエージェントに渡して、会話を前面に出す
-		const editor = editorService.getActiveCodeEditor()
+		// 見えているエディタ (コードの画面・別ウィンドウ) から: 選択範囲 (無ければ今のファイル) をローカルのエージェントに渡して、会話を前面に出す
 		const model = editor?.getModel()
 		if (model) {
 			const selectionRange = roundRangeToLines(editor?.getSelection(), { emptySelectionBehavior: 'null' })
@@ -165,8 +178,9 @@ registerAction2(class extends Action2 {
 		const agentWorkspaceService = accessor.get(IAgentWorkspaceService)
 		metricsService.capture('Chat Navigation', { type: 'Start New Chat' })
 
-		// コードの画面から呼ばれたときだけ、エディタの選択範囲を新しいスレッドに渡す (Ctrl+L と同じ理由)
-		const fromCodeView = !agentWorkspaceService.state.agentViewVisible
+		// 見えているエディタから呼ばれたときだけ、その選択範囲を新しいスレッドに渡す (Ctrl+L と同じ理由)。
+		// 下で画面を切り替える前に見ておく
+		const fromVisibleEditor = !isEditorCoveredByAgentView(editorService.getActiveCodeEditor(), agentWorkspaceService)
 
 		// get current selections and value to transfer
 		const oldThreadId = chatThreadsService.state.currentThreadId
@@ -192,7 +206,7 @@ registerAction2(class extends Action2 {
 
 
 		// if has selection, add it
-		if (!fromCodeView) return
+		if (!fromVisibleEditor) return
 		const editor = editorService.getActiveCodeEditor()
 		const model = editor?.getModel()
 		if (!model) return

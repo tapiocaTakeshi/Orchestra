@@ -413,3 +413,15 @@
 @media (prefers-reduced-motion: reduce) {
 	.orchestra-home__button { transition: none; }
 }
+
+
+/* ---------------------------------------------------------------------------
+ * エージェントの画面が前面のあいだ、その下にあるものを隠す
+ * Webview (ブラウザのタブ・Markdown のプレビュー・拡張機能のパネル) とノートブックの中身は、エディタ領域の中ではなく
+ * ウィンドウの一番外側に置かれるので、エディタ領域を操作不可 (inert) にしても、フォーカスや Tab が届いてしまう。
+ * visibility: hidden なら、見えないだけでなくフォーカスも受け取らない (印は cloudAgentsPane.ts が付ける)
+ * ------------------------------------------------------------------------- */
+.monaco-workbench.orchestra-agent-view-front > .notebookOverlay,
+.monaco-workbench.orchestra-agent-view-front > div:has(> .webview) {
+	visibility: hidden !important;
+}
