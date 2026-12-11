@@ -30,6 +30,7 @@
 
 import '../styles.css'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
 	AlertTriangle,
 	Archive,
@@ -88,6 +89,8 @@ import {
 } from 'lucide-react';
 
 import { CommandsRegistry } from '../../../../../../../platform/commands/common/commands.js';
+import { isRecentFolder, isRecentWorkspace } from '../../../../../../../platform/workspaces/common/workspaces.js';
+import type { URI } from '../../../../../../../base/common/uri.js';
 import { useAccessor, useAgentEnv, useAgentWorkspaceState, useCloudAgentState, useDivisionProjectConfig, useDivisionProjects, useIsDark, useRefreshModelState, useSettingsState } from '../util/services.js';
 import { TranslationKey, useTranslation } from '../util/i18n.js';
 import { ButtonVoiceInput } from '../util/VoiceInput.js';
@@ -4541,8 +4544,196 @@ const COMPACT_WIDTH = 700;
 const SIDEBAR_WIDTH = 260;
 const REVIEW_WIDTH = 360;
 
-/** ローカルの入力欄の下段の先頭に置くスイッチ (描き直しのたびに作り直さないよう、1 つを使い回す) */
-const LOCAL_COMPOSER_LEAD = <EnvSwitch />;
+// ---------------------------------------------------------------------------
+// ローカル: エージェントが作業するフォルダのチップ (クラウドの「作業する場所」と同じ形)
+// ---------------------------------------------------------------------------
+//
+// ローカルのエージェントは、このウィンドウで開いているフォルダの中で動く。1 つのウィンドウが開けるのは
+// 1 つのワークスペースだけなので、別のフォルダを選ぶとウィンドウがそのフォルダで開き直す
+// (スレッドはアプリ全体に保存されているので、会話はそのまま残る)。
+
+type LocalFolderOption = { key: string; name: string; detail: string; title: string; open: () => void };
+
+const uriName = (uri: URI): string => {
+	const parts = uri.path.split('/').filter(Boolean);
+	return parts[parts.length - 1] || uri.authority || uri.path;
+};
+const uriParent = (uri: URI): string => {
+	const parts = uri.path.split('/').filter(Boolean);
+	parts.pop();
+	return `${uri.scheme === 'file' ? '' : `${uri.scheme}://${uri.authority}`}/${parts.join('/')}`;
+};
+
+const LOCAL_FOLDER_RECENT_MAX = 12;
+
+const LocalFolderChip = () => {
+	const { t } = useTranslation();
+	const accessor = useAccessor();
+	const contextService = accessor.get('IWorkspaceContextService');
+	const workspacesService = accessor.get('IWorkspacesService');
+	const hostService = accessor.get('IHostService');
+	const fileDialogService = accessor.get('IFileDialogService');
+
+	const [folders, setFolders] = useState(() => contextService.getWorkspace().folders);
+	useEffect(() => {
+		const d = contextService.onDidChangeWorkspaceFolders(() => setFolders(contextService.getWorkspace().folders));
+		return () => d.dispose();
+	}, [contextService]);
+
+	const [open, setOpen] = useState(false);
+	const [query, setQuery] = useState('');
+	const [recent, setRecent] = useState<LocalFolderOption[] | null>(null);
+	const wrapRef = useRef<HTMLSpanElement>(null);
+	const menuRef = useRef<HTMLDivElement>(null);
+	const inputRef = useRef<HTMLInputElement>(null);
+	// 入力欄の箱ははみ出しを隠すので、メニューはパネルの根元に出し、チップの位置に合わせて置く (下に入らなければ上へ)
+	const [anchor, setAnchor] = useState<{ left: number; top?: number; bottom?: number; maxHeight: number } | null>(null);
+	useLayoutEffect(() => {
+		if (!open) { setAnchor(null); return; }
+		const place = () => {
+			const chip = wrapRef.current?.getBoundingClientRect();
+			const win = wrapRef.current?.ownerDocument.defaultView;
+			if (!chip || !win) return;
+			const below = win.innerHeight - chip.bottom - 12;
+			const above = chip.top - 12;
+			const left = Math.max(8, Math.min(chip.left, win.innerWidth - 388));
+			setAnchor(below >= 260 || below >= above
+				? { left, top: chip.bottom + 6, maxHeight: Math.min(440, below) }
+				: { left, bottom: win.innerHeight - chip.top + 6, maxHeight: Math.min(440, above) });
+		};
+		place();
+		const win = wrapRef.current?.ownerDocument.defaultView;
+		win?.addEventListener('resize', place);
+		return () => win?.removeEventListener('resize', place);
+	}, [open]);
+
+	const current = new Set(folders.map(f => f.uri.toString()));
+	useEffect(() => {
+		if (!open) return;
+		let disposed = false;
+		void workspacesService.getRecentlyOpened().then(r => {
+			if (disposed) return;
+			const options: LocalFolderOption[] = [];
+			for (const item of r.workspaces) {
+				if (isRecentFolder(item)) {
+					if (current.has(item.folderUri.toString())) continue;
+					const uri = item.folderUri;
+					options.push({ key: uri.toString(), name: uriName(uri), detail: uriParent(uri), title: uri.fsPath || uri.toString(), open: () => { void hostService.openWindow([{ folderUri: uri }], { forceReuseWindow: true }); } });
+				} else if (isRecentWorkspace(item)) {
+					const uri = item.workspace.configPath;
+					options.push({ key: uri.toString(), name: uriName(uri).replace(/\.code-workspace$/, ''), detail: uriParent(uri), title: uri.fsPath || uri.toString(), open: () => { void hostService.openWindow([{ workspaceUri: uri }], { forceReuseWindow: true }); } });
+				}
+			}
+			setRecent(options);
+		}).catch(() => { if (!disposed) setRecent([]); });
+		return () => { disposed = true; };
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [open, workspacesService, hostService]);
+
+	// 外をクリックしたら閉じる
+	useEffect(() => {
+		if (!open) return;
+		const onDown = (e: MouseEvent) => {
+			const target = e.target as Node;
+			if (wrapRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+			setOpen(false);
+		};
+		const doc = wrapRef.current?.ownerDocument ?? document;
+		doc.addEventListener('mousedown', onDown, true);
+		requestAnimationFrame(() => inputRef.current?.focus());
+		return () => doc.removeEventListener('mousedown', onDown, true);
+	}, [open]);
+
+	const label = folders.length === 0 ? t('localAgents.folder.none')
+		: folders.length === 1 ? folders[0].name
+			: `${folders[0].name} +${folders.length - 1}`;
+	const q = query.trim().toLowerCase();
+	const shown = (recent ?? []).filter(o => !q || o.name.toLowerCase().includes(q) || o.detail.toLowerCase().includes(q)).slice(0, LOCAL_FOLDER_RECENT_MAX);
+	const browse = () => { setOpen(false); void fileDialogService.pickFolderAndOpen({ forceNewWindow: false }); };
+	const portalRoot = open ? wrapRef.current?.closest<HTMLElement>('[data-oca-root]') ?? null : null;
+
+	return (
+		<span ref={wrapRef} style={{ position: 'relative', display: 'inline-flex', minWidth: 0 }}>
+			<button
+				type='button'
+				className='oca-chip'
+				data-active={open}
+				data-warn={folders.length === 0}
+				title={`${t('localAgents.folder.label')}: ${folders.map(f => f.uri.fsPath || f.name).join(', ') || label}`}
+				onClick={() => { setOpen(v => !v); setQuery(''); }}
+			>
+				{folders.length === 0 ? <FolderPlus size={12} /> : <Folder size={12} />}
+				<span style={ellipsis}>{label}</span>
+				<ChevronDown size={11} style={{ flexShrink: 0, opacity: 0.7 }} />
+			</button>
+			{open && anchor && portalRoot && createPortal(
+				<div
+					ref={menuRef}
+					role='dialog'
+					onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } }}
+					style={{
+						position: 'fixed', left: `${anchor.left}px`, ...(anchor.top !== undefined ? { top: `${anchor.top}px` } : { bottom: `${anchor.bottom}px` }),
+						zIndex: 50, width: '380px', maxWidth: '70vw', maxHeight: `${anchor.maxHeight}px`, overflowY: 'auto', boxSizing: 'border-box',
+						background: C.bgWidget, color: C.fg, border: `1px solid ${C.border}`, borderRadius: '10px',
+						boxShadow: `0 6px 24px ${C.shadow}`, padding: '8px', display: 'flex', flexDirection: 'column', gap: '8px', textAlign: 'left', whiteSpace: 'normal',
+					}}
+				>
+					<PopoverTitle>{t('localAgents.folder.label')}</PopoverTitle>
+					{folders.length > 0 && (
+						<div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
+							{folders.map(f => (
+								<div key={f.uri.toString()} className='oca-option' data-selected={true} title={f.uri.fsPath || f.uri.toString()} style={{ cursor: 'default' }}>
+									<span style={{ display: 'inline-flex', color: C.fgMuted }}><Folder size={13} /></span>
+									<span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+										<span style={ellipsis}>{f.name}</span>
+										<span style={{ ...ellipsis, fontSize: '11px', color: C.fgMuted }}>{uriParent(f.uri)}</span>
+									</span>
+									<span style={{ fontSize: '10.5px', color: C.fgMuted, flexShrink: 0 }}>{t('localAgents.folder.current')}</span>
+									<CheckCircle2 size={12} style={{ flexShrink: 0 }} />
+								</div>
+							))}
+						</div>
+					)}
+					<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+						<PopoverTitle>{t('localAgents.folder.recent')}</PopoverTitle>
+					</div>
+					{(recent?.length ?? 0) > 5 && (
+						<input
+							ref={inputRef}
+							value={query}
+							onChange={e => setQuery(e.target.value)}
+							onKeyDown={e => { if (e.key === 'Enter' && shown[0]) { setOpen(false); shown[0].open(); } }}
+							placeholder={t('localAgents.folder.filter')}
+							style={{ width: '100%', boxSizing: 'border-box', padding: '5px 8px', fontSize: '12px', fontFamily: 'inherit', color: C.fg, background: 'transparent', border: `1px solid ${C.border}`, borderRadius: '6px', outline: 'none' }}
+						/>
+					)}
+					<div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
+						{recent === null && <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', color: C.fgMuted, padding: '4px 2px' }}><Spinner size={10} /></div>}
+						{recent !== null && shown.length === 0 && <div style={{ fontSize: '11.5px', color: C.fgMuted, padding: '2px' }}>{t('localAgents.folder.noRecent')}</div>}
+						{shown.map(o => (
+							<button key={o.key} type='button' className='oca-option' title={o.title} onClick={() => { setOpen(false); o.open(); }}>
+								<span style={{ display: 'inline-flex', color: C.fgMuted }}><Folder size={13} /></span>
+								<span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+									<span style={{ ...ellipsis, maxWidth: '100%' }}>{o.name}</span>
+									<span style={{ ...ellipsis, maxWidth: '100%', fontSize: '11px', color: C.fgMuted }}>{o.detail}</span>
+								</span>
+							</button>
+						))}
+					</div>
+					<button type='button' className='oca-option' onClick={browse}>
+						<span style={{ display: 'inline-flex', color: C.fgMuted }}><FolderOpen size={13} /></span>
+						<span style={{ flex: 1, minWidth: 0, ...ellipsis }}>{t('localAgents.folder.browse')}</span>
+					</button>
+					<div style={{ fontSize: '11px', color: C.fgMuted, lineHeight: 1.4 }}>{t('localAgents.folder.switchHint')}</div>
+				</div>,
+				portalRoot,
+			)}
+		</span>
+	);
+};
+
+/** ローカルの入力欄の下段の先頭に置くもの: 実行環境のスイッチと作業フォルダ (描き直しのたびに作り直さないよう、1 つを使い回す) */
+const LOCAL_COMPOSER_LEAD = <><EnvSwitch /><LocalFolderChip /></>;
 
 const CloudAgentsPanelInner = ({ width }: { width: number }) => {
 	const { t } = useTranslation();
@@ -4851,6 +5042,7 @@ export const CloudAgentsPanel = () => {
 	return (
 		<div
 			ref={rootRef}
+			data-oca-root=''
 			className={`@@void-scope ${isDark ? 'dark' : ''}`}
 			style={{ height: '100%', width: '100%', overflow: 'hidden', background: C.bg, color: C.fg, fontSize: '13px' }}
 		>
