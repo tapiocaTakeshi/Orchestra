@@ -8,7 +8,7 @@ import { EditorInput } from '../../../common/editor/editorInput.js';
 import * as nls from '../../../../nls.js';
 import { EditorExtensions } from '../../../common/editor.js';
 import { EditorPane } from '../../../browser/parts/editor/editorPane.js';
-import { IEditorGroup, IEditorGroupsService } from '../../../services/editor/common/editorGroupsService.js';
+import { IEditorGroup } from '../../../services/editor/common/editorGroupsService.js';
 import { ITelemetryService } from '../../../../platform/telemetry/common/telemetry.js';
 import { IThemeService } from '../../../../platform/theme/common/themeService.js';
 import { IStorageService } from '../../../../platform/storage/common/storage.js';
@@ -19,7 +19,6 @@ import { Action2, MenuId, MenuRegistry, registerAction2 } from '../../../../plat
 import { OrchestraTitleBarMoreMenu } from './orchestraTitleBarMenu.js';
 import { Registry } from '../../../../platform/registry/common/platform.js';
 import { ServicesAccessor } from '../../../../editor/browser/editorExtensions.js';
-import { IEditorService } from '../../../services/editor/common/editorService.js';
 import { URI } from '../../../../base/common/uri.js';
 import { ContextKeyExpr } from '../../../../platform/contextkey/common/contextkey.js';
 
@@ -29,7 +28,7 @@ import { Codicon } from '../../../../base/common/codicons.js';
 import { toDisposable } from '../../../../base/common/lifecycle.js';
 import { ORCHESTRA_OPEN_COST_MANAGEMENT_ACTION_ID, ORCHESTRA_OPEN_DIVISION_PROJECTS_ACTION_ID, ORCHESTRA_OPEN_SOCIAL_ACTION_ID } from './actionIDs.js';
 import { IAgentWorkspaceService } from './agentWorkspaceServiceInterface.js';
-import { isVoidSettingsTab, requestVoidSettingsTab, VoidSettingsTab } from './voidSettingsTabRequest.js';
+import { isVoidSettingsTab, VoidSettingsTab } from './voidSettingsTabRequest.js';
 
 
 // refer to preferences.contribution.ts keybindings editor
@@ -143,32 +142,15 @@ registerAction2(class extends Action2 {
 		});
 	}
 
+	// 設定はエディタのタブではなく、既定の画面 (エージェントの画面) の中に出す。開いていれば閉じる
 	async run(accessor: ServicesAccessor): Promise<void> {
-		const editorService = accessor.get(IEditorService);
-		const editorGroupService = accessor.get(IEditorGroupsService);
-
-		const instantiationService = accessor.get(IInstantiationService);
-		// エージェントの画面の下に隠れている設定画面は「開いている」と数えない (閉じずに前面に出す)
-		const agentViewVisible = accessor.get(IAgentWorkspaceService).state.agentViewVisible;
-
-		// if is open, close it
-		const openEditors = editorService.findEditors(VoidSettingsInput.RESOURCE); // should only have 0 or 1 elements...
-		if (openEditors.length !== 0) {
-			const openEditor = openEditors[0].editor
-			const covered = agentViewVisible && accessor.get(IEditorGroupsService).getGroup(openEditors[0].groupId)?.windowId === accessor.get(IEditorGroupsService).mainPart.windowId;
-			const isCurrentlyOpen = !covered && editorService.activeEditor?.resource?.fsPath === openEditor.resource?.fsPath
-			if (isCurrentlyOpen)
-				await editorService.closeEditors(openEditors)
-			else
-				await editorGroupService.activeGroup.openEditor(openEditor)
+		const agentWorkspaceService = accessor.get(IAgentWorkspaceService);
+		const { agentViewVisible, settingsVisible } = agentWorkspaceService.state;
+		if (agentViewVisible && settingsVisible) {
+			agentWorkspaceService.hideSettings();
 			return;
 		}
-
-
-		// else open it
-		const input = instantiationService.createInstance(VoidSettingsInput);
-
-		await editorGroupService.activeGroup.openEditor(input);
+		agentWorkspaceService.showSettings();
 	}
 })
 
@@ -186,22 +168,8 @@ registerAction2(class extends Action2 {
 	}
 	// 引数 { tab } でタブを指定できる (例: executeCommand(VOID_OPEN_SETTINGS_ACTION_ID, { tab: 'division' }))
 	async run(accessor: ServicesAccessor, options?: unknown): Promise<void> {
-		const editorService = accessor.get(IEditorService);
-		const instantiationService = accessor.get(IInstantiationService);
-
-		// close all instances if found
-		const openEditors = editorService.findEditors(VoidSettingsInput.RESOURCE);
-		if (openEditors.length > 0) {
-			await editorService.closeEditors(openEditors);
-		}
-
-		// 閉じてから頼む (閉じる前だと、閉じる設定画面のほうが受け取ってしまう)
 		const tab = options && typeof options === 'object' ? (options as { tab?: unknown }).tab : undefined;
-		if (isVoidSettingsTab(tab)) requestVoidSettingsTab(tab);
-
-		// then, open one single editor
-		const input = instantiationService.createInstance(VoidSettingsInput);
-		await editorService.openEditor(input);
+		accessor.get(IAgentWorkspaceService).showSettings(isVoidSettingsTab(tab) ? tab : undefined);
 	}
 })
 
@@ -209,25 +177,12 @@ registerAction2(class extends Action2 {
 // ---------------------------------------------------------------------------
 // 設定画面を特定のタブで開く: Division プロジェクト / コスト管理 / ソーシャル
 //
-// タイトルバーの「⋯」から、どちらの実行環境でも同じ画面に手が届くようにする。エディタ領域に開くので、
-// コードの画面が前面に出る。開いていれば (閉じずに) 前面に出してタブを切り替え、なければ今のエディタグループに開く。
+// タイトルバーの「⋯」から、どちらの実行環境でも同じ画面に手が届くようにする。エディタ領域には開かず、
+// 既定の画面 (エージェントの画面) の中に設定画面を出す。開いていれば閉じずにタブだけ切り替える。
 // ---------------------------------------------------------------------------
 
 const openVoidSettingsAtTab = async (accessor: ServicesAccessor, tab: VoidSettingsTab): Promise<void> => {
-	const editorService = accessor.get(IEditorService);
-	const editorGroupService = accessor.get(IEditorGroupsService);
-	const instantiationService = accessor.get(IInstantiationService);
-
-	requestVoidSettingsTab(tab);
-	const openEditors = editorService.findEditors(VoidSettingsInput.RESOURCE);
-	if (openEditors.length !== 0) {
-		const { editor, groupId } = openEditors[0];
-		const group = editorGroupService.getGroup(groupId) ?? editorGroupService.activeGroup;
-		await group.openEditor(editor);
-		group.focus();
-		return;
-	}
-	await editorGroupService.activeGroup.openEditor(instantiationService.createInstance(VoidSettingsInput), { pinned: true });
+	accessor.get(IAgentWorkspaceService).showSettings(tab);
 };
 
 registerAction2(class extends Action2 {

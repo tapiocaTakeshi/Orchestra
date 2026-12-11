@@ -38,6 +38,7 @@ import { IWorkspaceContextService, WorkbenchState } from '../../../../platform/w
 import { FileOperation, IFileService } from '../../../../platform/files/common/files.js';
 
 import { mountCloudAgents } from './react/out/cloud-agents-tsx/index.js';
+import { mountVoidSettings } from './react/out/void-settings-tsx/index.js';
 import { ICloudAgentService } from './cloudAgentServiceInterface.js';
 import { IAgentWorkspaceService } from './agentWorkspaceServiceInterface.js';
 import {
@@ -75,6 +76,11 @@ class AgentWorkspaceHost extends Disposable implements IWorkbenchContribution {
 
 	/** タイトルバーの下を覆う画面 */
 	private readonly root: HTMLElement;
+	/** 会話の画面 (React) を載せる場所 */
+	private readonly agentEl: HTMLElement;
+	/** 会話の画面の上に重ねる Orchestra の設定画面。最初に開いたときに中身を作る */
+	private readonly settingsEl: HTMLElement;
+	private settingsMounted = false;
 
 	/** 復元が終わって、中身 (React) とイベントの監視を始めたか */
 	private started = false;
@@ -113,6 +119,10 @@ class AgentWorkspaceHost extends Disposable implements IWorkbenchContribution {
 		});
 		this._register(toDisposable(() => this.root.remove()));
 
+		this.agentEl = append(this.root, $('.orchestra-agent-workspace-main'));
+		Object.assign(this.agentEl.style, { position: 'absolute', inset: '0' });
+		this.settingsEl = this.createSettingsLayer();
+
 		this.applyVisibility(false);
 		// タイトルバーの高さが変わったら (全画面表示・ズームなど) 合わせる
 		this._register(this.layoutService.onDidLayoutMainContainer(() => this.position()));
@@ -129,7 +139,7 @@ class AgentWorkspaceHost extends Disposable implements IWorkbenchContribution {
 		this.prepareCodeView();
 
 		this.instantiationService.invokeFunction(accessor => {
-			const disposeFn = mountCloudAgents(this.root, accessor)?.dispose;
+			const disposeFn = mountCloudAgents(this.agentEl, accessor)?.dispose;
 			this._register(toDisposable(() => disposeFn?.()));
 		});
 		this._register(toDisposable(() => this.cloudAgentService.setPaneVisible(false)));
@@ -191,6 +201,79 @@ class AgentWorkspaceHost extends Disposable implements IWorkbenchContribution {
 		}
 	}
 
+	/**
+	 * 設定画面の層: 上に「会話に戻る」の帯、下に設定 (React の Settings)。
+	 * 設定はエディタのタブとしては開かず、既定の画面 (エージェントの画面) の中に出す。
+	 */
+	private createSettingsLayer(): HTMLElement {
+		const layer = append(this.root, $('.orchestra-agent-settings'));
+		layer.tabIndex = -1;
+		Object.assign(layer.style, {
+			position: 'absolute', inset: '0', zIndex: '1', display: 'none', flexDirection: 'column',
+			background: 'var(--vscode-editor-background)',
+		});
+
+		const header = append(layer, $('.orchestra-agent-settings-header'));
+		Object.assign(header.style, {
+			flex: '0 0 auto', height: '40px', display: 'flex', alignItems: 'center', gap: '10px', padding: '0 16px',
+			borderBottom: '1px solid var(--vscode-editorGroupHeader-tabsBorder, var(--vscode-widget-border, transparent))',
+			background: 'var(--vscode-sideBar-background)', color: 'var(--vscode-foreground)',
+		});
+		const back = append(header, $('button.orchestra-agent-settings-back')) as HTMLButtonElement;
+		back.type = 'button';
+		back.title = nls.localize('orchestraSettings.backTitle', "会話に戻る (Esc)");
+		Object.assign(back.style, {
+			display: 'inline-flex', alignItems: 'center', gap: '6px', height: '26px', padding: '0 10px 0 6px',
+			border: 'none', borderRadius: '6px', background: 'transparent', color: 'inherit', cursor: 'pointer', font: 'inherit', fontSize: '12.5px',
+		});
+		append(back, $(`span.codicon.codicon-${Codicon.arrowLeft.id}`));
+		append(back, $('span')).textContent = nls.localize('orchestraSettings.back', "会話に戻る");
+		back.addEventListener('mouseenter', () => { back.style.background = 'var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground))'; });
+		back.addEventListener('mouseleave', () => { back.style.background = 'transparent'; });
+		back.addEventListener('click', () => this.agentWorkspaceService.hideSettings());
+
+		const sep = append(header, $('span'));
+		Object.assign(sep.style, { width: '1px', height: '16px', background: 'var(--vscode-widget-border, transparent)' });
+		const title = append(header, $('span'));
+		title.textContent = nls.localize('orchestraSettings.title', "設定");
+		Object.assign(title.style, { fontSize: '13px', fontWeight: '600' });
+
+		const body = append(layer, $('.orchestra-agent-settings-body'));
+		Object.assign(body.style, { flex: '1 1 auto', minHeight: '0', position: 'relative', overflow: 'hidden' });
+
+		layer.addEventListener('keydown', e => {
+			if (e.key !== 'Escape' || e.defaultPrevented) return;
+			const target = e.target as HTMLElement | null;
+			// 入力中の欄やメニューの Esc はそちらに任せる
+			if (target && target !== layer && target.closest('input, textarea, select, [contenteditable="true"], [role="listbox"], [role="menu"]')) return;
+			e.preventDefault();
+			this.agentWorkspaceService.hideSettings();
+		});
+		return layer;
+	}
+
+	private applySettingsVisibility(): void {
+		const { agentViewVisible, settingsVisible } = this.agentWorkspaceService.state;
+		const show = agentViewVisible && settingsVisible;
+		const wasShown = this.settingsEl.style.display !== 'none';
+		if (show && !this.settingsMounted && this.started) {
+			this.settingsMounted = true;
+			const body = this.settingsEl.querySelector<HTMLElement>('.orchestra-agent-settings-body')!;
+			const mountEl = append(body, $('div'));
+			Object.assign(mountEl.style, { position: 'absolute', inset: '0' });
+			this.instantiationService.invokeFunction(accessor => {
+				const disposeFn = mountVoidSettings(mountEl, accessor)?.dispose;
+				this._register(toDisposable(() => disposeFn?.()));
+			});
+		}
+		this.settingsEl.style.display = show ? 'flex' : 'none';
+		// 下の会話の画面にはフォーカスも Tab も届かないようにする
+		this.agentEl.toggleAttribute('inert', show);
+		if (show && !wasShown) {
+			this.settingsEl.focus();
+		}
+	}
+
 	private position(): void {
 		this.root.style.top = `${this.layoutService.mainContainerOffset.top}px`;
 	}
@@ -206,6 +289,7 @@ class AgentWorkspaceHost extends Disposable implements IWorkbenchContribution {
 
 		this.position();
 		this.root.style.display = agentViewVisible ? '' : 'none';
+		this.applySettingsVisibility();
 
 		// 隠れている VS Code の部品には、フォーカスも操作も渡さない。こうしておかないと、エージェントがファイルを
 		// 消してタブが入れ替わったときなどに、見えていないエディタがフォーカスを取り、入力がそちらへ流れてしまう
@@ -219,7 +303,7 @@ class AgentWorkspaceHost extends Disposable implements IWorkbenchContribution {
 		// クラウドの会話を見ているあいだだけ、一覧の取得を速くする (完了の通知も、見ている会話の分は出さない)。
 		// 起動の途中 (start より前) はサービスを起こさない
 		if (this.started) {
-			this.cloudAgentService.setPaneVisible(agentViewVisible && env === 'cloud');
+			this.cloudAgentService.setPaneVisible(agentViewVisible && !this.agentWorkspaceService.state.settingsVisible && env === 'cloud');
 		}
 
 		if (moveFocus && !agentViewVisible && hadFocus) {

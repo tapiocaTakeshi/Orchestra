@@ -20,6 +20,7 @@ import { IStorageService, StorageScope, StorageTarget } from '../../../../platfo
 import { IEditorService } from '../../../services/editor/common/editorService.js';
 import { AgentWorkspaceRevealOptions, AgentWorkspaceState, IAgentWorkspaceService } from './agentWorkspaceServiceInterface.js';
 import { AgentEnv, ORCHESTRA_UI_MODE_SETTING, parseAgentEnv } from './orchestraUiModeTypes.js';
+import { requestVoidSettingsTab, VoidSettingsTab } from './voidSettingsTabRequest.js';
 
 /** 最後に選んだ実行環境 (プロファイルごと) */
 const ENV_STORAGE_KEY = 'orchestra.agentWorkspace.env';
@@ -54,13 +55,14 @@ class AgentWorkspaceService extends Disposable implements IAgentWorkspaceService
 			// 起動したらまずエージェントの画面。コードの画面はファイルを開いたときに前面に出る
 			agentViewVisible: true,
 			focusRequest: 0,
+			settingsVisible: false,
 		};
 	}
 
 	private _setState(next: Partial<AgentWorkspaceState>): void {
 		const prev = this._state;
 		const state = { ...prev, ...next };
-		if (state.env === prev.env && state.agentViewVisible === prev.agentViewVisible && state.focusRequest === prev.focusRequest) {
+		if (state.env === prev.env && state.agentViewVisible === prev.agentViewVisible && state.focusRequest === prev.focusRequest && state.settingsVisible === prev.settingsVisible) {
 			return;
 		}
 		this._state = state;
@@ -85,12 +87,22 @@ class AgentWorkspaceService extends Disposable implements IAgentWorkspaceService
 		this._setState({
 			env: options?.env ?? this._state.env,
 			agentViewVisible: true,
+			settingsVisible: false,
 			focusRequest: options?.focus === false ? this._state.focusRequest : this._state.focusRequest + 1,
 		});
 	}
 
 	showCodeView(): void {
-		this._setState({ agentViewVisible: false });
+		this._setState({ agentViewVisible: false, settingsVisible: false });
+	}
+
+	showSettings(tab?: VoidSettingsTab): void {
+		if (tab) requestVoidSettingsTab(tab);
+		this._setState({ agentViewVisible: true, settingsVisible: true });
+	}
+
+	hideSettings(): void {
+		this._setState({ settingsVisible: false, focusRequest: this._state.focusRequest + 1 });
 	}
 
 	async openEditorInBackground(input: IResourceEditorInput): Promise<void> {
