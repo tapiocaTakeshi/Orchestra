@@ -49,6 +49,9 @@ import { ITerminalToolService } from '../../../terminalToolService.js'
 import { ILanguageService } from '../../../../../../../editor/common/languages/language.js'
 import { IVoidModelService } from '../../../../common/voidModelService.js'
 import { IWorkspaceContextService } from '../../../../../../../platform/workspace/common/workspace.js'
+import { IWorkspacesService } from '../../../../../../../platform/workspaces/common/workspaces.js'
+import { IHostService } from '../../../../../../../workbench/services/host/browser/host.js'
+import { IFileDialogService } from '../../../../../../../platform/dialogs/common/dialogs.js'
 import { IVoidCommandBarService } from '../../../voidCommandBarServiceInterface.js'
 import { INativeHostService } from '../../../../../../../platform/native/common/native.js';
 import { IEditCodeService } from '../../../editCodeServiceInterface.js'
@@ -326,6 +329,9 @@ const getReactAccessor = (accessor: ServicesAccessor) => {
 		ILanguageService: accessor.get(ILanguageService),
 		IVoidModelService: accessor.get(IVoidModelService),
 		IWorkspaceContextService: accessor.get(IWorkspaceContextService),
+		IWorkspacesService: accessor.get(IWorkspacesService),
+		IHostService: accessor.get(IHostService),
+		IFileDialogService: accessor.get(IFileDialogService),
 
 		IVoidCommandBarService: accessor.get(IVoidCommandBarService),
 		INativeHostService: accessor.get(INativeHostService),
