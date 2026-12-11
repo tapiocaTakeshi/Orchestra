@@ -14,6 +14,7 @@ import type { URI } from '../../../../base/common/uri.js';
 import type { IResourceEditorInput } from '../../../../platform/editor/common/editor.js';
 import { createDecorator } from '../../../../platform/instantiation/common/instantiation.js';
 import type { AgentEnv } from './orchestraUiModeTypes.js';
+import type { VoidSettingsTab } from './voidSettingsTabRequest.js';
 
 export type AgentWorkspaceState = {
 	/** 手前に出ている実行環境。新しいスレッドはここで動き、中央にはこの環境の会話が出る */
@@ -22,6 +23,8 @@ export type AgentWorkspaceState = {
 	agentViewVisible: boolean;
 	/** 「入力欄にフォーカスして」の通し番号。増えたら、React 側が今の実行環境の入力欄にフォーカスする */
 	focusRequest: number;
+	/** エージェントの画面の上に Orchestra の設定画面を出しているか (エディタには開かない) */
+	settingsVisible: boolean;
 };
 
 export type AgentWorkspaceRevealOptions = {
@@ -56,10 +59,18 @@ export interface IAgentWorkspaceService {
 
 	/** switchEnv で実行環境が変わる直前 (状態はまだ切り替え前) */
 	readonly onWillSwitchEnv: Event<{ from: AgentEnv; to: AgentEnv }>;
-	/** エージェントの画面を前面に出す。コマンドや通知から「この会話を見せたい」ときはこれを使う */
+	/** エージェントの画面を前面に出す (設定画面が出ていれば閉じて会話に戻る)。コマンドや通知から「この会話を見せたい」ときはこれを使う */
 	reveal(options?: AgentWorkspaceRevealOptions): void;
 	/** コードの画面 (エディタ・ファイル一覧・ターミナル) を前面に出す */
 	showCodeView(): void;
+
+	/**
+	 * Orchestra の設定画面を、エージェントの画面 (既定の画面) の中に出す。コードの画面には切り替えない。
+	 * tab を渡すとそのタブで開く (表示中ならその場で切り替わる)
+	 */
+	showSettings(tab?: VoidSettingsTab): void;
+	/** 設定画面を閉じて、エージェントの画面 (会話) に戻る */
+	hideSettings(): void;
 
 	/**
 	 * エージェントの画面を前面に出したまま、エディタでファイルを開く。
