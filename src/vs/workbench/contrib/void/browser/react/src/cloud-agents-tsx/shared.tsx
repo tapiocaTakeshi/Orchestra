@@ -9,17 +9,18 @@
 // oca- で始まるクラス (:hover などが要るもの) の CSS は CloudAgentsPanel.tsx の PANEL_CSS にあり、パネルの中ならどこでも使える。
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Cloud, Laptop, Loader2 } from 'lucide-react';
+import { ChevronDown, Cloud, Laptop, Loader2, SlidersHorizontal } from 'lucide-react';
 
+import { AiLoading } from '../util/AiLoading.js';
 import { useAccessor, useAgentEnv } from '../util/services.js';
-import { useTranslation } from '../util/i18n.js';
+import { type TranslationKey, useTranslation } from '../util/i18n.js';
 import { CLASS_PREFIX, scopedCss } from '../util/scopedCss.js';
 import type { AgentEnv } from '../../../orchestraUiModeTypes.js';
 
 
 // 色はローカルの会話 (SidebarChat) や設定画面と同じトークン (styles.css) を使う。
 // void-* は styles.css が VS Code のテーマ変数から作る色 (Orchestra Dark / Light / Sun Red のどれにも追従する)。
-//   背景: チャットと同じ void-bg-2 (サイドバーの背景)、入力欄とポップオーバーは void-bg-1
+//   背景: 中央はエディタの背景、左右はサイドバー、入力欄とポップオーバーは void-bg-1
 //   文字: void-fg-1 / 補足は void-fg-3 / さらに弱いものは void-fg-4
 //   枠: void-border-2〜3 (チャットの区切り線と同じ 60% の混ぜ方)
 //   ホバー・選択: 文字色を 6% / 10% 混ぜる (チャットのチップ・メニューと同じ)
@@ -29,15 +30,15 @@ export const C = {
 	fg: 'var(--void-fg-1)',
 	fgMuted: 'var(--void-fg-3)',
 	fgFaint: 'var(--void-fg-4)',
-	bg: 'var(--void-bg-2)',
-	bgSide: 'var(--void-bg-2-alt)',
+	bg: 'var(--void-bg-3)',
+	bgSide: 'var(--void-bg-2)',
 	bgWidget: 'var(--void-bg-1)',
 	bgInput: 'var(--void-bg-1)',
 	fgInput: 'var(--void-fg-1)',
 	border: 'color-mix(in srgb, var(--void-border-2) 60%, transparent)',
 	borderInput: 'var(--void-border-3)',
 	hover: 'color-mix(in srgb, var(--void-fg-1) 6%, transparent)',
-	selected: 'color-mix(in srgb, var(--void-fg-1) 10%, transparent)',
+	selected: 'color-mix(in srgb, var(--void-fg-1) 8%, transparent)',
 	selectedFg: 'var(--void-fg-1)',
 	link: 'var(--void-link-color)',
 	accent: 'var(--void-link-color)',
@@ -219,13 +220,32 @@ export const workspaceCss = (css: string): string => {
 
 /** SHARED_CSS のクラス (oca- で始まる)。CloudAgentsPanel.tsx が PANEL_CSS と一緒に workspaceCss に通して 1 回だけ出す */
 export const SHARED_CSS = `
-.oca-env { display: inline-flex; align-items: center; gap: 2px; height: 24px; padding: 2px; box-sizing: border-box; border-radius: 8px; background: ${C.hover}; flex-shrink: 0; }
-.oca-env-seg { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border: none; border-radius: 6px; background: transparent; color: ${C.fgMuted}; font-size: 11.5px; line-height: 1; font-family: inherit; cursor: pointer; white-space: nowrap; }
-.oca-env-seg:hover { color: ${C.fg}; }
-.oca-env-seg[data-active="true"] { background: ${C.bgWidget}; color: ${C.fg}; box-shadow: 0 0 0 1px ${C.border}, 0 1px 2px rgba(0, 0, 0, 0.12); cursor: default; }
-.oca-env-seg:focus-visible { outline: none; box-shadow: 0 0 0 1px ${C.focus}; }
-.oca-composer-shell { border: 1px solid ${C.borderInput}; border-radius: 16px; background: ${C.bgInput}; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 10px 28px -16px rgba(0, 0, 0, 0.35); transition: border-color 0.12s; }
-.oca-composer-shell:focus-within { border-color: ${C.focus}; }
+/* 文字の濃淡はエディタの配色に合わせる。警告・エラー・差分にはテーマ固有の色を残す。 */
+&[data-oca-root] {
+	--void-fg-3: color-mix(in srgb, var(--void-fg-1) 68%, var(--void-bg-3));
+	--void-fg-4: color-mix(in srgb, var(--void-fg-1) 60%, var(--void-bg-3));
+}
+.oca-env { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; color: ${C.fg}; border-radius: 6px; }
+.oca-env:hover { background: ${C.hover}; }
+.oca-env > svg { position: absolute; pointer-events: none; }
+.oca-env > svg:first-child { left: 7px; }
+.oca-env > svg:last-child { right: 6px; opacity: 0.7; }
+.oca-env select { appearance: none; field-sizing: content; background: transparent; border: none; padding: 0 21px 0 24px; height: 24px; color: inherit; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+.oca-env option { background: ${C.bgWidget}; color: ${C.fg}; }
+.oca-env:focus-within { box-shadow: 0 0 0 1px var(--vscode-focusBorder); }
+.oca-composer-shell {
+	border: 1px solid var(--vscode-contrastBorder, ${tint(C.fg, 17)});
+	border-radius: 13px;
+	background: ${C.bgInput};
+	transition: border-color 0.12s;
+}
+.oca-composer-shell:focus-within { border-color: var(--vscode-contrastActiveBorder, ${tint(C.fg, 54)}); }
+.oca-composer-shell .oca-chip { min-width: 0; max-width: min(240px, 100%); }
+.oca-composer-shell .oca-chip svg { flex-shrink: 0; }
+.oca-examples { user-select: none; }
+.oca-examples summary { display: flex; width: fit-content; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 6px; list-style: none; cursor: pointer; color: ${C.fgMuted}; font-size: 12px; }
+.oca-examples summary:hover { background: ${C.hover}; color: ${C.fg}; }
+.oca-examples[open] summary svg { transform: rotate(180deg); }
 .oca-example { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; min-width: 0; padding: 6px 8px; border: none; border-radius: 8px; background: transparent; color: ${C.fgMuted}; font-size: 12.5px; font-family: inherit; text-align: left; cursor: pointer; }
 .oca-example:hover { background: ${C.hover}; color: ${C.fg}; }
 .oca-example:focus-visible { outline: none; box-shadow: inset 0 0 0 1px ${C.focus}; }
@@ -234,37 +254,74 @@ export const SHARED_CSS = `
 export const EnvIcon = ({ env, size = 12, style }: { env: AgentEnv; size?: number; style?: React.CSSProperties }) =>
 	env === 'cloud' ? <Cloud size={size} style={{ flexShrink: 0, ...style }} /> : <Laptop size={size} style={{ flexShrink: 0, ...style }} />;
 
-const ENVS: AgentEnv[] = ['cloud', 'local'];
-
-/**
- * 実行環境 (クラウド / ローカル) のスイッチ。入力欄の下段の左端に置く。
- * 押すと中央の会話がその実行環境のものに入れ替わり、入力欄にフォーカスが移る (レイアウトは変わらない)。
- */
+// タイトルバーと同じ実行環境。入力欄では現在の選択だけを表示する。
 export const EnvSwitch = () => {
-	const accessor = useAccessor();
-	const agentWorkspaceService = accessor.get('IAgentWorkspaceService');
+	const agentWorkspaceService = useAccessor().get('IAgentWorkspaceService');
 	const env = useAgentEnv();
 	const { t } = useTranslation();
 	return (
-		<div className='oca-env' role='radiogroup' aria-label={t('workspace.env.label')} onClick={e => e.stopPropagation()}>
-			{ENVS.map(e => (
-				<button
-					key={e}
-					type='button'
-					role='radio'
-					aria-checked={env === e}
-					data-active={env === e}
-					className='oca-env-seg'
-					title={t(e === 'cloud' ? 'workspace.env.cloud.hint' : 'workspace.env.local.hint')}
-					onClick={() => { if (env !== e) agentWorkspaceService.switchEnv(e); }}
-				>
-					<EnvIcon env={e} size={12} />
-					<span>{t(e === 'cloud' ? 'workspace.env.cloud' : 'workspace.env.local')}</span>
-				</button>
-			))}
-		</div>
+		<label className='oca-env' title={t(env === 'cloud' ? 'workspace.env.cloud.hint' : 'workspace.env.local.hint')} onClick={e => e.stopPropagation()}>
+			<EnvIcon env={env} />
+			<select
+				aria-label={t('workspace.env.label')}
+				value={env}
+				onChange={e => {
+					const next = e.currentTarget.value;
+					if (next === 'cloud' || next === 'local') agentWorkspaceService.switchEnv(next);
+				}}
+			>
+				<option value='cloud'>{t('workspace.env.cloud')}</option>
+				<option value='local'>{t('workspace.env.local')}</option>
+			</select>
+			<ChevronDown size={11} />
+		</label>
 	);
 };
+
+/** 日常的に使う項目は入力欄に残し、細かい設定はこのボタンで開く。 */
+export const ComposerOptionsButton = ({ open, onToggle }: { open: boolean; onToggle: () => void }) => {
+	const { t } = useTranslation();
+	return (
+		<button
+			type='button'
+			className='oca-chip'
+			data-active={open}
+			aria-expanded={open}
+			title={t('cloudAgents.new.moreOptions')}
+			aria-label={t('cloudAgents.new.moreOptions')}
+			onClick={e => { e.stopPropagation(); onToggle(); }}
+		>
+			<SlidersHorizontal size={14} />
+		</button>
+	);
+};
+
+// 実行中や PR の操作が増えたときは、見出しの幅を確保して操作をまとめて次の行へ送る。
+export const ThreadHeader = ({ leftSlot, heading, children }: {
+	leftSlot?: React.ReactNode;
+	heading: React.ReactNode;
+	children: React.ReactNode;
+}) => (
+	<div style={{
+		position: 'relative', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '3px 8px',
+		padding: leftSlot ? '3px 10px 3px 8px' : '3px 10px 3px 16px', minHeight: HEADER_HEIGHT,
+		flexShrink: 0, minWidth: 0, borderBottom: '1px solid ' + C.border,
+	}}>
+		{leftSlot}
+		<div style={{ flex: '1 1 176px', minWidth: 0 }}>{heading}</div>
+		<div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: '4px 8px', marginLeft: 'auto', minWidth: 0 }}>
+			{children}
+		</div>
+	</div>
+);
+
+// 状態は見出しの隣にテキストで示す。操作できるボタンとは区別する。
+export const ThreadStatus = ({ label, color, running }: { label: string; color: string; running: boolean }) => (
+	<span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px', fontWeight: 500, color, whiteSpace: 'nowrap', flexShrink: 0 }}>
+		{running && <AiLoading size={11} />}
+		{label}
+	</span>
+);
 
 /** スレッドがどちらで動いているかの小さな表示 (会話のヘッダー用。切り替えはできない) */
 export const EnvBadge = ({ env }: { env: AgentEnv }) => {
@@ -287,24 +344,39 @@ export const EnvBadge = ({ env }: { env: AgentEnv }) => {
 export const newThreadPageStyle: React.CSSProperties = {
 	flex: '1 1 0', minHeight: 0, overflowY: 'auto',
 	display: 'flex', flexDirection: 'column', alignItems: 'center',
-	padding: 'clamp(40px, 16vh, 180px) 20px 24px',
+	padding: 'clamp(12px, 40vh - 148px, 360px) clamp(12px, 3vw, 32px) 24px',
 	boxSizing: 'border-box',
 };
 
 /** 新しいスレッドの画面で、見出し・入力欄・その下のものを入れる列 */
 export const newThreadColumnStyle: React.CSSProperties = {
-	width: '100%', maxWidth: `${COLUMN_MAX_WIDTH}px`,
+	width: '100%', maxWidth: `${COLUMN_MAX_WIDTH}px`, flexShrink: 0,
 	display: 'flex', flexDirection: 'column',
 };
 
-/** 新しいスレッドの画面の見出し (クラウドとローカルで同じ位置・同じ大きさ。2 行目だけが実行環境で変わる) */
-export const NewThreadHero = () => {
-	const env = useAgentEnv();
+// 起動画面と同じロゴを、選択中のテーマの文字色で表示する。
+const logoUrl = new URL('../assets/orchestra_icon_nonbackground.png', import.meta.url).href;
+export const NewThreadHero = () => (
+	<h1 style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', margin: '0 0 24px', fontSize: '26px', fontWeight: 600, lineHeight: '36px', letterSpacing: '-0.035em', color: C.fg, userSelect: 'none' }}>
+		<span aria-hidden='true' style={{ width: '34px', height: '34px', background: 'currentColor', mask: `url("${logoUrl}") center / 190% no-repeat` }} />
+		Orchestra
+	</h1>
+);
+
+export type PromptExample = { icon: React.ReactNode; prompt: TranslationKey; label?: TranslationKey };
+
+/** 依頼例は空の入力欄に挿入するだけ。送信はユーザーが行う。 */
+export const PromptExamples = ({ examples, onPick }: { examples: PromptExample[]; onPick: (prompt: string) => void }) => {
 	const { t } = useTranslation();
 	return (
-		<div style={{ textAlign: 'center', userSelect: 'none', paddingBottom: '22px' }}>
-			<div style={{ fontSize: '22px', lineHeight: '30px', fontWeight: 600, color: C.fg, letterSpacing: '-0.01em' }}>{t('workspace.hero.title')}</div>
-			<div style={{ marginTop: '6px', fontSize: '12.5px', lineHeight: '20px', color: C.fgMuted }}>{t(env === 'cloud' ? 'workspace.hero.cloud' : 'workspace.hero.local')}</div>
-		</div>
+		<details className='oca-examples'>
+			<summary>{t('workspace.examples')}<ChevronDown size={12} /></summary>
+			{examples.map(({ icon, prompt, label }) => (
+				<button key={prompt} type='button' className='oca-example' title={t(prompt)} onClick={() => onPick(t(prompt))}>
+					<span style={{ display: 'inline-flex', flexShrink: 0, color: C.fgMuted }}>{icon}</span>
+					<span style={ellipsis}>{t(label ?? prompt)}</span>
+				</button>
+			))}
+		</details>
 	);
 };
