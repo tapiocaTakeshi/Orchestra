@@ -24,10 +24,9 @@ import type { IEditCodeService } from '../../../editCodeServiceInterface.js';
 import { useAccessor, useAgentWorkspaceState, useChatThreadsState, useCommandBarState, useLocalThreadStatuses } from '../util/services.js';
 import type { LocalThreadStatus } from '../util/services.js';
 import { TranslationKey, useTranslation } from '../util/i18n.js';
-import { AiLoading } from '../util/AiLoading.js';
 import { diffLines as jsDiffLines } from '../diff/index.js';
 import type { Change } from '../diff/index.js';
-import { C, DiffView, EnvBadge, HEADER_HEIGHT, MAX_DIFF_LINES, Spinner, buttonStyle, ellipsis, tint } from './shared.js';
+import { C, DiffView, EnvBadge, HEADER_HEIGHT, MAX_DIFF_LINES, Spinner, ThreadHeader, ThreadStatus, buttonStyle, ellipsis } from './shared.js';
 
 
 /**
@@ -605,28 +604,9 @@ const STATUS_KEY: Record<ActiveStatus, TranslationKey> = {
 	error: 'workspace.status.error',
 };
 
-/** クラウドの StatusPill (CloudAgentsPanel.tsx) と同じ見た目。何も起きていないスレッドには出さない */
-const LocalStatusPill = ({ status }: { status: LocalThreadStatus }) => {
-	const { t } = useTranslation();
-	if (status === 'idle') return null;
-	const color = STATUS_COLOR[status];
-	return (
-		<span style={{
-			display: 'inline-flex', alignItems: 'center', gap: '4px',
-			fontSize: '10.5px', fontWeight: 600, lineHeight: 1.4,
-			padding: '1px 7px', borderRadius: '10px',
-			background: tint(color, 13), color, border: `1px solid ${tint(color, 33)}`,
-			whiteSpace: 'nowrap', flexShrink: 0,
-		}}>
-			{status === 'running' && <AiLoading size={11} />}
-			{t(STATUS_KEY[status])}
-		</span>
-	);
-};
-
 /**
  * 手前のローカルのスレッドのヘッダー。クラウドの会話のヘッダー (CloudAgentsPanel.tsx の Conversation) と同じ並びにしてある:
- * 左に見出しと状態、その下に実行環境。右に「止める」・削除・変更パネルの開閉 (開閉のボタンはクラウドと同じく右端)。
+ * 左に見出し・状態と実行環境。右に「止める」・削除・変更パネルの開閉 (開閉のボタンはクラウドと同じく右端)。
  */
 export const LocalThreadHeader = ({ leftSlot, changesOpen, onToggleChanges }: {
 	leftSlot?: React.ReactNode;
@@ -658,17 +638,13 @@ export const LocalThreadHeader = ({ leftSlot, changesOpen, onToggleChanges }: {
 	};
 
 	return (
-		<div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0 10px 0 16px', height: `${HEADER_HEIGHT}px`, flexShrink: 0, borderBottom: `1px solid ${C.border}`, minWidth: 0 }}>
-			{leftSlot}
-			<div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '1px' }}>
-				<div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-					<span title={title} style={{ fontSize: '13px', fontWeight: 600, color: C.fg, minWidth: 0, ...ellipsis }}>{title}</span>
-					<LocalStatusPill status={thread.status} />
-				</div>
-				<div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '11px', color: C.fgMuted, minWidth: 0 }}>
-					<EnvBadge env='local' />
-				</div>
+		<ThreadHeader leftSlot={leftSlot} heading={
+			<div style={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+				<span title={title} style={{ fontSize: '13px', fontWeight: 600, color: C.fg, minWidth: 0, ...ellipsis }}>{title}</span>
+				{thread.status !== 'idle' && <ThreadStatus label={t(STATUS_KEY[thread.status])} color={STATUS_COLOR[thread.status]} running={thread.status === 'running'} />}
+				<EnvBadge env='local' />
 			</div>
+		}>
 			{thread.status === 'running' && (
 				<button type='button' className='oca-iconbtn' title={t('workspace.stop')} onClick={() => { void chatThreadService.abortRunning(thread.id); }} style={{ padding: '4px 8px', fontSize: '11.5px', color: C.error, flexShrink: 0 }}>
 					<Square size={11} />
@@ -691,7 +667,7 @@ export const LocalThreadHeader = ({ leftSlot, changesOpen, onToggleChanges }: {
 				<PanelRight size={14} />
 				{changedCount > 0 && <span style={{ fontFamily: C.monoFont }}>{changedCount}</span>}
 			</button>
-		</div>
+		</ThreadHeader>
 	);
 };
 

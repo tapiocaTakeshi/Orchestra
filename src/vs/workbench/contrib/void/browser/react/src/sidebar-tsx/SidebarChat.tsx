@@ -51,7 +51,7 @@ import { ButtonVoiceInput } from '../util/VoiceInput.js';
 import { appendVoiceTranscript } from '../../../../common/voiceInput.js';
 import { ReadAloudButton } from '../util/ReadAloud.js';
 import { StorageScope, StorageTarget } from '../../../../../../../platform/storage/common/storage.js';
-import { C, COLUMN_MAX_WIDTH, NewThreadHero, newThreadColumnStyle, newThreadPageStyle } from '../cloud-agents-tsx/shared.js';
+import { C, COLUMN_MAX_WIDTH, ComposerOptionsButton, NewThreadHero, type PromptExample, PromptExamples, newThreadColumnStyle, newThreadPageStyle } from '../cloud-agents-tsx/shared.js';
 
 
 
@@ -616,7 +616,7 @@ export const VoidChatArea: React.FC<VoidChatAreaProps> = ({
 		<div
 			ref={divRef}
 			// クラス名は className= の中に直接書いた文字列だけが void- 付きに変換される。
-			// oca-composer-shell (枠・角丸・背景・影) もここに直接書く。
+			// oca-composer-shell (枠・角丸・背景) もここに直接書く。
 			className={`
 				gap-x-1
                 flex flex-col relative input text-left shrink-0
@@ -640,7 +640,7 @@ export const VoidChatArea: React.FC<VoidChatAreaProps> = ({
 			{isDragOver && (isWorkspace ? (
 				<div
 					className='absolute inset-0 z-10 flex items-center justify-center gap-2 pointer-events-none'
-					style={{ borderRadius: '15px', background: 'color-mix(in srgb, var(--void-bg-1) 88%, transparent)', color: C.fg, fontSize: '12.5px' }}
+					style={{ borderRadius: 'inherit', background: 'color-mix(in srgb, var(--void-bg-1) 88%, transparent)', color: C.fg, fontSize: '12.5px' }}
 				>
 					<Paperclip size={14} />
 					{tUI('chat.dropFiles')}
@@ -702,7 +702,7 @@ export const VoidChatArea: React.FC<VoidChatAreaProps> = ({
 				{isWorkspace ? (
 					// 操作は 1 行に並べ、入りきらなければ折り返す。「プロジェクト」「モデル」のラベルはツールチップにして場所を取らない。
 					// プロジェクト名とモデル名は、折り返す前にまず縮む (72px を基準に、名前の長さまで伸びる)。長い名前でも、中央の列の幅なら 1 行に収まる。
-					// 思考の強さは、選んだモデルが対応しているときだけ同じ行の末尾に出る (出ないときに空の行を残さない)。
+					// コスト調整・思考の設定は toolbarSlot の「詳細な設定」で開く。
 					<div className='flex items-center flex-wrap gap-x-1 gap-y-1 min-w-0 flex-1 text-nowrap'>
 						{leadSlot}
 						{featureName === 'Chat' && (
@@ -723,7 +723,6 @@ export const VoidChatArea: React.FC<VoidChatAreaProps> = ({
 								: <ModelDropdown featureName={featureName} className='text-[11.5px] text-void-fg-3 hover:text-void-fg-1 rounded-md px-1.5 py-[3px] min-w-0 max-w-[220px] hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)] transition-colors' />}
 						</span>
 						{toolbarSlot}
-						<ReasoningOptionSlider featureName={featureName} />
 					</div>
 				) : (
 					<div className='flex flex-col gap-y-1 min-w-0 flex-1'>
@@ -5769,6 +5768,12 @@ const CONVERSATION_COLUMN_STYLE: React.CSSProperties = { width: '100%', maxWidth
 // 会話の下の入力欄の外側の余白 (クラウドの入力欄と同じ)
 const COMPOSER_WRAPPER_STYLE: React.CSSProperties = { padding: '6px 20px 14px', flexShrink: 0 }
 
+const LOCAL_EXAMPLES: PromptExample[] = [
+	{ prompt: 'chat.suggested.summarize', icon: <Folder size={13} /> },
+	{ prompt: 'chat.suggested.types', icon: <Info size={13} /> },
+	{ prompt: 'chat.suggested.voidrules', icon: <CirclePlus size={13} /> },
+]
+
 /**
  * ローカルの会話と入力欄。エージェントの画面の中央の列に 1 つだけ置かれ、実行環境がクラウドのあいだも
  * (display:none で隠れたまま) マウントされ続ける: スレッドごとの送信待ち (queuesByThread) がこの中の state にあり、
@@ -5836,6 +5841,7 @@ export const SidebarChat = ({ viewOverride, composerLead }: { viewOverride?: Rea
 	const [slashDismissedFor, setSlashDismissedFor] = useState<string | null>(null)
 	const slashCommands = slashDismissedFor === composerPrompt ? null : matchSlashCommands(composerPrompt)
 	useEffect(() => { setSlashIdx(0) }, [composerPrompt])
+	const [optionsOpen, setOptionsOpen] = useState(false)
 	const [showCostTuning, setShowCostTuning] = useState(false)
 	useEffect(() => { setShowCostTuning(false); setComposerPrompt(''); }, [currentThread.id])
 
@@ -6166,13 +6172,17 @@ export const SidebarChat = ({ viewOverride, composerLead }: { viewOverride?: Rea
 		// 実行環境を選べるのは、まだ何も送っていないスレッドだけ
 		leadSlot={isNewThread ? composerLead : undefined}
 		toolbarSlot={<>
-			<CostTuningDropdown
-				isOpen={showCostTuning}
-				setIsOpen={setShowCostTuning}
-				prompt={composerPrompt}
-				onOpen={() => setComposerPrompt(textAreaRef.current?.value ?? '')}
-			/>
 			<ContextLeftIndicator messages={previousMessages} />
+			<ComposerOptionsButton open={optionsOpen} onToggle={() => { setShowCostTuning(false); setOptionsOpen(v => !v) }} />
+			{optionsOpen && <>
+				<CostTuningDropdown
+					isOpen={showCostTuning}
+					setIsOpen={setShowCostTuning}
+					prompt={composerPrompt}
+					onOpen={() => setComposerPrompt(textAreaRef.current?.value ?? '')}
+				/>
+				<ReasoningOptionSlider featureName='Chat' />
+			</>}
 		</>}
 	>
 		<VoidInputBox2
@@ -6180,7 +6190,7 @@ export const SidebarChat = ({ viewOverride, composerLead }: { viewOverride?: Rea
 			// 新しいスレッドの画面では広め (72px)、会話の下では 44px。文字の大きさも含めてクラウドの入力欄と同じ。
 			// block: textarea は既定だとインライン扱いで、下に文字の下端ぶんの隙間 (約 4px) ができ、クラウドの入力欄より箱が高くなる
 			className={`block ${isNewThread ? 'min-h-[72px]' : 'min-h-[44px]'} px-1 py-0.5 text-[13.5px] leading-[1.55] !bg-transparent`}
-			placeholder={isRunning === 'awaiting_user' ? tUI('chat.agent.placeholderAwaiting') : isRunning ? tUI('chat.agent.placeholderStreaming') : tUI(isNewThread ? 'chat.agent.placeholder' : 'chat.agent.placeholderFollowUp')}
+			placeholder={isRunning === 'awaiting_user' ? tUI('chat.agent.placeholderAwaiting') : isRunning ? tUI('chat.agent.placeholderStreaming') : tUI(isNewThread ? 'workspace.prompt' : 'chat.agent.placeholderFollowUp')}
 			onChangeText={onChangeText}
 			onKeyDown={onKeyDown}
 			onFocus={() => { chatThreadsService.setCurrentlyFocusedMessageIdx(undefined) }}
@@ -6221,14 +6231,6 @@ export const SidebarChat = ({ viewOverride, composerLead }: { viewOverride?: Rea
 		if (textArea) textAreaFnsRef.current?.setValue(textArea.value)
 	}, [isNewThread])
 
-	// 新しいスレッドの画面で、入力欄の下に並べる例。押すと入力欄に入るだけで、送るのはユーザー
-	// (クラウドの例と同じ動き。確認なしで進む設定のときに、押しただけでファイルの編集が始まらないようにする)。
-	const suggestedPrompts: { text: string; icon: React.ReactNode }[] = [
-		{ text: tUI('chat.suggested.summarize'), icon: <Folder size={13} /> },
-		{ text: tUI('chat.suggested.types'), icon: <Info size={13} /> },
-		{ text: tUI('chat.suggested.voidrules'), icon: <CirclePlus size={13} /> },
-	]
-
 	// 新しいスレッドの画面で入力欄の下に置くもの。見出しと入力欄の位置をクラウドとそろえるため、
 	// 場所を取るもの (送信待ち・エラー・例・ログインの案内) はすべて入力欄より下に置く。
 	const newThreadBelowHTML = (
@@ -6241,21 +6243,9 @@ export const SidebarChat = ({ viewOverride, composerLead }: { viewOverride?: Rea
 					{tUI('chat.agent.autoBadge')}
 				</div>
 			)}
-			<div className='flex flex-col select-none'>
-				{suggestedPrompts.map(({ text, icon }) => (
-					// クラウドの例と同じ行 (oca-example は shared.tsx の SHARED_CSS)
-					<button
-						key={text}
-						type='button'
-						className='oca-example'
-						title={text}
-						onClick={() => { textAreaFnsRef.current?.setValue(text); textAreaRef.current?.focus() }}
-					>
-						<span style={{ display: 'inline-flex', flexShrink: 0, color: C.fgFaint }}>{icon}</span>
-						<span className='truncate'>{text}</span>
-					</button>
-				))}
-			</div>
+			{!composerPrompt && (
+				<PromptExamples examples={LOCAL_EXAMPLES} onPick={text => { textAreaFnsRef.current?.setValue(text); textAreaRef.current?.focus() }} />
+			)}
 			{!settingsState.globalSettings.isLoggedIn && (
 				<div className='flex items-center gap-3 px-3 py-2.5 rounded-xl' style={{ border: `1px solid ${C.border}` }}>
 					<LogIn size={15} className='shrink-0 text-void-fg-3' />
