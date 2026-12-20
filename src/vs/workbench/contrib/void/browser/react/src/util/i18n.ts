@@ -460,6 +460,17 @@ export const translations = {
 	// 一覧・シェル (CloudAgentsPanel.tsx)
 	'workspace.hideList': { en: 'Hide threads', ja: 'スレッドの一覧を隠す' },
 	'workspace.showList': { en: 'Show threads', ja: 'スレッドの一覧を表示' },
+	// サイドバーの「機能」(CloudAgentsPanel.tsx の FeatureNav)
+	'workspace.features': { en: 'Features', ja: '機能' },
+	'workspace.feature.division': { en: 'Division projects', ja: 'Division プロジェクト' },
+	'workspace.feature.kanban': { en: 'Kanban board', ja: 'カンバン' },
+	'workspace.feature.social': { en: 'Social', ja: 'ソーシャル' },
+	'workspace.feature.skills': { en: 'Skills', ja: 'スキル' },
+	'workspace.feature.mcp': { en: 'MCP', ja: 'MCP' },
+	'workspace.feature.obsidian': { en: 'Obsidian', ja: 'Obsidian' },
+	'workspace.feature.roleOutput': { en: 'Role output', ja: 'ロールの出力' },
+	'workspace.feature.cost': { en: 'Cost management', ja: 'コスト管理' },
+	'workspace.feature.kanbanSettings': { en: 'Kanban settings', ja: 'カンバンの設定' },
 
 	// ローカルのスレッドのヘッダーと変更パネル (LocalThreads.tsx)
 	'workspace.deleteThread.confirm': { en: 'Delete "{title}"?', ja: '「{title}」を削除しますか？' },

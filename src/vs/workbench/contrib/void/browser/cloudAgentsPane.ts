@@ -39,6 +39,7 @@ import { FileOperation, IFileService } from '../../../../platform/files/common/f
 
 import { mountCloudAgents } from './react/out/cloud-agents-tsx/index.js';
 import { mountVoidSettings } from './react/out/void-settings-tsx/index.js';
+import type { VoidSettingsTab } from './voidSettingsTabRequest.js';
 import { ICloudAgentService } from './cloudAgentServiceInterface.js';
 import { IAgentWorkspaceService } from './agentWorkspaceServiceInterface.js';
 import {
@@ -71,6 +72,21 @@ const FILE_MOVE_GRACE_MS = 1000;
 // エージェントの画面: タイトルバーの下を覆う
 // ---------------------------------------------------------------------------
 
+/** サイドバーの「機能」から 1 つの機能のページとして開いたときの、帯の見出し */
+const featurePageTitle = (tab: VoidSettingsTab): string | undefined => {
+	switch (tab) {
+		case 'division': return nls.localize('orchestraFeature.division', "Division プロジェクト");
+		case 'social': return nls.localize('orchestraFeature.social', "ソーシャル");
+		case 'skills': return nls.localize('orchestraFeature.skills', "スキル");
+		case 'mcp': return nls.localize('orchestraFeature.mcp', "MCP");
+		case 'kanban': return nls.localize('orchestraFeature.kanban', "カンバンの設定");
+		case 'obsidian': return nls.localize('orchestraFeature.obsidian', "Obsidian");
+		case 'cost': return nls.localize('orchestraFeature.cost', "コスト管理");
+		case 'models': return nls.localize('orchestraFeature.models', "モデル");
+		default: return undefined;
+	}
+};
+
 class AgentWorkspaceHost extends Disposable implements IWorkbenchContribution {
 	static readonly ID = 'workbench.contrib.orchestraAgentWorkspace';
 
@@ -81,6 +97,8 @@ class AgentWorkspaceHost extends Disposable implements IWorkbenchContribution {
 	/** 会話の画面の上に重ねる Orchestra の設定画面。最初に開いたときに中身を作る */
 	private readonly settingsEl: HTMLElement;
 	private settingsMounted = false;
+	/** 設定画面の帯の見出し (「設定」、または 1 つの機能のページならその名前) */
+	private settingsTitleEl: HTMLElement | undefined;
 
 	/** 復元が終わって、中身 (React) とイベントの監視を始めたか */
 	private started = false;
@@ -235,6 +253,7 @@ class AgentWorkspaceHost extends Disposable implements IWorkbenchContribution {
 		const sep = append(header, $('span'));
 		Object.assign(sep.style, { width: '1px', height: '16px', background: 'var(--vscode-widget-border, transparent)' });
 		const title = append(header, $('span'));
+		this.settingsTitleEl = title;
 		title.textContent = nls.localize('orchestraSettings.title', "設定");
 		Object.assign(title.style, { fontSize: '13px', fontWeight: '600' });
 
@@ -265,6 +284,10 @@ class AgentWorkspaceHost extends Disposable implements IWorkbenchContribution {
 				const disposeFn = mountVoidSettings(mountEl, accessor)?.dispose;
 				this._register(toDisposable(() => disposeFn?.()));
 			});
+		}
+		if (this.settingsTitleEl) {
+			const page = this.agentWorkspaceService.state.settingsPage;
+			this.settingsTitleEl.textContent = (page && featurePageTitle(page)) || nls.localize('orchestraSettings.title', "設定");
 		}
 		this.settingsEl.style.display = show ? 'flex' : 'none';
 		// 下の会話の画面にはフォーカスも Tab も届かないようにする

@@ -25,6 +25,8 @@ export type AgentWorkspaceState = {
 	focusRequest: number;
 	/** エージェントの画面の上に Orchestra の設定画面を出しているか (エディタには開かない) */
 	settingsVisible: boolean;
+	/** 設定画面を 1 つの機能のページとして出しているときの、その機能 (null = ふつうの設定画面) */
+	settingsPage: VoidSettingsTab | null;
 };
 
 export type AgentWorkspaceRevealOptions = {
@@ -66,9 +68,10 @@ export interface IAgentWorkspaceService {
 
 	/**
 	 * Orchestra の設定画面を、エージェントの画面 (既定の画面) の中に出す。コードの画面には切り替えない。
-	 * tab を渡すとそのタブで開く (表示中ならその場で切り替わる)
+	 * tab を渡すとそのタブで開く (表示中ならその場で切り替わる)。
+	 * single を付けると、設定のタブの一覧を出さず、その機能のページだけを出す (サイドバーの「機能」から開くとき)
 	 */
-	showSettings(tab?: VoidSettingsTab): void;
+	showSettings(tab?: VoidSettingsTab, options?: { single?: boolean }): void;
 	/** 設定画面を閉じて、エージェントの画面 (会話) に戻る */
 	hideSettings(): void;
 

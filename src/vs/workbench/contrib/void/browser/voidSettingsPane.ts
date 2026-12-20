@@ -181,9 +181,25 @@ registerAction2(class extends Action2 {
 // 既定の画面 (エージェントの画面) の中に設定画面を出す。開いていれば閉じずにタブだけ切り替える。
 // ---------------------------------------------------------------------------
 
+// 設定のタブの一覧は出さず、その機能のページだけを出す (サイドバーの「機能」と同じ見せ方)
 const openVoidSettingsAtTab = async (accessor: ServicesAccessor, tab: VoidSettingsTab): Promise<void> => {
-	accessor.get(IAgentWorkspaceService).showSettings(tab);
+	accessor.get(IAgentWorkspaceService).showSettings(tab, { single: true });
 };
+
+// エージェントの画面のサイドバーの「機能」から、1 つの機能のページを開く。引数 { tab }
+export const ORCHESTRA_OPEN_FEATURE_PAGE_ACTION_ID = 'orchestra.featurePage.open';
+registerAction2(class extends Action2 {
+	constructor() {
+		super({
+			id: ORCHESTRA_OPEN_FEATURE_PAGE_ACTION_ID,
+			title: nls.localize2('orchestraOpenFeaturePage', "Orchestra: Open Feature Page"),
+		});
+	}
+	async run(accessor: ServicesAccessor, options?: unknown): Promise<void> {
+		const tab = options && typeof options === 'object' ? (options as { tab?: unknown }).tab : undefined;
+		if (isVoidSettingsTab(tab) && tab !== 'all') await openVoidSettingsAtTab(accessor, tab);
+	}
+});
 
 registerAction2(class extends Action2 {
 	constructor() {

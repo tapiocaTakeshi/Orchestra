@@ -56,13 +56,14 @@ class AgentWorkspaceService extends Disposable implements IAgentWorkspaceService
 			agentViewVisible: true,
 			focusRequest: 0,
 			settingsVisible: false,
+			settingsPage: null,
 		};
 	}
 
 	private _setState(next: Partial<AgentWorkspaceState>): void {
 		const prev = this._state;
 		const state = { ...prev, ...next };
-		if (state.env === prev.env && state.agentViewVisible === prev.agentViewVisible && state.focusRequest === prev.focusRequest && state.settingsVisible === prev.settingsVisible) {
+		if (state.env === prev.env && state.agentViewVisible === prev.agentViewVisible && state.focusRequest === prev.focusRequest && state.settingsVisible === prev.settingsVisible && state.settingsPage === prev.settingsPage) {
 			return;
 		}
 		this._state = state;
@@ -96,9 +97,12 @@ class AgentWorkspaceService extends Disposable implements IAgentWorkspaceService
 		this._setState({ agentViewVisible: false, settingsVisible: false });
 	}
 
-	showSettings(tab?: VoidSettingsTab): void {
-		if (tab) requestVoidSettingsTab(tab);
-		this._setState({ agentViewVisible: true, settingsVisible: true });
+	showSettings(tab?: VoidSettingsTab, options?: { single?: boolean }): void {
+		const single = !!tab && !!options?.single;
+		// ふつうの設定画面に戻すときも、1 つの機能のページの表示を解く
+		if (tab) requestVoidSettingsTab(tab, single);
+		else if (this._state.settingsPage) requestVoidSettingsTab('models');
+		this._setState({ agentViewVisible: true, settingsVisible: true, settingsPage: single ? tab : null });
 	}
 
 	hideSettings(): void {
