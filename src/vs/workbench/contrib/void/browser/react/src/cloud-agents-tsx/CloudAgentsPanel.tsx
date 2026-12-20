@@ -85,6 +85,7 @@ import {
 	ShieldCheck,
 	ShieldX,
 	Sparkles,
+	SquarePen,
 	Users,
 	Plug,
 } from 'lucide-react';
@@ -183,6 +184,8 @@ const PANEL_CSS = `
 .oca-row .oca-row-actions { display: none; }
 .oca-row:hover .oca-row-actions, .oca-row:focus-visible .oca-row-actions, .oca-row .oca-row-actions:focus-within { display: inline-flex; }
 .oca-row:hover .oca-row-hide-on-hover, .oca-row:focus-visible .oca-row-hide-on-hover, .oca-row:has(.oca-row-actions:focus-within) .oca-row-hide-on-hover { display: none; }
+.oca-row .oca-row-hint { opacity: 0; transition: opacity 120ms; }
+.oca-row:hover .oca-row-hint, .oca-row:focus-visible .oca-row-hint { opacity: 1; }
 .oca-iconbtn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; border: none; background: transparent; color: ${C.fgMuted}; border-radius: 5px; cursor: pointer; font-family: inherit; }
 .oca-iconbtn:hover:not(:disabled) { background: ${C.hover}; color: ${C.fg}; }
 .oca-iconbtn:disabled { opacity: 0.45; cursor: default; }
@@ -1747,19 +1750,9 @@ const NewAgentView = ({ leftSlot, draft, setDraft }: {
 // 左: スレッドの一覧 (クラウドとローカルを 1 つの一覧に混ぜる)
 // ---------------------------------------------------------------------------
 
-type SectionId = 'running' | 'done' | 'stopped';
-const SECTIONS: { id: SectionId; label: TranslationKey }[] = [
-	{ id: 'running', label: 'cloudAgents.section.running' },
-	{ id: 'done', label: 'cloudAgents.section.done' },
-	{ id: 'stopped', label: 'cloudAgents.section.stopped' },
-];
-
-/** 行の先頭の印。クラウドとローカルで同じ 4 つにそろえる (ローカルのスレッドの状態と同じ) */
+/** 行の右の印。クラウドとローカルで同じ 4 つにそろえる (ローカルのスレッドの状態と同じ) */
 type ThreadMark = LocalThreadRow['status'];
 
-// 承認待ちは手を動かす必要があるので、実行中と一緒に上に出す
-const cloudSectionOf = (s: CloudSessionStatus): SectionId => isCloudSessionActive(s) || s === 'awaiting_approval' ? 'running' : s === 'idle' ? 'done' : 'stopped';
-const localSectionOf = (s: ThreadMark): SectionId => s === 'running' || s === 'awaiting' ? 'running' : s === 'error' ? 'stopped' : 'done';
 const cloudMarkOf = (s: CloudSessionStatus): ThreadMark => isCloudSessionActive(s) ? 'running' : s === 'awaiting_approval' ? 'awaiting' : s === 'failed' ? 'error' : 'idle';
 
 const LOCAL_MARK_KEY: Record<ThreadMark, TranslationKey> = {
@@ -1799,60 +1792,51 @@ const ChangesChip = ({ changes }: { changes: CloudChange[] }) => {
  */
 type FeatureItem = { key: TranslationKey; icon: React.ReactNode } & ({ page: VoidSettingsTab } | { command: string });
 const FEATURE_ITEMS: FeatureItem[] = [
-	{ key: 'workspace.feature.division', icon: <Layers size={14} />, page: 'division' },
-	{ key: 'workspace.feature.kanban', icon: <ListChecks size={14} />, command: VOID_OPEN_KANBAN_COMMAND_ID },
-	{ key: 'workspace.feature.social', icon: <Users size={14} />, page: 'social' },
-	{ key: 'workspace.feature.skills', icon: <Sparkles size={14} />, page: 'skills' },
-	{ key: 'workspace.feature.mcp', icon: <Plug size={14} />, page: 'mcp' },
-	{ key: 'workspace.feature.obsidian', icon: <BookOpen size={14} />, page: 'obsidian' },
-	{ key: 'workspace.feature.roleOutput', icon: <FileText size={14} />, command: VOID_OPEN_ROLE_OUTPUT_COMMAND_ID },
-	{ key: 'workspace.feature.cost', icon: <Coins size={14} />, page: 'cost' },
-	{ key: 'workspace.feature.kanbanSettings', icon: <Wrench size={14} />, page: 'kanban' },
+	{ key: 'workspace.feature.division', icon: <Layers size={16} />, page: 'division' },
+	{ key: 'workspace.feature.kanban', icon: <ListChecks size={16} />, command: VOID_OPEN_KANBAN_COMMAND_ID },
+	{ key: 'workspace.feature.social', icon: <Users size={16} />, page: 'social' },
+	{ key: 'workspace.feature.skills', icon: <Sparkles size={16} />, page: 'skills' },
+	{ key: 'workspace.feature.mcp', icon: <Plug size={16} />, page: 'mcp' },
+	{ key: 'workspace.feature.obsidian', icon: <BookOpen size={16} />, page: 'obsidian' },
+	{ key: 'workspace.feature.roleOutput', icon: <FileText size={16} />, command: VOID_OPEN_ROLE_OUTPUT_COMMAND_ID },
+	{ key: 'workspace.feature.cost', icon: <Coins size={16} />, page: 'cost' },
+	{ key: 'workspace.feature.kanbanSettings', icon: <Wrench size={16} />, page: 'kanban' },
 ];
-const FEATURES_COLLAPSED_KEY = 'orchestra.sidebar.featuresCollapsed';
+/** 「新しいスレッド」の下にいつも出す機能の数。残りは「その他」を開くと出る */
+const PRIMARY_FEATURE_COUNT = 4;
+const FEATURES_EXPANDED_KEY = 'orchestra.sidebar.featuresExpanded';
 
 const FeatureNav = () => {
 	const { t } = useTranslation();
 	const commandService = useAccessor().get('ICommandService');
 	const { settingsVisible, settingsPage } = useAgentWorkspaceState();
-	const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem(FEATURES_COLLAPSED_KEY) === '1'; } catch { return false; } });
-	const toggle = () => setCollapsed(v => {
-		try { localStorage.setItem(FEATURES_COLLAPSED_KEY, v ? '0' : '1'); } catch { /* 保存できなくても開閉はできる */ }
+	const [expanded, setExpanded] = useState(() => { try { return localStorage.getItem(FEATURES_EXPANDED_KEY) === '1'; } catch { return false; } });
+	const toggle = () => setExpanded(v => {
+		try { localStorage.setItem(FEATURES_EXPANDED_KEY, v ? '0' : '1'); } catch { /* 保存できなくても開閉はできる */ }
 		return !v;
 	});
-	return (
-		<div style={{ borderTop: `1px solid ${C.border}`, flexShrink: 0, padding: '2px 0 4px', maxHeight: '45%', overflowY: 'auto' }}>
-			<button
-				type='button'
-				aria-expanded={!collapsed}
-				onClick={toggle}
-				style={{
-					display: 'flex', alignItems: 'center', gap: '4px', width: '100%', boxSizing: 'border-box',
-					padding: '6px 14px 4px', border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit',
-					fontSize: '11px', fontWeight: 600, color: C.fgMuted, textAlign: 'left',
+	const isSelected = (item: FeatureItem) => 'page' in item && settingsVisible && settingsPage === item.page;
+	// 「その他」に入っている機能を開いているときは、閉じていてもその行は出す
+	const visible = expanded ? FEATURE_ITEMS : FEATURE_ITEMS.filter((item, i) => i < PRIMARY_FEATURE_COUNT || isSelected(item));
+	return <>
+		{visible.map(item => (
+			<SidebarRow
+				key={item.key}
+				selected={isSelected(item)}
+				onClick={() => {
+					if ('page' in item) void commandService.executeCommand(ORCHESTRA_OPEN_FEATURE_PAGE_COMMAND_ID, { tab: item.page });
+					else void commandService.executeCommand(item.command);
 				}}
 			>
-				{collapsed ? <ChevronRight size={11} /> : <ChevronDown size={11} />}
-				<span>{t('workspace.features')}</span>
-			</button>
-			{!collapsed && FEATURE_ITEMS.map(item => {
-				const selected = 'page' in item && settingsVisible && settingsPage === item.page;
-				return (
-					<SidebarRow
-						key={item.key}
-						selected={selected}
-						onClick={() => {
-							if ('page' in item) void commandService.executeCommand(ORCHESTRA_OPEN_FEATURE_PAGE_COMMAND_ID, { tab: item.page });
-							else void commandService.executeCommand(item.command);
-						}}
-					>
-						<span style={{ display: 'inline-flex', flexShrink: 0, color: C.fgMuted }}>{item.icon}</span>
-						<span style={{ flex: 1, minWidth: 0, ...ellipsis }}>{t(item.key)}</span>
-					</SidebarRow>
-				);
-			})}
-		</div>
-	);
+				<span style={{ display: 'inline-flex', flexShrink: 0 }}>{item.icon}</span>
+				<span style={{ flex: 1, minWidth: 0, ...ellipsis }}>{t(item.key)}</span>
+			</SidebarRow>
+		))}
+		<SidebarRow onClick={toggle}>
+			<span style={{ display: 'inline-flex', flexShrink: 0, color: C.fgMuted }}>{expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}</span>
+			<span style={{ flex: 1, minWidth: 0, color: C.fgMuted, ...ellipsis }}>{t(expanded ? 'workspace.features.less' : 'workspace.features.more')}</span>
+		</SidebarRow>
+	</>;
 };
 
 const SidebarRow = ({ selected, title, onClick, children, style }: {
@@ -1875,7 +1859,7 @@ const SidebarRow = ({ selected, title, onClick, children, style }: {
 			if (e.target !== e.currentTarget) return;
 			if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); }
 		}}
-		style={{ display: 'flex', alignItems: 'center', gap: '8px', height: '30px', boxSizing: 'border-box', padding: '0 8px 0 10px', margin: '0 6px', borderRadius: '6px', minWidth: 0, fontSize: '12.5px', color: C.fg, ...style }}
+		style={{ display: 'flex', alignItems: 'center', gap: '10px', height: '34px', boxSizing: 'border-box', padding: '0 8px 0 10px', margin: '0 6px', borderRadius: '8px', minWidth: 0, fontSize: '13px', color: C.fg, ...style }}
 	>
 		{children}
 	</div>
@@ -1908,33 +1892,26 @@ const ThreadRow = React.memo(({ kind, id, title, tooltip, meta, mark, markTitle,
 	const { t } = useTranslation();
 	const removeLabel = t(kind === 'cloud' ? 'cloudAgents.detail.archive' : 'workspace.deleteThread');
 	const environment = t(kind === 'cloud' ? 'workspace.env.cloud' : 'workspace.env.local');
+	// ChatGPT / Claude のサイドバーと同じく、1 行に題名だけ。動いている・承認待ち・失敗のときだけ右に印を出す。
+	// 実行環境・作業場所・時刻はツールチップで見られる
 	return (
-		<SidebarRow selected={selected} title={tooltip} onClick={() => onSelect(kind, id)} style={{ height: 'auto', alignItems: 'flex-start', padding: '7px 8px 7px 10px', marginBottom: '1px' }}>
-			<span role='img' aria-label={[environment, markTitle].join(' · ')} title={environment} style={{ display: 'inline-flex', height: '18px', alignItems: 'center', flexShrink: 0, color: C.fgMuted }}>
-				{mark === 'idle' ? <EnvIcon env={kind} size={13} /> : <ThreadStatusMark mark={mark} title={markTitle} />}
-			</span>
-			<span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '1px' }}>
-				<span style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, height: '18px' }}>
-					<span style={{ flex: 1, minWidth: 0, lineHeight: '18px', fontWeight: selected ? 600 : 500, color: selected || mark === 'running' ? C.fg : tint(C.fg, 88), ...ellipsis }}>{title}</span>
-					<span className='oca-row-hide-on-hover' style={{ fontSize: '10.5px', color: C.fgFaint, flexShrink: 0, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{time}</span>
-					<span className='oca-row-actions' style={{ alignItems: 'center', gap: '1px', flexShrink: 0, margin: '-1px -4px -1px 0' }}>
-						{mark === 'running' && (
-							<button type='button' className='oca-iconbtn' title={t('workspace.stop')} aria-label={t('workspace.stop')} onClick={e => { e.stopPropagation(); onStop(kind, id); }} style={{ width: '20px', height: '20px' }}>
-								<Square size={11} />
-							</button>
-						)}
-						<button type='button' className='oca-iconbtn' title={removeLabel} aria-label={removeLabel} onClick={e => { e.stopPropagation(); onRemove(kind, id, title); }} style={{ width: '20px', height: '20px' }}>
-							{kind === 'cloud' ? <Archive size={11} /> : <Trash2 size={11} />}
-						</button>
-					</span>
+		<SidebarRow selected={selected} title={[tooltip, `${environment} · ${meta}`, time].filter(Boolean).join('\n')} onClick={() => onSelect(kind, id)} style={{ height: '34px', marginBottom: '1px' }}>
+			<span style={{ flex: 1, minWidth: 0, lineHeight: '18px', fontWeight: selected ? 500 : 400, color: C.fg, ...ellipsis }}>{title}</span>
+			{changes && changes.length > 0 ? <span className='oca-row-hide-on-hover' style={{ display: 'inline-flex', flexShrink: 0 }}><ChangesChip changes={changes} /></span> : null}
+			{mark !== 'idle' && (
+				<span className='oca-row-hide-on-hover' role='img' aria-label={[environment, markTitle].join(' · ')} style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}>
+					<ThreadStatusMark mark={mark} title={markTitle} />
 				</span>
-				{(kind === 'cloud' || mark !== 'idle') && (
-					<span style={{ display: 'flex', alignItems: 'center', gap: '5px', minWidth: 0, fontSize: '11px', lineHeight: '15px', color: C.fgFaint }}>
-						{mark !== 'idle' && <EnvIcon env={kind} size={11} />}
-						<span style={{ flex: 1, minWidth: 0, ...ellipsis }}>{meta}</span>
-						{changes && changes.length > 0 ? <ChangesChip changes={changes} /> : null}
-					</span>
+			)}
+			<span className='oca-row-actions' style={{ alignItems: 'center', gap: '1px', flexShrink: 0, marginRight: '-4px' }}>
+				{mark === 'running' && (
+					<button type='button' className='oca-iconbtn' title={t('workspace.stop')} aria-label={t('workspace.stop')} onClick={e => { e.stopPropagation(); onStop(kind, id); }} style={{ width: '22px', height: '22px' }}>
+						<Square size={11} />
+					</button>
 				)}
+				<button type='button' className='oca-iconbtn' title={removeLabel} aria-label={removeLabel} onClick={e => { e.stopPropagation(); onRemove(kind, id, title); }} style={{ width: '22px', height: '22px' }}>
+					{kind === 'cloud' ? <Archive size={12} /> : <Trash2 size={12} />}
+				</button>
 			</span>
 		</SidebarRow>
 	);
@@ -1950,10 +1927,8 @@ const timeOf = (iso: string | null | undefined): number => {
 	return Number.isFinite(ms) ? ms : 0;
 };
 
-/** これ以上スレッドがあるときだけ、一覧の上に検索欄を出す */
-const SEARCH_MIN_THREADS = 8;
-/** 「完了」は増え続けるので、最初はここまで出す (残りは「あと N 件を表示」で) */
-const DONE_PAGE_SIZE = 30;
+/** 「最近」は増え続けるので、最初はここまで出す (残りは「あと N 件を表示」で) */
+const RECENT_PAGE_SIZE = 30;
 /** 行のツールチップに出す指示の長さ */
 const TOOLTIP_PROMPT_CHARS = 300;
 
@@ -1982,14 +1957,15 @@ const ThreadSidebar = ({ width, toggle, onNew, onSelectCloud, onSelectLocal, onO
 	const relTime = useRelativeTime();
 	const projectLabel = useProjectLabel();
 	const [query, setQuery] = useState('');
-	const [collapsed, setCollapsed] = useState<Record<SectionId, boolean>>({ running: false, done: false, stopped: false });
-	const [showAllDone, setShowAllDone] = useState(false);
+	const [showAll, setShowAll] = useState(false);
+	// 検索欄は「検索」の行を押したときに出す (検索語が残っているあいだは出したまま)
+	const [searchOpen, setSearchOpen] = useState(false);
 
 	const untitled = t('workspace.untitled');
 	const q = query.trim().toLowerCase();
 
-	// クラウドとローカルを混ぜて、新しい順に 3 つの区分へ分ける
-	const sections = useMemo(() => {
+	// クラウドとローカルを混ぜて、新しい順に 1 つの「最近」の一覧にする (ChatGPT / Claude のサイドバーと同じ)
+	const items = useMemo(() => {
 		const items: ThreadItem[] = [];
 		for (const s of state.sessions) {
 			if (q && ![sessionTitle(s), s.prompt, sessionRepoLabel(s) ?? '', s.workspaceName ?? '', projectLabel(s.projectId) ?? ''].some(v => v.toLowerCase().includes(q))) continue;
@@ -2000,9 +1976,7 @@ const ThreadSidebar = ({ width, toggle, onNew, onSelectCloud, onSelectLocal, onO
 			items.push({ kind: 'local', id: r.id, time: timeOf(r.updatedAt), row: r });
 		}
 		items.sort((a, b) => b.time - a.time);
-		const bySection: Record<SectionId, ThreadItem[]> = { running: [], done: [], stopped: [] };
-		for (const it of items) bySection[it.kind === 'cloud' ? cloudSectionOf(it.session.status) : localSectionOf(it.row.status)].push(it);
-		return SECTIONS.map(sec => ({ ...sec, items: bySection[sec.id] })).filter(sec => sec.items.length > 0);
+		return items;
 	}, [state.sessions, localRows, q, projectLabel, untitled]);
 
 	const totalThreads = state.sessions.length + localRows.length;
@@ -2015,8 +1989,7 @@ const ThreadSidebar = ({ width, toggle, onNew, onSelectCloud, onSelectLocal, onO
 	// 「新しいスレッド」の画面が手前にあるか (実行環境ごとに、選んでいるスレッドが無いとき)
 	const newSelected = env === 'cloud' ? state.selectedId === null : !currentLocal.hasMessages;
 	const selectedKey = newSelected ? null : env === 'cloud' ? `cloud:${state.selectedId}` : `local:${currentLocal.id}`;
-	// 検索欄はスレッドが多いときだけ出す (少ないうちは一覧を見れば足りる)
-	const showSearch = totalThreads >= SEARCH_MIN_THREADS || !!query;
+	const showSearch = searchOpen || !!query;
 	// 判断が必要な項目 (押すとクラウドの「新しいスレッド」の画面で一覧を見られる)
 	const inboxOpen = state.decisions.unsupported ? 0 : state.decisions.items.filter(d => d.status === 'open').length;
 
@@ -2103,82 +2076,79 @@ const ThreadSidebar = ({ width, toggle, onNew, onSelectCloud, onSelectLocal, onO
 
 	return (
 		<div style={{ width, flexShrink: 0, display: 'flex', flexDirection: 'column', borderRight: `1px solid ${C.border}`, background: C.bgSide, minHeight: 0, ...style }}>
-			{/* 上の余白 7px + 行 30px + 7px で、「新しいスレッド」が中央のヘッダー (44px) と同じ高さに並ぶ */}
-			<div style={{ padding: '7px 0', display: 'flex', flexDirection: 'column', gap: '2px', flexShrink: 0 }}>
+			{/* 上: 新しいスレッド・検索・機能 (ChatGPT / Claude のサイドバーと同じ並び)。
+			    上の余白 5px + 行 34px + 5px で、「新しいスレッド」が中央のヘッダー (44px) と同じ高さに並ぶ */}
+			<div style={{ padding: '5px 0 6px', display: 'flex', flexDirection: 'column', gap: '1px', flexShrink: 0 }}>
 				<div style={{ display: 'flex', alignItems: 'center', paddingLeft: '8px' }}>
 					{toggle}
-					<SidebarRow selected={newSelected} onClick={onNew} style={{ flex: 1 }}>
-						<Plus size={15} style={{ flexShrink: 0 }} />
-						<span style={{ flex: 1, minWidth: 0, fontWeight: 500, ...ellipsis }}>{t('workspace.newThread')}</span>
-						<span style={{ fontSize: '11px', color: C.fgMuted, flexShrink: 0 }}>{isMac ? '⌘N' : 'Ctrl+N'}</span>
+					<SidebarRow selected={newSelected} onClick={onNew} style={{ flex: 1, height: '34px' }}>
+						<SquarePen size={16} style={{ flexShrink: 0 }} />
+						<span style={{ flex: 1, minWidth: 0, ...ellipsis }}>{t('workspace.newThread')}</span>
+						<span className='oca-row-hint' style={{ fontSize: '11px', color: C.fgMuted, flexShrink: 0 }}>{isMac ? '⌘N' : 'Ctrl+N'}</span>
 					</SidebarRow>
 				</div>
+				{showSearch ? (
+					<div style={{ position: 'relative', margin: '0 6px', height: '34px', display: 'flex', alignItems: 'center' }}>
+						<Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: C.fgMuted, pointerEvents: 'none' }} />
+						<input
+							className='oca-input'
+							autoFocus
+							value={query}
+							onChange={e => setQuery(e.target.value)}
+							onBlur={() => { if (!query) setSearchOpen(false); }}
+							onKeyDown={e => {
+								if (e.key !== 'Escape') return;
+								e.stopPropagation();
+								if (query) setQuery(''); else setSearchOpen(false);
+							}}
+							placeholder={t('workspace.search')}
+							aria-label={t('workspace.search')}
+							spellCheck={false}
+							style={{ ...inputStyle, height: '34px', paddingLeft: '34px', borderRadius: '8px', fontSize: '13px' }}
+						/>
+					</div>
+				) : (
+					<SidebarRow onClick={() => setSearchOpen(true)}>
+						<Search size={16} style={{ flexShrink: 0 }} />
+						<span style={{ flex: 1, minWidth: 0, ...ellipsis }}>{t('workspace.searchThreads')}</span>
+					</SidebarRow>
+				)}
 				{inboxOpen > 0 ? (
 					<SidebarRow title={state.decisions.headline || undefined} onClick={onOpenInbox}>
-						<Inbox size={14} style={{ flexShrink: 0, color: C.error }} />
+						<Inbox size={16} style={{ flexShrink: 0, color: C.error }} />
 						<span style={{ flex: 1, minWidth: 0, ...ellipsis }}>{t('cloudAgents.inbox.open')}</span>
 						<span style={{ fontSize: '10.5px', fontWeight: 600, padding: '0 6px', borderRadius: '8px', background: tint(C.error, 18), color: C.error, flexShrink: 0 }}>{inboxOpen}</span>
 					</SidebarRow>
 				) : null}
-				{showSearch ? (
-					<div style={{ position: 'relative', margin: '5px 10px 0' }}>
-						<Search size={12} style={{ position: 'absolute', left: '8px', top: '50%', transform: 'translateY(-50%)', color: C.fgMuted, pointerEvents: 'none' }} />
-						<input
-							className='oca-input'
-							value={query}
-							onChange={e => setQuery(e.target.value)}
-							onKeyDown={e => { if (e.key === 'Escape' && query) { e.stopPropagation(); setQuery(''); } }}
-							placeholder={t('workspace.search')}
-							aria-label={t('workspace.search')}
-							spellCheck={false}
-							style={{ ...inputStyle, paddingLeft: '26px', borderRadius: '6px', background: 'transparent', borderColor: C.border }}
-						/>
-					</div>
-				) : null}
+				<FeatureNav />
 			</div>
+			{/* 「最近」: スレッドの一覧 */}
 			<div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: '8px' }}>
+				<div style={{ padding: '10px 16px 6px', fontSize: '12px', fontWeight: 500, color: C.fgMuted, userSelect: 'none' }}>{t('workspace.recents')}</div>
 				{totalThreads === 0 ? (
-					<div style={{ padding: '10px 16px', fontSize: '12px', color: C.fgMuted, display: 'flex', alignItems: 'center', gap: '6px' }}>
+					<div style={{ padding: '4px 16px', fontSize: '12.5px', color: C.fgMuted, display: 'flex', alignItems: 'center', gap: '6px' }}>
 						{state.loading ? <><Spinner size={11} /> {t('cloudAgents.list.loading')}</> : t('workspace.empty')}
 					</div>
-				) : sections.length === 0 ? (
-					<div style={{ padding: '10px 16px', fontSize: '12px', color: C.fgMuted }}>{t('workspace.noMatch').replace('{q}', () => query.trim())}</div>
-				) : sections.map(sec => {
-					// 「完了」だけは最初の DONE_PAGE_SIZE 件まで (検索中は全部)。手前のスレッドがその先にあれば、そこまでは出す
-					let visible = sec.items;
-					if (sec.id === 'done' && !showAllDone && !q && sec.items.length > DONE_PAGE_SIZE) {
-						const selectedIndex = selectedKey === null ? -1 : sec.items.findIndex(it => `${it.kind}:${it.id}` === selectedKey);
-						visible = sec.items.slice(0, Math.max(DONE_PAGE_SIZE, selectedIndex + 1));
+				) : items.length === 0 ? (
+					<div style={{ padding: '4px 16px', fontSize: '12.5px', color: C.fgMuted }}>{t('workspace.noMatch').replace('{q}', () => query.trim())}</div>
+				) : (() => {
+					// 最初は RECENT_PAGE_SIZE 件まで (検索中は全部)。手前のスレッドがその先にあれば、そこまでは出す
+					let visible = items;
+					if (!showAll && !q && items.length > RECENT_PAGE_SIZE) {
+						const selectedIndex = selectedKey === null ? -1 : items.findIndex(it => `${it.kind}:${it.id}` === selectedKey);
+						visible = items.slice(0, Math.max(RECENT_PAGE_SIZE, selectedIndex + 1));
 					}
-					const hidden = sec.items.length - visible.length;
-					return (
-						<div key={sec.id} style={{ marginBottom: '4px' }}>
-							<button
-								type='button'
-								aria-expanded={!collapsed[sec.id]}
-								onClick={() => setCollapsed(prev => ({ ...prev, [sec.id]: !prev[sec.id] }))}
-								style={{
-									display: 'flex', alignItems: 'center', gap: '4px', width: '100%', boxSizing: 'border-box',
-									padding: '6px 14px 4px', border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit',
-									fontSize: '11px', fontWeight: 600, color: C.fgMuted, textAlign: 'left',
-								}}
-							>
-								{collapsed[sec.id] ? <ChevronRight size={11} /> : <ChevronDown size={11} />}
-								<span>{t(sec.label)}</span>
-								<span style={{ fontWeight: 400, opacity: 0.8 }}>{sec.items.length}</span>
-							</button>
-							{!collapsed[sec.id] && visible.map(renderItem)}
-							{!collapsed[sec.id] && hidden > 0 ? (
-								<SidebarRow onClick={() => setShowAllDone(true)}>
-									<span style={{ width: '12px', flexShrink: 0 }} />
-									<span style={{ flex: 1, minWidth: 0, fontSize: '11.5px', color: C.fgMuted, ...ellipsis }}>{t('workspace.showMore').replace('{n}', String(hidden))}</span>
-								</SidebarRow>
-							) : null}
-						</div>
-					);
-				})}
+					const hidden = items.length - visible.length;
+					return <>
+						{visible.map(renderItem)}
+						{hidden > 0 ? (
+							<SidebarRow onClick={() => setShowAll(true)}>
+								<span style={{ flex: 1, minWidth: 0, color: C.fgMuted, ...ellipsis }}>{t('workspace.showMore').replace('{n}', String(hidden))}</span>
+							</SidebarRow>
+						) : null}
+					</>;
+				})()}
 			</div>
-			<FeatureNav />
 			<div style={{ borderTop: `1px solid ${C.border}`, flexShrink: 0, minWidth: 0 }}>
 				{/* 動いているものがあるあいだだけ: いくつ動いているかと、まとめて止めるボタン */}
 				{running > 0 ? (
@@ -2204,12 +2174,12 @@ const ThreadSidebar = ({ width, toggle, onNew, onSelectCloud, onSelectLocal, onO
 						}}
 					>
 						{loggedIn ? (
-							<span aria-hidden='true' style={{ width: '22px', height: '22px', borderRadius: '50%', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: C.selected, color: C.fg, fontSize: '11px', fontWeight: 600 }}>
+							<span aria-hidden='true' style={{ width: '28px', height: '28px', borderRadius: '50%', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: C.accent, color: 'var(--vscode-button-foreground, #fff)', fontSize: '12px', fontWeight: 600 }}>
 								{(email || 'O').slice(0, 1).toUpperCase()}
 							</span>
 						) : <LogIn size={15} />}
 						<span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-							<span style={{ maxWidth: '100%', fontSize: '12px', color: C.fg, ...ellipsis }}>{loggedIn ? (email || 'Orchestra') : t('workspace.logIn')}</span>
+							<span style={{ maxWidth: '100%', fontSize: '13px', color: C.fg, ...ellipsis }}>{loggedIn ? (email || 'Orchestra') : t('workspace.logIn')}</span>
 							{loggedIn && totalCost !== null && (
 								<span style={{ maxWidth: '100%', fontSize: '11px', color: C.fgMuted, ...ellipsis }}>
 									{t('cloudAgents.cost.total').replace('{cost}', formatCloudCostUsd(totalCost))}

@@ -461,7 +461,10 @@ export const translations = {
 	'workspace.hideList': { en: 'Hide threads', ja: 'スレッドの一覧を隠す' },
 	'workspace.showList': { en: 'Show threads', ja: 'スレッドの一覧を表示' },
 	// サイドバーの「機能」(CloudAgentsPanel.tsx の FeatureNav)
-	'workspace.features': { en: 'Features', ja: '機能' },
+	'workspace.features.more': { en: 'More', ja: 'その他' },
+	'workspace.features.less': { en: 'Less', ja: '閉じる' },
+	'workspace.recents': { en: 'Recents', ja: '最近' },
+	'workspace.searchThreads': { en: 'Search threads', ja: 'スレッドを検索' },
 	'workspace.feature.division': { en: 'Division projects', ja: 'Division プロジェクト' },
 	'workspace.feature.kanban': { en: 'Kanban board', ja: 'カンバン' },
 	'workspace.feature.social': { en: 'Social', ja: 'ソーシャル' },
