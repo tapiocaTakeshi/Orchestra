@@ -354,14 +354,20 @@ export const newThreadColumnStyle: React.CSSProperties = {
 	display: 'flex', flexDirection: 'column',
 };
 
-// 起動画面と同じロゴを、選択中のテーマの文字色で表示する。
-const logoUrl = new URL('../assets/orchestra_icon_nonbackground.png', import.meta.url).href;
-export const NewThreadHero = () => (
-	<h1 style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', margin: '0 0 24px', fontSize: '26px', fontWeight: 600, lineHeight: '36px', letterSpacing: '-0.035em', color: C.fg, userSelect: 'none' }}>
-		<span aria-hidden='true' style={{ width: '34px', height: '34px', background: 'currentColor', mask: `url("${logoUrl}") center / 190% no-repeat` }} />
-		Orchestra
-	</h1>
-);
+// 新しいスレッドの見出し。大きな問いかけと、その下に短い一文を添える。
+export const NewThreadHero = () => {
+	const { t } = useTranslation();
+	return (
+		<div style={{ margin: '0 0 28px', textAlign: 'center', userSelect: 'none' }}>
+			<h1 style={{ margin: 0, fontSize: '32px', fontWeight: 700, lineHeight: '40px', letterSpacing: '-0.03em', color: C.fg }}>
+				{t('workspace.hero.title')}
+			</h1>
+			<p style={{ margin: '10px 0 0', fontSize: '14px', lineHeight: '20px', color: C.fgMuted }}>
+				{t('workspace.hero.subtitle')}
+			</p>
+		</div>
+	);
+};
 
 export type PromptExample = { icon: React.ReactNode; prompt: TranslationKey; label?: TranslationKey };
 
