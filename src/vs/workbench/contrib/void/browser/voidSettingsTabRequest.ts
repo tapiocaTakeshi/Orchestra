@@ -37,28 +37,36 @@ export const VOID_SETTINGS_TABS: readonly VoidSettingsTab[] = [
 export const isVoidSettingsTab = (v: unknown): v is VoidSettingsTab =>
 	typeof v === 'string' && (VOID_SETTINGS_TABS as readonly string[]).includes(v);
 
-let pendingTab: VoidSettingsTab | null = null;
-const listeners = new Set<(tab: VoidSettingsTab) => void>();
+/**
+ * 設定画面をどう見せるか。
+ * single: その機能 (Division プロジェクト・ソーシャルなど) のページだけを出す。サイドバーの「機能」から開いたとき。
+ *         設定のタブの一覧は出さない
+ */
+export type VoidSettingsPageRequest = { tab: VoidSettingsTab; single: boolean };
+
+let pendingRequest: VoidSettingsPageRequest | null = null;
+const listeners = new Set<(req: VoidSettingsPageRequest) => void>();
 
 /** 次に表示する設定画面のタブを頼む。表示中の設定画面があれば、すぐに切り替わる */
-export const requestVoidSettingsTab = (tab: VoidSettingsTab): void => {
+export const requestVoidSettingsTab = (tab: VoidSettingsTab, single = false): void => {
+	const req = { tab, single };
 	if (listeners.size > 0) {
-		pendingTab = null;
-		listeners.forEach(l => l(tab));
+		pendingRequest = null;
+		listeners.forEach(l => l(req));
 		return;
 	}
-	pendingTab = tab;
+	pendingRequest = req;
 };
 
 /** マウント時に、頼まれていたタブを受け取る (受け取ったら消える) */
-export const consumeRequestedVoidSettingsTab = (): VoidSettingsTab | null => {
-	const tab = pendingTab;
-	pendingTab = null;
-	return tab;
+export const consumeRequestedVoidSettingsTab = (): VoidSettingsPageRequest | null => {
+	const req = pendingRequest;
+	pendingRequest = null;
+	return req;
 };
 
 /** 表示中の設定画面が、あとから頼まれたタブに切り替えるための購読。戻り値で解除する */
-export const onDidRequestVoidSettingsTab = (listener: (tab: VoidSettingsTab) => void): (() => void) => {
+export const onDidRequestVoidSettingsTab = (listener: (req: VoidSettingsPageRequest) => void): (() => void) => {
 	listeners.add(listener);
 	return () => { listeners.delete(listener); };
 };

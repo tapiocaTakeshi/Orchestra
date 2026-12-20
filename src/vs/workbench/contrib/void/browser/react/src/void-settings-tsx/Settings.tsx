@@ -1496,10 +1496,12 @@ export const Settings = () => {
 	const { t } = useTranslation()
 	// ─── sidebar nav ──────────────────────────
 	// コマンド (「Division プロジェクト」「コスト管理」など) から頼まれたタブがあれば、それで開く
-	const [selectedSection, setSelectedSection] =
-		useState<Tab>(() => consumeRequestedVoidSettingsTab() ?? 'models');
+	// single: サイドバーの「機能」から開いたとき。設定のタブの一覧は出さず、その機能のページだけを出す
+	const [initialRequest] = useState(() => consumeRequestedVoidSettingsTab());
+	const [selectedSection, setSelectedSection] = useState<Tab>(initialRequest?.tab ?? 'models');
+	const [single, setSingle] = useState(!!initialRequest?.single);
 	// 開いたままの設定画面にも、あとから頼まれたタブを反映する
-	useEffect(() => onDidRequestVoidSettingsTab(tab => setSelectedSection(tab)), []);
+	useEffect(() => onDidRequestVoidSettingsTab(req => { setSelectedSection(req.tab); setSingle(req.single); }), []);
 
 	// サイドバーは用途ごとにまとめる。「すべての設定」で縦に並べたときも、この順番で表示する。
 	const navGroups: { label: string; tabs: Tab[] }[] = [
@@ -1628,7 +1630,7 @@ export const Settings = () => {
 			<div className="flex flex-col md:flex-row w-full gap-6 max-w-[900px] mx-auto mb-32" style={{ minHeight: '80vh' }}>
 				{/* ──────────────  SIDEBAR  ────────────── */}
 
-				<aside className="md:w-1/4 w-full p-6 shrink-0">
+				<aside className={`md:w-1/4 w-full p-6 shrink-0 ${single ? 'hidden' : ''}`}>
 					{/* vertical tab list */}
 					<div className="flex flex-col gap-4 mt-12">
 						{navGroups.map(group => (
@@ -1650,16 +1652,18 @@ export const Settings = () => {
 
 					<div className='max-w-3xl'>
 
-						<h1 className='text-2xl w-full'>{t('settings.title')}</h1>
+						{!single && <>
+							<h1 className='text-2xl w-full'>{t('settings.title')}</h1>
 
-						<div className='w-full h-[1px] my-2' />
+							<div className='w-full h-[1px] my-2' />
 
-						{/* Models section (formerly FeaturesTab) */}
-						<ErrorBoundary>
-							<RedoOnboardingButton />
-						</ErrorBoundary>
+							{/* Models section (formerly FeaturesTab) */}
+							<ErrorBoundary>
+								<RedoOnboardingButton />
+							</ErrorBoundary>
 
-						<div className='w-full h-[1px] my-4' />
+							<div className='w-full h-[1px] my-4' />
+						</>}
 
 						{/* All sections in flex container with gap-12 */}
 						<div className='flex flex-col gap-12'>

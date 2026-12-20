@@ -85,6 +85,8 @@ import {
 	ShieldCheck,
 	ShieldX,
 	Sparkles,
+	Users,
+	Plug,
 } from 'lucide-react';
 
 import { CommandsRegistry } from '../../../../../../../platform/commands/common/commands.js';
@@ -92,6 +94,7 @@ import { isRecentFolder, isRecentWorkspace } from '../../../../../../../platform
 import type { URI } from '../../../../../../../base/common/uri.js';
 import { useAccessor, useAgentEnv, useAgentWorkspaceState, useCloudAgentState, useDivisionProjectConfig, useDivisionProjects, useIsDark, useRefreshModelState, useSettingsState } from '../util/services.js';
 import { TranslationKey, useTranslation } from '../util/i18n.js';
+import type { VoidSettingsTab } from '../../../voidSettingsTabRequest.js';
 import { ButtonVoiceInput } from '../util/VoiceInput.js';
 import { appendVoiceTranscript } from '../../../../common/voiceInput.js';
 import ErrorBoundary from '../sidebar-tsx/ErrorBoundary.js';
@@ -159,6 +162,12 @@ const VOID_OPEN_SETTINGS_COMMAND_ID = 'workbench.action.openVoidSettings';
 const ORCHESTRA_CHAT_LOG_IN_COMMAND_ID = 'orchestra.chat.logIn';
 /** アカウントのメニュー (ログアウトなど)。sidebarActions.ts が登録している */
 const ORCHESTRA_CHAT_ACCOUNT_COMMAND_ID = 'orchestra.chat.account';
+/** 1 つの機能のページ (Division プロジェクト・ソーシャルなど) を開く。voidSettingsPane.ts の ORCHESTRA_OPEN_FEATURE_PAGE_ACTION_ID と同じ */
+const ORCHESTRA_OPEN_FEATURE_PAGE_COMMAND_ID = 'orchestra.featurePage.open';
+/** カンバンのボード。actionIDs.ts の VOID_OPEN_KANBAN_ACTION_ID と同じ */
+const VOID_OPEN_KANBAN_COMMAND_ID = 'void.kanban.openBoard';
+/** ロールの出力。roleOutputPane.ts の VOID_OPEN_ROLE_OUTPUT_ACTION_ID と同じ */
+const VOID_OPEN_ROLE_OUTPUT_COMMAND_ID = 'workbench.action.openVoidRoleOutput';
 
 // ---------------------------------------------------------------------------
 // 見た目の共通部品
@@ -1784,6 +1793,68 @@ const ChangesChip = ({ changes }: { changes: CloudChange[] }) => {
  * 一覧の列の、押せる 1 行 (「新しいスレッド」・スレッド・「あと N 件」)。
  * 背景は oca-row の :hover と data-selected に任せる (inline で付けると CSS より強く、ホバーしても色が変わらなくなる)。
  */
+/**
+ * サイドバーの「機能」: Division プロジェクト・カンバン・ソーシャルなどを、設定画面を通らずに開く。
+ * page はエージェントの画面の上に、その機能のページだけを出す。command はそのコマンドを実行する (ボードなど)。
+ */
+type FeatureItem = { key: TranslationKey; icon: React.ReactNode } & ({ page: VoidSettingsTab } | { command: string });
+const FEATURE_ITEMS: FeatureItem[] = [
+	{ key: 'workspace.feature.division', icon: <Layers size={14} />, page: 'division' },
+	{ key: 'workspace.feature.kanban', icon: <ListChecks size={14} />, command: VOID_OPEN_KANBAN_COMMAND_ID },
+	{ key: 'workspace.feature.social', icon: <Users size={14} />, page: 'social' },
+	{ key: 'workspace.feature.skills', icon: <Sparkles size={14} />, page: 'skills' },
+	{ key: 'workspace.feature.mcp', icon: <Plug size={14} />, page: 'mcp' },
+	{ key: 'workspace.feature.obsidian', icon: <BookOpen size={14} />, page: 'obsidian' },
+	{ key: 'workspace.feature.roleOutput', icon: <FileText size={14} />, command: VOID_OPEN_ROLE_OUTPUT_COMMAND_ID },
+	{ key: 'workspace.feature.cost', icon: <Coins size={14} />, page: 'cost' },
+	{ key: 'workspace.feature.kanbanSettings', icon: <Wrench size={14} />, page: 'kanban' },
+];
+const FEATURES_COLLAPSED_KEY = 'orchestra.sidebar.featuresCollapsed';
+
+const FeatureNav = () => {
+	const { t } = useTranslation();
+	const commandService = useAccessor().get('ICommandService');
+	const { settingsVisible, settingsPage } = useAgentWorkspaceState();
+	const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem(FEATURES_COLLAPSED_KEY) === '1'; } catch { return false; } });
+	const toggle = () => setCollapsed(v => {
+		try { localStorage.setItem(FEATURES_COLLAPSED_KEY, v ? '0' : '1'); } catch { /* 保存できなくても開閉はできる */ }
+		return !v;
+	});
+	return (
+		<div style={{ borderTop: `1px solid ${C.border}`, flexShrink: 0, padding: '2px 0 4px', maxHeight: '45%', overflowY: 'auto' }}>
+			<button
+				type='button'
+				aria-expanded={!collapsed}
+				onClick={toggle}
+				style={{
+					display: 'flex', alignItems: 'center', gap: '4px', width: '100%', boxSizing: 'border-box',
+					padding: '6px 14px 4px', border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit',
+					fontSize: '11px', fontWeight: 600, color: C.fgMuted, textAlign: 'left',
+				}}
+			>
+				{collapsed ? <ChevronRight size={11} /> : <ChevronDown size={11} />}
+				<span>{t('workspace.features')}</span>
+			</button>
+			{!collapsed && FEATURE_ITEMS.map(item => {
+				const selected = 'page' in item && settingsVisible && settingsPage === item.page;
+				return (
+					<SidebarRow
+						key={item.key}
+						selected={selected}
+						onClick={() => {
+							if ('page' in item) void commandService.executeCommand(ORCHESTRA_OPEN_FEATURE_PAGE_COMMAND_ID, { tab: item.page });
+							else void commandService.executeCommand(item.command);
+						}}
+					>
+						<span style={{ display: 'inline-flex', flexShrink: 0, color: C.fgMuted }}>{item.icon}</span>
+						<span style={{ flex: 1, minWidth: 0, ...ellipsis }}>{t(item.key)}</span>
+					</SidebarRow>
+				);
+			})}
+		</div>
+	);
+};
+
 const SidebarRow = ({ selected, title, onClick, children, style }: {
 	selected?: boolean;
 	title?: string;
@@ -2107,6 +2178,7 @@ const ThreadSidebar = ({ width, toggle, onNew, onSelectCloud, onSelectLocal, onO
 					);
 				})}
 			</div>
+			<FeatureNav />
 			<div style={{ borderTop: `1px solid ${C.border}`, flexShrink: 0, minWidth: 0 }}>
 				{/* 動いているものがあるあいだだけ: いくつ動いているかと、まとめて止めるボタン */}
 				{running > 0 ? (
