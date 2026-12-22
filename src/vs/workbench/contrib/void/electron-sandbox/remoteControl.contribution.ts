@@ -25,7 +25,7 @@ import { IWorkspaceContextService } from '../../../../platform/workspace/common/
 import { IWorkbenchContribution, registerWorkbenchContribution2, WorkbenchPhase } from '../../../common/contributions.js';
 import { IEditorService } from '../../../services/editor/common/editorService.js';
 import { IChatThreadService } from '../browser/chatThreadServiceInterface.js';
-import { DivisionProjectConfig, IDivisionProjectService } from '../browser/divisionProjectService.js';
+import { DivisionProjectConfig, DivisionSaveResult, IDivisionProjectService } from '../browser/divisionProjectService.js';
 import { IKanbanService } from '../browser/kanbanService.js';
 import { IRemoteSessionSyncService, RemoteGatewayStatus } from '../browser/remoteSessionSyncService.js';
 import { ChatMessage } from '../common/chatThreadServiceTypes.js';
@@ -61,7 +61,7 @@ import {
 } from '../common/remoteControlTypes.js';
 import { IVoidSettingsService } from '../common/voidSettingsService.js';
 import { DivisionWorkflow, normalizeWorkflow, workflowErrors } from '../common/divisionWorkflow.js';
-import { AgentRole, providerNames, RoleAssignment } from '../common/voidSettingsTypes.js';
+import { AgentRole, normalizeReasoningEffort, providerNames, RoleAssignment } from '../common/voidSettingsTypes.js';
 import { DESIGN_DIR, LEGACY_DESIGN_FILE, sortDesignPageNames } from '../common/designPages.js';
 import { truncateChatTextForRemote } from '../common/parallelLog.js';
 import { VSBuffer } from '../../../../base/common/buffer.js';
@@ -359,12 +359,10 @@ class OrchestraRemoteControlContribution extends Disposable implements IWorkbenc
 			project();
 			const current = this._requireProject(projectId);
 			const input = asObject(body);
-			const next: DivisionProjectConfig = {
-				...current,
-				name: optionalString(input.name) ?? current.name,
-				agents: this._parseAgents(input.agents) ?? current.agents,
-			};
-			await this._divisionProjectService.save(next);
+			const agents = this._parseAgents(input.agents, current.agents);
+			const name = optionalString(input.name);
+			if (agents) this._requireSaved(await this._divisionProjectService.saveAgents(projectId, agents));
+			if (name && name !== current.name) this._requireSaved(await this._divisionProjectService.renameProject(projectId, name));
 			return this._divisionState();
 		});
 		this._route('DELETE', '/api/division/projects/:id', async ([projectId]) => {
@@ -878,7 +876,21 @@ class OrchestraRemoteControlContribution extends Disposable implements IWorkbenc
 		}
 	}
 
-	private _parseAgents(raw: unknown): RoleAssignment[] | undefined {
+	/** 保存できなかったときは、成功として返さずに理由を伝える */
+	private _requireSaved(result: DivisionSaveResult): void {
+		if (result.status !== 'error') return;
+		const { reason, roles, savedRoles, httpStatus } = result;
+		const statusOfReason: Partial<Record<typeof reason, number>> = { forbidden: 403, notFound: 404, signIn: 409, duplicate: 400, unsupported: 400, disk: 500 };
+		throw new HttpError(statusOfReason[reason] ?? 502, `division_save_${reason}`, [
+			'Division プロジェクトを保存できませんでした。',
+			httpStatus ? `サーバーの応答: HTTP ${httpStatus}。` : '',
+			roles.length > 0 ? `保存できなかったロール: ${roles.join(', ')}。` : '',
+			savedRoles ? `保存済みのロール: ${savedRoles.join(', ')}。` : '',
+		].join(''));
+	}
+
+	/** 指定の無い項目 (effort など) は、同じロールの今の値 (current) を引き継ぐ */
+	private _parseAgents(raw: unknown, current: RoleAssignment[] = []): RoleAssignment[] | undefined {
 		if (!Array.isArray(raw)) return undefined;
 		// Orchestra のプロバイダ名に加えて、Division のプロバイダ (例: typesafe) も受け付ける
 		const knownProviders = new Set<string>([...providerNames, ...this._roleProviderOptions().map(o => o.value)]);
@@ -886,8 +898,14 @@ class OrchestraRemoteControlContribution extends Disposable implements IWorkbenc
 			const a = asObject(entry);
 			const provider = requireString(a.provider, `agents[${i}].provider`);
 			if (!knownProviders.has(provider)) throw new HttpError(400, 'invalid_request', `agents[${i}].provider: unknown provider ${provider}`);
+			const role = requireString(a.role, `agents[${i}].role`) as AgentRole;
+			const ofRole = current.filter(c => c.role === role);
+			const { effort: currentEffort, ...rest }: Partial<RoleAssignment> = ofRole.find(c => c.provider === provider) ?? ofRole[0] ?? {};
+			const effort = 'effort' in a ? normalizeReasoningEffort(a.effort) : currentEffort;
 			return {
-				role: requireString(a.role, `agents[${i}].role`) as AgentRole,
+				...rest,
+				...(effort ? { effort } : {}),
+				role,
 				provider,
 				model: requireString(a.model, `agents[${i}].model`),
 			};

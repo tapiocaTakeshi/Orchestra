@@ -12,6 +12,7 @@ import { IMainProcessService } from '../../../../platform/ipc/common/mainProcess
 import { generateUuid } from '../../../../base/common/uuid.js';
 import { Event } from '../../../../base/common/event.js';
 import { Disposable } from '../../../../base/common/lifecycle.js';
+import { DIVISION_ROLES } from './voidSettingsTypes.js';
 import { IVoidSettingsService } from './voidSettingsService.js';
 import { IMCPService } from './mcpService.js';
 import { ISkillService } from './skillService.js';
@@ -215,6 +216,12 @@ export class LLMMessageService extends Disposable implements ILLMMessageService 
 			? globalSettings.divisionGoalLoopMode
 			: undefined;
 		if (modelSelection.providerName === 'divisionAPI') {
+			// 実行に使う割り当て。同じロールが複数あれば選択中のプロジェクトのもの (先頭)
+			const models = DIVISION_ROLES.map(role => {
+				const assignment = divisionRoleAssignments?.find(a => a.role === role);
+				return `${role}=${assignment ? `${assignment.provider}/${assignment.model}` : 'unset'}`;
+			});
+			console.log(`[LLMMessageService] Division run: project=${divisionProjectId || '(none)'} ${models.join(' ')}`);
 			console.log(`[LLMMessageService] Division API key present: ${!!divisionApiKey}, length: ${divisionApiKey?.length ?? 0}`);
 		}
 
