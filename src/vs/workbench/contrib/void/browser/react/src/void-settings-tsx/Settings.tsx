@@ -5,11 +5,11 @@
 
 
 import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react'; // Added useRef import just in case it was missed, though likely already present
-import { ProviderName, SettingName, displayInfoOfSettingName, providerNames, VoidStatefulModelInfo, customSettingNamesOfProvider, RefreshableProviderName, refreshableProviderNames, displayInfoOfProviderName, nonlocalProviderNames, localProviderNames, GlobalSettingName, featureNames, displayInfoOfFeatureName, isProviderNameDisabled, FeatureName, hasDownloadButtonsOnModelsProviderNames, subTextMdOfProviderName, commitMessageLanguages, displayInfoOfCommitMessageLanguage, reasoningEfforts, reasoningEffortLabels, normalizeReasoningEffort } from '../../../../common/voidSettingsTypes.js'
+import { ProviderName, SettingName, displayInfoOfSettingName, providerNames, VoidStatefulModelInfo, customSettingNamesOfProvider, RefreshableProviderName, refreshableProviderNames, displayInfoOfProviderName, nonlocalProviderNames, localProviderNames, GlobalSettingName, featureNames, displayInfoOfFeatureName, isProviderNameDisabled, FeatureName, hasDownloadButtonsOnModelsProviderNames, subTextMdOfProviderName, commitMessageLanguages, displayInfoOfCommitMessageLanguage } from '../../../../common/voidSettingsTypes.js'
 import ErrorBoundary from '../sidebar-tsx/ErrorBoundary.js'
 import { VoidButtonBgDarken, VoidCustomDropdownBox, VoidInputBox2, VoidSimpleInputBox, VoidSwitch } from '../util/inputs.js'
-import { useAccessor, useDivisionProjects, useIsDark, useIsOptedOut, useRefreshModelListener, useRefreshModelState, useSettingsState } from '../util/services.js'
-import { X, RefreshCw, Loader2, Check, Asterisk, Plus, CloudDownload, CloudUpload } from 'lucide-react'
+import { useAccessor, useIsDark, useIsOptedOut, useRefreshModelListener, useRefreshModelState, useSettingsState } from '../util/services.js'
+import { X, RefreshCw, Loader2, Check, Asterisk, Plus } from 'lucide-react'
 import { URI } from '../../../../../../../base/common/uri.js'
 import { ModelDropdown } from './ModelDropdown.js'
 import { ChatMarkdownRender } from '../markdown/ChatMarkdownRender.js'
@@ -19,7 +19,6 @@ import { IconLoading, OrchestraThemeSwitcher } from '../sidebar-tsx/SidebarChat.
 import { ToolApprovalType, toolApprovalTypes } from '../../../../common/toolsServiceTypes.js'
 import Severity from '../../../../../../../base/common/severity.js'
 import { getModelCapabilities, modelOverrideKeys, ModelOverrides } from '../../../../common/modelCapabilities.js';
-import { displayNameOfRoleProvider, roleModelOptionsOfProvider, roleProviderOptions } from '../../../../common/divisionModelCatalog.js';
 import { TransferEditorType, TransferFilesInfo } from '../../../extensionTransferTypes.js';
 import { MCPServer } from '../../../../common/mcpServiceTypes.js';
 import { useMCPServiceState, useSkillServiceState } from '../util/services.js';
@@ -31,6 +30,7 @@ import { LoginScreen } from '../void-login-tsx/LoginScreen.js';
 import { BillingPanel } from '../void-login-tsx/BillingPanel.js';
 import { Lock, Languages } from 'lucide-react';
 import { OrchestraUpdatesPane } from './UpdatesPane.js';
+import { DivisionProjectModels } from './DivisionProjectModels.js';
 import { useTranslation } from '../util/i18n.js';
 import { KanbanSettings } from './KanbanSettings.js';
 import { UiModeSettings } from './UiModeSettings.js';
@@ -38,7 +38,7 @@ import { ObsidianSettings } from './ObsidianSettings.js';
 import { CostManagementSettings } from './CostManagement.js';
 import { SocialSettings } from './SocialSettings.js';
 import { consumeRequestedVoidSettingsTab, onDidRequestVoidSettingsTab, type VoidSettingsTab } from '../../../voidSettingsTabRequest.js';
-import { uiLanguages, displayInfoOfUILanguage, DIVISION_ROLES, divisionRoleLabel } from '../../../../common/voidSettingsTypes.js';
+import { uiLanguages, displayInfoOfUILanguage } from '../../../../common/voidSettingsTypes.js';
 
 // タブの一覧は voidSettingsTabRequest.ts (コマンドから「このタブで開く」を頼むときと同じ型)
 type Tab = VoidSettingsTab;
@@ -1135,89 +1135,9 @@ const SkillsList = () => {
 
 const DivisionSettings = () => {
 	const accessor = useAccessor();
-	const divisionProjectService = accessor.get('IDivisionProjectService');
 	const voidSettingsService = accessor.get('IVoidSettingsService');
-	const projects = useDivisionProjects();
 	const settingsState = useSettingsState();
 	const { t } = useTranslation();
-
-	const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
-	const [allUpdateStatus, setAllUpdateStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
-	const [remotePullStatus, setRemotePullStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
-	const [remotePullMessage, setRemotePullMessage] = useState<{ text: string; isError: boolean } | null>(null);
-	const [remotePushStatus, setRemotePushStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
-	const [projectUpdateStatus, setProjectUpdateStatus] = useState<Record<string, 'idle' | 'loading' | 'success' | 'error'>>({});
-
-	const handleUpdateAll = async () => {
-		setAllUpdateStatus('loading');
-		const result = await divisionProjectService.fetchAndUpdateAllFromAPI();
-		setAllUpdateStatus(result.success ? 'success' : 'error');
-		setTimeout(() => setAllUpdateStatus('idle'), 2000);
-	};
-
-	const handleRemotePull = async () => {
-		setRemotePullStatus('loading');
-		setRemotePullMessage(null);
-		// ログイン中のアカウントが持つ Division プロジェクトを projects.json に取り込む
-		const result = await divisionProjectService.fetchFromSupabase();
-		setRemotePullStatus(result.success ? 'success' : 'error');
-		setRemotePullMessage({ text: result.message, isError: !result.success });
-		setTimeout(() => setRemotePullStatus('idle'), 2000);
-	};
-
-	const handleRemotePush = async () => {
-		setRemotePushStatus('loading');
-		const result = await divisionProjectService.pushToSupabase();
-		setRemotePushStatus(result.success ? 'success' : 'error');
-		setTimeout(() => setRemotePushStatus('idle'), 2000);
-	};
-
-	const handleUpdateProject = async (projectId: string) => {
-		setProjectUpdateStatus(prev => ({ ...prev, [projectId]: 'loading' }));
-		const result = await divisionProjectService.fetchAndUpdateFromAPI(projectId);
-		setProjectUpdateStatus(prev => ({ ...prev, [projectId]: result.success ? 'success' : 'error' }));
-		setTimeout(() => setProjectUpdateStatus(prev => ({ ...prev, [projectId]: 'idle' })), 2000);
-	};
-
-	const handleAddProject = () => {
-		divisionProjectService.addProject({
-			projectId: '',
-			name: 'New Division Project',
-			agents: [],
-		});
-	};
-
-	// ロールは 7 つだけ (Leader / Searcher / Researcher / Writer / Designer / Coder / Reviewer)
-	const allRoles = DIVISION_ROLES;
-	const roleLabels: Record<string, string> = divisionRoleLabel;
-
-	// 選択肢は起動時に Division API から取得した、Supabase で isEnabled = true のプロバイダ / モデルのみ
-	const divisionProviders = settingsState.globalSettings.divisionProviders;
-	const roleProviders = roleProviderOptions(settingsState.settingsOfProvider, divisionProviders);
-	const getModelsForProvider = (provider: string) =>
-		roleModelOptionsOfProvider(settingsState.settingsOfProvider, divisionProviders, provider);
-
-	const updateProjectRole = (project: any, role: string, field: 'provider' | 'model' | 'effort', value: string) => {
-		const agents = project.agents || [];
-		const applyField = (ra: any) => {
-			if (field !== 'effort') return { ...ra, [field]: value };
-			// 空文字 = モデル既定。キーごと落として config に残さない。
-			const { effort: _drop, ...rest } = ra;
-			const effort = normalizeReasoningEffort(value);
-			return effort ? { ...rest, effort } : rest;
-		};
-		let updated = agents.map((ra: any) =>
-			ra.role === role ? applyField(ra) : ra
-		);
-		if (!updated.some((ra: any) => ra.role === role)) {
-			updated.push(applyField({ role: role as any, provider: field === 'provider' ? value as any : 'openAI', model: field === 'model' ? value : '' }));
-		}
-		if (field === 'provider') {
-			const models = getModelsForProvider(value);
-			updated = updated.map((ra: any) => ra.role === role ? { ...ra, model: models[0] || '' } : ra);
-		}
-		divisionProjectService.save({ ...project, agents: updated });
-	};
 
 	// Division API orchestration loop caps（ユーザー設定）
 	const maxBriefGateIterations = settingsState.globalSettings.maxBriefGateIterations;
@@ -1295,198 +1215,7 @@ const DivisionSettings = () => {
 				</div>
 			</div>
 
-			{/* projects.json section header with Update All + Supabase Sync buttons */}
-			<div className="flex items-center justify-between">
-				<span className="text-xs text-void-fg-3 uppercase font-semibold tracking-wide">{t('division.projects')}</span>
-				<div className="flex items-center gap-3">
-					<button
-						onClick={handleRemotePush}
-						disabled={remotePushStatus === 'loading'}
-						className="flex items-center gap-1 text-xs text-void-fg-3 hover:text-void-fg-1 transition-colors disabled:opacity-50"
-						title="Push local JSON to Remote"
-					>
-						{remotePushStatus === 'success' ? <Check className='stroke-green-500 size-3' />
-							: remotePushStatus === 'error' ? <X className='stroke-red-500 size-3' />
-								: remotePushStatus === 'loading' ? <Loader2 className='size-3 animate-spin' />
-									: <CloudUpload className='size-3' />}
-						<span>Push to Remote</span>
-					</button>
-					<button
-						onClick={handleRemotePull}
-						disabled={remotePullStatus === 'loading'}
-						className="flex items-center gap-1 text-xs text-void-fg-3 hover:text-void-fg-1 transition-colors disabled:opacity-50"
-						title={remotePullMessage?.text ?? 'Pull the division projects of the signed-in account'}
-					>
-						{remotePullStatus === 'success' ? <Check className='stroke-green-500 size-3' />
-							: remotePullStatus === 'error' ? <X className='stroke-red-500 size-3' />
-								: remotePullStatus === 'loading' ? <Loader2 className='size-3 animate-spin' />
-									: <CloudDownload className='size-3' />}
-						<span>Pull from Remote</span>
-					</button>
-					<button
-						onClick={handleUpdateAll}
-						disabled={allUpdateStatus === 'loading'}
-						className="flex items-center gap-1 text-xs text-void-fg-3 hover:text-void-fg-1 transition-colors disabled:opacity-50"
-						title="Update all projects from Division API"
-					>
-						{allUpdateStatus === 'success' ? <Check className='stroke-green-500 size-3' />
-							: allUpdateStatus === 'error' ? <X className='stroke-red-500 size-3' />
-								: allUpdateStatus === 'loading' ? <Loader2 className='size-3 animate-spin' />
-									: <RefreshCw className='size-3' />}
-						<span>Update</span>
-					</button>
-				</div>
-			</div>
-
-			{remotePullMessage && (
-				<div className={`text-[11px] -mt-2 ${remotePullMessage.isError ? 'text-red-500' : 'text-void-fg-4'}`}>
-					{remotePullMessage.text}
-				</div>
-			)}
-
-			{projects.map((project) => {
-				const isActive = divisionProjectService.isProjectActive(project.projectId);
-				const agents = project.agents || [];
-				const pStatus = projectUpdateStatus[project.id] || 'idle';
-				return (
-					<div
-						key={project.projectId}
-						className={`border p-4 rounded-sm flex flex-col gap-3 ${isActive ? 'border-[#0e70c0] bg-[#0e70c0]/5' : 'border-void-border-2 bg-void-bg-2'}`}
-					>
-						<div className="flex items-center justify-between">
-							<div className="flex items-center gap-2 flex-grow">
-								<VoidSimpleInputBox
-									value={project.name}
-									onChangeValue={(val) => divisionProjectService.save({ ...project, name: val })}
-									className="bg-transparent border-none font-medium text-lg focus:ring-0 p-0"
-									placeholder="Project Name"
-								/>
-								{isActive && <span className="text-[10px] bg-[#0e70c0] text-white px-1.5 py-0.5 rounded-full uppercase font-bold">Active</span>}
-							</div>
-							<div className="flex items-center gap-2">
-								<button
-									onClick={() => handleUpdateProject(project.projectId)}
-									disabled={pStatus === 'loading'}
-									className="flex items-center gap-1 text-xs text-void-fg-3 hover:text-void-fg-1 transition-colors disabled:opacity-50"
-									title="Update this project from Division API"
-								>
-									{pStatus === 'success' ? <Check className='stroke-green-500 size-3' />
-										: pStatus === 'error' ? <X className='stroke-red-500 size-3' />
-											: pStatus === 'loading' ? <Loader2 className='size-3 animate-spin' />
-												: <RefreshCw className='size-3' />}
-									<span>Update</span>
-								</button>
-								<button
-									onClick={() => divisionProjectService.toggleActiveProject(project.projectId)}
-									className={`text-xs px-2 py-1 rounded transition-colors ${isActive ? 'bg-[#0e70c0] text-white hover:bg-[#0e70c0]/80' : 'bg-void-bg-3 text-void-fg-2 hover:bg-void-bg-1'}`}
-								>
-									{isActive ? 'On' : 'Off'}
-								</button>
-								<button
-									onClick={() => divisionProjectService.removeProject(project.projectId)}
-									className="text-void-fg-3 hover:text-red-500 transition-colors"
-									title="Delete Project"
-								>
-									<X size={16} />
-								</button>
-							</div>
-						</div>
-
-						<div className="flex flex-col gap-1">
-							<div className="text-xs text-void-fg-3 uppercase font-semibold">Project ID (from division.he-ro.jp)</div>
-							<VoidSimpleInputBox
-								value={project.projectId}
-								onChangeValue={(val) => divisionProjectService.save({ ...project, projectId: val })}
-								className="text-sm bg-void-bg-1 border-void-border-1"
-								placeholder="Paste your Project ID here"
-							/>
-						</div>
-
-						{/* Per-project Role Assignments */}
-						<div className="flex flex-col gap-1">
-							<div className="text-xs text-void-fg-3 uppercase font-semibold">Role Assignments</div>
-							<div className="flex flex-col gap-1">
-								{allRoles.map(role => {
-									const assignment = agents.find((ra: any) => ra.role === role);
-									const currentProvider = assignment?.provider || 'openAI';
-									const models = getModelsForProvider(currentProvider);
-									const currentModel = assignment?.model || models[0] || '';
-									// 保存済みの値が無効 (isEnabled = false) でも実際の値として表示はするが、選び直せないようにする
-									const isProviderDisabled = !roleProviders.some(o => o.value === currentProvider);
-									const isModelDisabled = !!currentModel && !models.includes(currentModel);
-
-									return (
-										<div key={role} style={{
-											display: 'flex', alignItems: 'center', gap: '8px',
-											padding: '3px 0',
-										}}>
-											<div style={{ width: '60px', flexShrink: 0, fontSize: '11px', fontWeight: 500, color: 'var(--void-fg-2)' }}>
-												{roleLabels[role]}
-											</div>
-											<select
-												value={currentProvider}
-												onChange={(e) => updateProjectRole(project, role, 'provider', e.target.value)}
-												style={{
-													padding: '3px 4px', background: 'var(--void-bg-2)',
-													border: '1px solid var(--void-border-2)', borderRadius: '4px',
-													fontSize: '10px', color: 'var(--void-fg-2)', flex: '0 0 100px',
-												}}
-											>
-												{isProviderDisabled && (
-													<option value={currentProvider} disabled>{displayNameOfRoleProvider(currentProvider, divisionProviders)} {t('division.roleOptionDisabled')}</option>
-												)}
-												{roleProviders.map(o => (
-													<option key={o.divisionProviderId} value={o.value}>{o.displayName}</option>
-												))}
-											</select>
-											<select
-												value={currentModel}
-												onChange={(e) => updateProjectRole(project, role, 'model', e.target.value)}
-												style={{
-													padding: '3px 4px', background: 'var(--void-bg-2)',
-													border: '1px solid var(--void-border-2)', borderRadius: '4px',
-													fontSize: '10px', color: 'var(--void-fg-2)', flex: 1, minWidth: 0,
-												}}
-											>
-												{isModelDisabled && (
-													<option value={currentModel} disabled>{currentModel} {t('division.roleOptionDisabled')}</option>
-												)}
-												{!currentModel && models.length === 0 && <option value=''>No models available</option>}
-												{models.map(m => (
-													<option key={m} value={m}>{m}</option>
-												))}
-											</select>
-											<select
-												value={assignment?.effort ?? ''}
-												onChange={(e) => updateProjectRole(project, role, 'effort', e.target.value)}
-												title="Reasoning effort"
-												style={{
-													padding: '3px 4px', background: 'var(--void-bg-2)',
-													border: '1px solid var(--void-border-2)', borderRadius: '4px',
-													fontSize: '10px', color: 'var(--void-fg-2)', flex: '0 0 84px',
-												}}
-											>
-												<option value=''>Effort: Default</option>
-												{reasoningEfforts.map(level => (
-													<option key={level} value={level}>{reasoningEffortLabels[level]}</option>
-												))}
-											</select>
-										</div>
-									);
-								})}
-							</div>
-						</div>
-					</div>
-				);
-			})}
-
-			<button
-				onClick={handleAddProject}
-				className="flex items-center gap-2 text-void-fg-1 hover:text-[#0e70c0] transition-colors mt-2 w-fit"
-			>
-				<Plus size={18} />
-				<span>Add Division Project</span>
-			</button>
+			<DivisionProjectModels />
 		</div>
 	);
 };

@@ -118,7 +118,7 @@ Orchestra Mobile と同期します。このメッセージは AI には送ら�
 | GET | `/api/division/projects` | |
 | GET | `/api/division/models` | → `{ providers: [{ provider, models }] }` (設定で表示中のモデル) |
 | POST | `/api/division/projects` | `{ projectId, name, agents }` |
-| PATCH | `/api/division/projects/:id` | `{ name?, agents? }` |
+| PATCH | `/api/division/projects/:id` | `{ name?, agents? }` (`agents` は指定したロールだけを置き換える。ほかのロールは変わらない) |
 | DELETE | `/api/division/projects/:id` | |
 | POST | `/api/division/projects/:id/activate` | `{ exclusive }` (`false` なら ON/OFF 切り替え) |
 | POST | `/api/division/sync/pull` | `{ projectId? }` |

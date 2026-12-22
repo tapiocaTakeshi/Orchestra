@@ -529,3 +529,109 @@
 		animation: none;
 	}
 }
+
+/* =============================================
+   Division: ロール別モデルの設定
+   ============================================= */
+.void-dms {
+	--dms-text: var(--void-fg-1);
+	--dms-secondary: color-mix(in srgb, var(--void-fg-1) 82%, var(--void-bg-3));
+	--dms-border: color-mix(in srgb, var(--void-fg-1) 55%, var(--void-bg-3));
+	--dms-border-subtle: color-mix(in srgb, var(--void-fg-1) 18%, var(--void-bg-3));
+	--dms-surface: var(--void-bg-3);
+	--dms-hover: color-mix(in srgb, var(--void-fg-1) 7%, var(--void-bg-3));
+	--dms-accent: color-mix(in srgb, var(--void-link-color) 70%, var(--void-fg-1));
+	--dms-success: color-mix(in srgb, var(--vscode-charts-green) 45%, var(--void-fg-1));
+	--dms-warning: color-mix(in srgb, var(--void-warning) 45%, var(--void-fg-1));
+	--dms-error: color-mix(in srgb, var(--vscode-errorForeground) 65%, var(--void-fg-1));
+	container-type: inline-size;
+	max-width: 880px;
+	color: var(--dms-text);
+	font-size: 13px;
+	line-height: 1.6;
+}
+.void-dms p { margin: 4px 0 0; }
+.void-dms :is(button, input, select, summary, [role='option']):focus-visible:not([class*='monaco']) {
+	outline: 2px solid var(--void-ring-color) !important;
+	outline-offset: 2px;
+}
+.void-dms .void-dms-secondary, .void-dms .void-dms-muted, .void-dms .void-dms-model-id { color: var(--dms-secondary); }
+.void-dms .void-dms-accent { color: var(--dms-accent); }
+.void-dms .void-dms-success { color: var(--dms-success); }
+.void-dms .void-dms-warning { color: var(--dms-warning); }
+.void-dms .void-dms-error { color: var(--dms-error); }
+.void-dms .void-dms-heading { font-size: 20px; font-weight: 600; line-height: 1.4; }
+.void-dms .void-dms-role-title { font-size: 15px; font-weight: 600; }
+.void-dms .void-dms-model-name { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.void-dms .void-dms-model-id { font-family: var(--vscode-editor-font-family, monospace); overflow-wrap: anywhere; }
+.void-dms .void-dms-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	min-height: 44px;
+	padding: 8px 16px;
+	border: 1px solid var(--dms-border);
+	border-radius: 6px;
+	background: var(--dms-surface);
+	color: var(--dms-text);
+	cursor: pointer;
+}
+.void-dms .void-dms-btn:hover { background: var(--dms-hover); }
+.void-dms .void-dms-btn-primary { background: var(--vscode-button-background); border-color: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+.void-dms .void-dms-btn-primary:hover { background: var(--vscode-button-hoverBackground); }
+.void-dms .void-dms-btn-ghost { border-color: transparent; background: transparent; }
+.void-dms .void-dms-btn.void-dms-error { color: var(--dms-error); }
+.void-dms .void-dms-btn:is(:disabled, [aria-disabled='true']) { opacity: 0.6; cursor: not-allowed; background: var(--dms-hover); border-color: var(--dms-border-subtle); color: var(--dms-text); }
+.void-dms .void-dms-field { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.void-dms .void-dms-field label { font-weight: 500; }
+.void-dms .void-dms-input { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--dms-border); border-radius: 6px; background: var(--dms-surface); color: var(--dms-text); font-size: 13px; }
+.void-dms .void-dms-input:disabled { opacity: 0.6; }
+.void-dms .void-dms-badge { display: inline-flex; align-items: center; padding: 2px 8px; border: 1px solid currentColor; border-radius: 999px; font-size: 13px; white-space: nowrap; }
+.void-dms .void-dms-project-bar { display: flex; align-items: end; gap: 12px; padding: 16px 0 24px; border-bottom: 1px solid var(--dms-border-subtle); }
+.void-dms .void-dms-project-bar .void-dms-badge { margin-bottom: 9px; }
+.void-dms .void-dms-models-head { display: flex; align-items: start; justify-content: space-between; gap: 16px; padding: 24px 0 16px; }
+.void-dms .void-dms-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.void-dms .void-dms-status { margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--dms-border-subtle); border-left: 3px solid var(--dms-accent); border-radius: 4px; background: var(--dms-surface); overflow-wrap: anywhere; }
+.void-dms .void-dms-status-success { border-left-color: var(--dms-success); }
+.void-dms .void-dms-status-error { border-left-color: var(--dms-error); }
+.void-dms .void-dms-status .void-dms-actions { margin-top: 12px; }
+.void-dms .void-dms-spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: dms-spin 0.8s linear infinite; }
+@keyframes dms-spin { to { transform: rotate(360deg); } }
+.void-dms .void-dms-role-list { display: grid; gap: 12px; }
+.void-dms .void-dms-card { padding: 16px; border: 1px solid var(--dms-border-subtle); border-radius: 6px; background: var(--dms-surface); }
+.void-dms .void-dms-card-changed { border-left: 3px solid var(--dms-accent); }
+.void-dms .void-dms-role-layout { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; }
+.void-dms .void-dms-role-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.void-dms .void-dms-assignment { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--dms-border-subtle); }
+.void-dms .void-dms-inline { margin-top: 12px; padding: 8px 12px; border-left: 3px solid var(--dms-warning); background: var(--dms-hover); }
+.void-dms .void-dms-inline-error { border-left-color: var(--dms-error); }
+.void-dms summary { display: list-item; width: fit-content; min-height: 44px; padding: 11px 12px; border-radius: 6px; color: var(--dms-secondary); cursor: pointer; }
+.void-dms summary:hover { background: var(--dms-hover); }
+.void-dms .void-dms-details { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin: 12px 0; }
+.void-dms .void-dms-details .void-dms-field { max-width: 420px; }
+.void-dms .void-dms-advanced { margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--dms-border-subtle); }
+.void-dms .void-dms-advanced .void-dms-actions { margin: 12px 0; }
+.void-dms .void-dms-picker { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--dms-border-subtle); }
+.void-dms .void-dms-picker-head, .void-dms .void-dms-picker-actions { display: flex; align-items: start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.void-dms .void-dms-picker-actions { align-items: center; margin-top: 16px; }
+.void-dms .void-dms-filters { display: grid; grid-template-columns: minmax(0, 1fr) 220px; align-items: start; gap: 12px; }
+.void-dms .void-dms-result-count { margin: 12px 0 8px; }
+.void-dms .void-dms-options { display: grid; gap: 8px; max-height: 420px; margin: 0; padding: 4px; overflow-y: auto; list-style: none; }
+.void-dms .void-dms-option { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 64px; padding: 12px; border: 1px solid var(--dms-border-subtle); border-radius: 6px; cursor: pointer; }
+.void-dms .void-dms-option:hover { background: var(--dms-hover); }
+.void-dms .void-dms-option-selected { border-color: var(--dms-accent); background: var(--dms-hover); }
+.void-dms .void-dms-check { color: var(--dms-accent); font-weight: 600; }
+.void-dms .void-dms-empty { display: grid; justify-items: center; gap: 12px; padding: 32px 16px; border: 1px dashed var(--dms-border); border-radius: 6px; text-align: center; }
+@container (max-width: 760px) {
+	.void-dms .void-dms-models-head, .void-dms .void-dms-picker-actions { display: grid; }
+	.void-dms .void-dms-role-layout, .void-dms .void-dms-filters { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 420px) {
+	.void-dms .void-dms-actions, .void-dms .void-dms-details { display: grid; justify-content: stretch; align-items: stretch; }
+	.void-dms .void-dms-option { grid-template-columns: minmax(0, 1fr); }
+	.void-dms .void-dms-assignment, .void-dms .void-dms-project-bar { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.void-dms .void-dms-spinner { animation: none; }
+}
