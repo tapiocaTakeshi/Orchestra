@@ -15,7 +15,7 @@ import { LoginScreen } from '../void-login-tsx/LoginScreen.js';
 import { OrchestraThemeSwitcher } from '../sidebar-tsx/SidebarChat.js';
 import { useTranslation } from '../util/i18n.js';
 import { OrchestraWelcome } from '../welcome-tsx/OrchestraIntro.js';
-import logoUrl from '../assets/orchestra_logo.png';
+import { WELCOME_ACTIONS_DELAY_MS, WELCOME_TITLE_DELAY_MS, WelcomeLogo, WelcomeRise, WelcomeTitle } from './WelcomeAnimation.js';
 
 const OVERRIDE_VALUE = false
 
@@ -42,9 +42,6 @@ export const VoidOnboarding = () => {
 		</div>
 	)
 }
-
-const VoidIcon = () => <img src={logoUrl} alt="Orchestra Logo" style={{ width: '160px', height: '160px' }} />
-
 
 const FADE_DURATION_MS = 2000
 
@@ -528,17 +525,19 @@ const PreviousButton = ({ onClick, ...props }: { onClick: () => void } & React.B
 
 
 
-const OnboardingPageShell = ({ top, bottom, content, hasMaxWidth = true, className = '', }: {
+const OnboardingPageShell = ({ top, bottom, content, hasMaxWidth = true, hasFadeIn = true, className = '', }: {
 	top?: React.ReactNode,
 	bottom?: React.ReactNode,
 	content?: React.ReactNode,
 	hasMaxWidth?: boolean,
+	/** 中身が自分で動きを付けるときは false にする (重ねると出だしが薄くなる) */
+	hasFadeIn?: boolean,
 	className?: string,
 }) => {
 	return (
 		<div className={`h-[80vh] text-lg flex flex-col gap-4 w-full mx-auto ${hasMaxWidth ? 'max-w-[600px]' : ''} ${className}`}>
 			{top && <FadeIn className='w-full mb-auto pt-16'>{top}</FadeIn>}
-			{content && <FadeIn className='w-full my-auto'>{content}</FadeIn>}
+			{content && (hasFadeIn ? <FadeIn className='w-full my-auto'>{content}</FadeIn> : <div className='w-full my-auto'>{content}</div>)}
 			{bottom && <div className='w-full pb-8'>{bottom}</div>}
 		</div>
 	)
@@ -774,22 +773,23 @@ const VoidOnboardingContent = () => {
 
 
 	const contentOfIdx: { [pageIndex: number]: React.ReactNode } = {
-		0: <OnboardingPageShell
+		// 完了済みのときはこの画面は隠れているだけなので、描かずにおく (見えない所で再生しない。やり直したときは頭から再生される)
+		0: voidSettingsState.globalSettings.isOnboardingComplete ? null : <OnboardingPageShell hasFadeIn={false}
 			content={
 				<div className='flex flex-col items-center gap-8'>
-					<div className='flex flex-col items-center gap-2'>
-						<div className="text-5xl font-light text-center">{t('onboarding.welcome')}</div>
-						<div className="text-sm text-void-fg-3 opacity-80 text-center">v{orchestraVersion}</div>
-					</div>
-
-					{/* Slice of Void image */}
 					<div className='max-w-md w-full h-[30vh] mx-auto flex items-center justify-center'>
-						<VoidIcon />
+						<WelcomeLogo />
 					</div>
 
+					<div className='flex flex-col items-center gap-2'>
+						<div className="text-5xl font-light text-center"><WelcomeTitle text={t('onboarding.welcome')} /></div>
+						<WelcomeRise delayMs={WELCOME_TITLE_DELAY_MS + 500}>
+							<div className="text-sm text-void-fg-3 opacity-80 text-center">v{orchestraVersion}</div>
+						</WelcomeRise>
+					</div>
 
-					<FadeIn
-						delayMs={1000}
+					<WelcomeRise
+						delayMs={WELCOME_ACTIONS_DELAY_MS}
 						className='flex flex-col items-center gap-4'
 					>
 						<PrimaryActionButton
@@ -814,7 +814,7 @@ const VoidOnboardingContent = () => {
 								Sign in with Orchestra
 							</button>
 						)}
-					</FadeIn>
+					</WelcomeRise>
 
 				</div>
 			}
