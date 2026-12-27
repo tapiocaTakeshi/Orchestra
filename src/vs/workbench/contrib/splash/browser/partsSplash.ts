@@ -117,9 +117,8 @@ export class PartsSplash {
 		const logo = mainWindow.document.getElementById('monaco-workbench-splash-logo');
 		if (logo && !mainWindow.matchMedia('(prefers-reduced-motion: reduce)').matches) {
 			const fade = logo.animate([{ opacity: mainWindow.getComputedStyle(logo).opacity }, { opacity: 0 }], { duration: 420, easing: 'cubic-bezier(0.65, 0, 0.35, 1)', fill: 'forwards' });
-			// The mark carries on forward as it fades, so the hand-off reads as the arrows
-			// launching into the editor rather than a cut.
-			logo.querySelector('svg')?.animate([{ transform: 'translateX(0) scale(1)' }, { transform: 'translateX(6px) scale(1.02)' }], { duration: 420, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' });
+			// The mark comes slightly towards the viewer as it fades, so the hand-off is not a cut.
+			logo.querySelector('.boot-mark')?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.06)' }], { duration: 420, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' });
 			fade.onfinish = () => logo.remove();
 			fade.oncancel = () => logo.remove();
 			// Also clean up if a hidden window suspends its animation timeline.
