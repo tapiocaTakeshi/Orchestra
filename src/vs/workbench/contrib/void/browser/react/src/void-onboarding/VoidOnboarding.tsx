@@ -10,13 +10,12 @@ import { displayInfoOfProviderName, ProviderName, providerNames, localProviderNa
 import { displayNameOfRoleProvider, roleModelOptionsOfProvider, roleProviderOptions } from '../../../../common/divisionModelCatalog.js';
 import { ChatMarkdownRender } from '../markdown/ChatMarkdownRender.js';
 import { OllamaSetupInstructions, OneClickSwitchButton, SettingsForProvider, ModelDump } from '../void-settings-tsx/Settings.js';
-import { ColorScheme } from '../../../../../../../platform/theme/common/theme.js';
 import ErrorBoundary from '../sidebar-tsx/ErrorBoundary.js';
-import { isLinux } from '../../../../../../../base/common/platform.js';
 import { LoginScreen } from '../void-login-tsx/LoginScreen.js';
 import { OrchestraThemeSwitcher } from '../sidebar-tsx/SidebarChat.js';
 import { useTranslation } from '../util/i18n.js';
 import { OrchestraWelcome } from '../welcome-tsx/OrchestraIntro.js';
+import logoUrl from '../assets/orchestra_logo.png';
 
 const OVERRIDE_VALUE = false
 
@@ -44,32 +43,7 @@ export const VoidOnboarding = () => {
 	)
 }
 
-const VoidIcon = () => {
-	const accessor = useAccessor()
-	const themeService = accessor.get('IThemeService')
-
-	const imgRef = useRef<HTMLImageElement | null>(null)
-
-	useEffect(() => {
-		// Orchestra icon style
-		const updateTheme = () => {
-			const theme = themeService.getColorTheme().type
-			const isDark = theme === ColorScheme.DARK || theme === ColorScheme.HIGH_CONTRAST_DARK
-			if (imgRef.current) {
-				imgRef.current.style.maxWidth = '220px'
-				imgRef.current.style.opacity = '70%'
-				imgRef.current.style.filter = isDark ? '' : 'invert(1)'
-			}
-		}
-		updateTheme()
-		const d = themeService.onDidColorThemeChange(updateTheme)
-		return () => d.dispose()
-	}, [])
-
-	// Use orchestra_nonbackground.png for UI
-	const logoPath = new URL('../assets/orchestra_icon_nonbackground.png', import.meta.url).href
-	return <img ref={imgRef} src={logoPath} alt="Orchestra Logo" />
-}
+const VoidIcon = () => <img src={logoUrl} alt="Orchestra Logo" style={{ width: '160px', height: '160px' }} />
 
 
 const FADE_DURATION_MS = 2000
@@ -810,7 +784,7 @@ const VoidOnboardingContent = () => {
 
 					{/* Slice of Void image */}
 					<div className='max-w-md w-full h-[30vh] mx-auto flex items-center justify-center'>
-						{!isLinux && <VoidIcon />}
+						<VoidIcon />
 					</div>
 
 

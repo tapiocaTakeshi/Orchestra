@@ -8,6 +8,7 @@ import { useAccessor, useIsDark, useSettingsState } from '../util/services.js';
 import { X, LogIn, KeyRound, Loader2, ExternalLink, MonitorSmartphone, Copy, Check } from 'lucide-react';
 import type { DivisionDeviceLoginInfo } from '../../../divisionBrowserLoginService.js';
 import { completeDivisionBrowserLogin } from './divisionAuth.js';
+import logoUrl from '../assets/orchestra_logo.png';
 
 // ログインは Division の Web サイトで行う。ここではブラウザを開き、サイトからの
 // orchestra://division-auth リダイレクト (divisionBrowserLoginService) を待つだけ。
@@ -144,9 +145,9 @@ export const LoginScreen = ({ onClose }: { onClose: () => void }) => {
 
 					<div className="text-center flex flex-col items-center gap-2">
 						<img
-							src={new URL('../assets/orchestra_icon_nonbackground.png', import.meta.url).href}
+							src={logoUrl}
 							alt="Orchestra Logo"
-							style={{ maxWidth: '80px', opacity: 0.85 }}
+							style={{ width: '72px', height: '72px', marginBottom: '8px' }}
 						/>
 						<h1 className="text-2xl font-medium text-void-fg-1">
 							Welcome to Orchestra

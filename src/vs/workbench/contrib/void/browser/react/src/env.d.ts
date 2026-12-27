@@ -9,3 +9,9 @@ interface ImportMetaEnv {
 interface ImportMeta {
 	readonly env: ImportMetaEnv;
 }
+
+// 画像は tsup の dataurl ローダーで JS に埋め込む (値は data: URL)
+declare module '*.png' {
+	const dataUrl: string;
+	export default dataUrl;
+}
