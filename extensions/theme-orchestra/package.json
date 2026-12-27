@@ -1,7 +1,7 @@
 {
   "name": "theme-orchestra",
   "displayName": "Orchestra Theme",
-  "description": "Orchestra 公式カラーテーマ。ロゴのクリムゾンレッドを基調とした Dark / Light テーマ。",
+  "description": "Orchestra 公式カラーテーマ。無彩色のグレーを基調とした Dark / Light テーマ。",
   "version": "1.0.0",
   "publisher": "vscode",
   "license": "MIT",

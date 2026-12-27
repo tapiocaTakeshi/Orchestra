@@ -167,7 +167,7 @@ const AddProvidersPage = ({ pageIndex, setPageIndex }: { pageIndex: number, setP
 					<button
 						key={tab}
 						className={`py-2 px-4 rounded-md text-left ${currentTab === tab
-							? 'bg-[#0e70c0]/80 text-white font-medium shadow-sm'
+							? 'bg-[var(--vscode-list-activeSelectionBackground)] text-void-fg-1'
 							: 'bg-void-bg-2 hover:bg-void-bg-2/80 text-void-fg-1'
 							} transition-all duration-200`}
 						onClick={() => {
@@ -907,7 +907,7 @@ const VoidOnboardingContent = () => {
 							) : (
 								<button
 									onClick={openExternalLogin}
-									className="w-full px-4 py-2 bg-[#0e70c0] hover:bg-[#0e70c0]/90 text-white rounded transition-all flex items-center justify-center gap-2"
+									className="w-full px-4 py-2 bg-[var(--vscode-button-background)] hover:bg-[var(--vscode-button-hoverBackground)] text-[var(--vscode-button-foreground)] rounded-full transition-all flex items-center justify-center gap-2"
 								>
 									<Lock className="w-4 h-4" />
 									Log In to Orchestra

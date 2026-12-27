@@ -1,9 +1,11 @@
 # Orchestra Theme
 
-Orchestra 公式カラーテーマです。ロゴのクリムゾンレッド (#e02431) を基調とした
+Orchestra 公式カラーテーマです。Grok Build に合わせた、色味のないグレーを基調とする
 `Orchestra Dark` / `Orchestra Light` の2テーマを含みます。
 
-- **Orchestra Dark** — 赤みがかったウォームダーク背景に、赤のアクセント
-- **Orchestra Light** — 白基調に赤のアクセント
+- **Orchestra Dark** — ほぼ黒の背景 (#141414 / #191919) に、白い主ボタン
+- **Orchestra Light** — 明るいグレーの背景に、黒い主ボタン
+
+赤はロゴとエラー・差分の削除だけに使います。
 
 `コマンドパレット → 基本設定: 配色テーマ` から切り替えられます。

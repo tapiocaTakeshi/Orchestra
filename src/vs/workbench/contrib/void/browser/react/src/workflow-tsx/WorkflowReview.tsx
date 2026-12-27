@@ -214,10 +214,10 @@ const fieldStyle: React.CSSProperties = {
 };
 const labelStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11, color: 'var(--void-fg-3)' };
 const buttonStyle = (kind: 'primary' | 'plain' | 'danger'): React.CSSProperties => ({
-	display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px', borderRadius: 5, fontSize: 12, cursor: 'pointer',
-	border: `1px solid ${kind === 'primary' ? '#0e70c0' : kind === 'danger' ? 'rgba(239,68,68,0.5)' : 'var(--void-border-2)'}`,
-	background: kind === 'primary' ? '#0e70c0' : 'transparent',
-	color: kind === 'primary' ? '#fff' : kind === 'danger' ? '#f87171' : 'var(--void-fg-2)',
+	display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 12px', borderRadius: 999, fontSize: 12, cursor: 'pointer',
+	border: `1px solid ${kind === 'primary' ? 'transparent' : kind === 'danger' ? 'rgba(239,68,68,0.5)' : 'var(--void-border-2)'}`,
+	background: kind === 'primary' ? 'var(--vscode-button-background)' : 'transparent',
+	color: kind === 'primary' ? 'var(--vscode-button-foreground)' : kind === 'danger' ? '#f87171' : 'var(--void-fg-2)',
 });
 
 /** One line per loop under the diagram: what repeats and until when. */

@@ -148,7 +148,7 @@ export const LoginScreen = ({ onClose }: { onClose: () => void }) => {
 							alt="Orchestra Logo"
 							style={{ maxWidth: '80px', opacity: 0.85 }}
 						/>
-						<h1 className="text-2xl font-bold bg-gradient-to-r from-[#dc2626] to-red-400 bg-clip-text text-transparent">
+						<h1 className="text-2xl font-medium text-void-fg-1">
 							Welcome to Orchestra
 						</h1>
 						<p className="text-sm text-void-fg-3">
@@ -161,7 +161,7 @@ export const LoginScreen = ({ onClose }: { onClose: () => void }) => {
 							<button
 								type="button"
 								onClick={openBrowserLogin}
-								className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-[#dc2626] hover:bg-[#b91c1c] text-white text-sm font-semibold transition-all shadow-md"
+								className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-full bg-[var(--vscode-button-background)] hover:bg-[var(--vscode-button-hoverBackground)] text-[var(--vscode-button-foreground)] text-sm font-medium transition-all"
 							>
 								<LogIn size={16} />
 								ブラウザでログイン

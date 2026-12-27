@@ -68,7 +68,7 @@ const NumberField = ({ value, min, max, onCommit, ariaLabel }: {
 			onChange={e => setDraft(e.target.value)}
 			onBlur={e => commit(e.target.value)}
 			onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-			className='w-24 bg-void-bg-1 border border-void-border-3 rounded-sm px-2 py-1 text-xs text-void-fg-1 focus:outline-none focus:border-[#0e70c0]'
+			className='w-24 bg-void-bg-1 border border-void-border-3 rounded-sm px-2 py-1 text-xs text-void-fg-1 focus:outline-none focus:border-[var(--vscode-focusBorder)]'
 			aria-label={ariaLabel}
 		/>
 	);
@@ -202,7 +202,7 @@ export const KanbanSettings = () => {
 						placeholder={DEFAULT_KANBAN_PROMPT_TEMPLATE}
 						onChange={e => setPromptDraft(e.target.value)}
 						onBlur={() => { if (promptDraft !== settings.promptTemplate) set('promptTemplate', promptDraft); }}
-						className='w-full bg-void-bg-1 border border-void-border-3 rounded-sm px-2 py-1.5 text-[11px] text-void-fg-1 font-mono leading-relaxed focus:outline-none focus:border-[#0e70c0]'
+						className='w-full bg-void-bg-1 border border-void-border-3 rounded-sm px-2 py-1.5 text-[11px] text-void-fg-1 font-mono leading-relaxed focus:outline-none focus:border-[var(--vscode-focusBorder)]'
 						aria-label={t('kanban.settings.prompt')}
 					/>
 					<div className='flex justify-end pt-1'>
