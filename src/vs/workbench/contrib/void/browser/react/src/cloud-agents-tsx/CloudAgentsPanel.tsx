@@ -1762,9 +1762,9 @@ const LOCAL_MARK_KEY: Record<ThreadMark, TranslationKey> = {
 };
 
 const ThreadStatusMark = ({ mark, title }: { mark: Exclude<ThreadMark, 'idle'>; title: string }) => (
-	<span title={title} style={{ width: '12px', height: '12px', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+	<span title={title} style={{ width: '16px', height: '16px', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
 		{mark === 'running'
-			? <Spinner size={11} color={C.accent} />
+			? <AiLoading size={16} />
 			: <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: mark === 'awaiting' ? C.warning : C.error }} />}
 	</span>
 );
@@ -2152,7 +2152,7 @@ const ThreadSidebar = ({ width, toggle, onNew, onSelectCloud, onSelectLocal, onO
 				{/* 動いているものがあるあいだだけ: いくつ動いているかと、まとめて止めるボタン */}
 				{running > 0 ? (
 					<div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 8px 0 16px', fontSize: '11px', color: C.fgMuted, minWidth: 0 }}>
-						<Spinner size={11} color={C.accent} />
+						<AiLoading size={16} />
 						<span style={{ flex: 1, minWidth: 0, ...ellipsis }}>{t('cloudAgents.list.running').replace('{count}', String(running))}</span>
 						<button type='button' className='oca-iconbtn' onClick={stopAll} style={{ padding: '3px 6px', fontSize: '11px', color: C.error, flexShrink: 0 }}>
 							<Square size={10} />
