@@ -74,7 +74,7 @@ if (typeof document !== 'undefined' && !document.getElementById('void-sidebar-ch
 [data-orchestra-card] { position: relative; }
 [data-orchestra-card="active"]::after {
 	content: ''; position: absolute; inset: 0 0 auto; height: 1px; pointer-events: none;
-	background: linear-gradient(90deg, transparent, var(--vscode-progressBar-background, #c6a769), transparent);
+	background: linear-gradient(90deg, transparent, var(--vscode-progressBar-background, #599ce7), transparent);
 	animation: orchestraChatSweep 2.4s ease-in-out infinite;
 }
 @keyframes orchestraChatSweep {
@@ -89,7 +89,7 @@ if (typeof document !== 'undefined' && !document.getElementById('void-sidebar-ch
    2.6s cycle. Only the text fill goes transparent - color stays - so currentColor in the
    gradient is still the label's own colour and the sheen suits any theme. */
 [data-orchestra-shimmer] {
-	background: linear-gradient(90deg, currentColor 38%, color-mix(in srgb, currentColor 35%, var(--vscode-progressBar-background, #c6a769)) 50%, currentColor 62%) 100% 0 / 250% 100% no-repeat;
+	background: linear-gradient(90deg, currentColor 38%, color-mix(in srgb, currentColor 35%, var(--vscode-progressBar-background, #599ce7)) 50%, currentColor 62%) 100% 0 / 250% 100% no-repeat;
 	-webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
 	animation: orchestraShimmer 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
@@ -623,11 +623,11 @@ export const VoidChatArea: React.FC<VoidChatAreaProps> = ({
 				max-h-[80vh] overflow-y-auto
 				${isWorkspace
 					? 'oca-composer-shell'
-					: 'p-2 rounded-xl bg-gradient-to-b from-void-bg-1 to-[color-mix(in_srgb,var(--void-bg-1)_92%,var(--vscode-focusBorder)_8%)] backdrop-blur-sm transition-all duration-300 ease-out border border-void-border-3 focus-within:border-[color-mix(in_srgb,var(--vscode-focusBorder)_60%,var(--void-border-1)_40%)] focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--vscode-focusBorder)_15%,transparent),0_8px_24px_-8px_rgba(0,0,0,0.4)] hover:border-void-border-1'}
-				${isDragOver && !isWorkspace ? '!border-blue-400 bg-blue-500/10 shadow-[0_0_0_3px_rgba(59,130,246,0.2)]' : ''}
+					: 'p-2.5 rounded-[18px] bg-void-bg-1 transition-colors duration-150 border border-void-border-3 focus-within:border-void-border-1'}
+				${isDragOver && !isWorkspace ? '!border-void-fg-3' : ''}
                 ${className}
             `}
-			style={isWorkspace ? { padding: '10px 10px 8px', ...(isDragOver ? { borderColor: C.focus } : {}) } : undefined}
+			style={isWorkspace ? { padding: '12px 10px 8px 12px', ...(isDragOver ? { borderColor: C.focus } : {}) } : undefined}
 			onClick={(e) => {
 				onClickAnywhere?.()
 			}}
@@ -646,8 +646,8 @@ export const VoidChatArea: React.FC<VoidChatAreaProps> = ({
 					{tUI('chat.dropFiles')}
 				</div>
 			) : (
-				<div className='absolute inset-0 z-10 flex items-center justify-center bg-gradient-to-br from-blue-500/15 to-blue-600/10 backdrop-blur-[2px] border-2 border-dashed border-blue-400 rounded-lg pointer-events-none animate-in fade-in duration-150'>
-					<div className='flex items-center gap-2 text-blue-200 text-sm font-semibold px-3 py-1.5 bg-blue-500/20 rounded-full border border-blue-400/40 shadow-lg'>
+				<div className='absolute inset-0 z-10 flex items-center justify-center bg-void-bg-1/80 border border-dashed border-void-fg-3 rounded-[18px] pointer-events-none animate-in fade-in duration-150'>
+					<div className='flex items-center gap-2 text-void-fg-1 text-sm px-3 py-1.5 bg-void-bg-2 rounded-full border border-void-border-2'>
 						<Paperclip size={16} className='animate-pulse' />
 						{tUI('chat.dropFiles')}
 					</div>
@@ -707,20 +707,20 @@ export const VoidChatArea: React.FC<VoidChatAreaProps> = ({
 						{leadSlot}
 						{featureName === 'Chat' && (
 							<span className='inline-flex items-center' title={tUI('workspace.chat.mode')}>
-								<ChatModeDropdown className='text-[11.5px] text-void-fg-3 hover:text-void-fg-1 rounded-md px-1.5 py-[3px] hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)] transition-colors' />
+								<ChatModeDropdown className='text-[11.5px] text-void-fg-3 hover:text-void-fg-1 rounded-full px-2 py-[3px] hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)] transition-colors' />
 							</span>
 						)}
 						{featureName === 'Chat' && (
 							<DivisionProjectDropdown
 								title={tUI('chat.project')}
-								className='text-[11.5px] text-void-fg-3 hover:text-void-fg-1 rounded-md px-1.5 py-[3px] min-w-0 max-w-[180px] hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)] transition-colors'
+								className='text-[11.5px] text-void-fg-3 hover:text-void-fg-1 rounded-full px-2 py-[3px] min-w-0 max-w-[180px] hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)] transition-colors'
 							/>
 						)}
 						<span className='inline-flex items-center min-w-0 max-w-max flex-[1_1_72px]' title={tUI('chat.model')}>
 							{/* コスト調整が有効なら、モデルはステップごとに自動で選ばれる */}
 							{featureName === 'Chat' && autoRoutingOn
 								? <span className='text-[11.5px] text-void-fg-3 px-1.5 py-[3px] truncate' title={tUI('chat.model.autoByCost.hint')}>{tUI('chat.model.autoByCost')}</span>
-								: <ModelDropdown featureName={featureName} className='text-[11.5px] text-void-fg-3 hover:text-void-fg-1 rounded-md px-1.5 py-[3px] min-w-0 max-w-[220px] hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)] transition-colors' />}
+								: <ModelDropdown featureName={featureName} className='text-[11.5px] text-void-fg-3 hover:text-void-fg-1 rounded-full px-2 py-[3px] min-w-0 max-w-[220px] hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)] transition-colors' />}
 						</span>
 						{toolbarSlot}
 					</div>
@@ -6257,7 +6257,7 @@ export const SidebarChat = ({ viewOverride, composerLead }: { viewOverride?: Rea
 						type='button'
 						// ログイン画面はシェルが出す (クラウドとローカルで共通)
 						onClick={() => { void commandService.executeCommand(ORCHESTRA_CHAT_SHOW_LOGIN_COMMAND_ID) }}
-						className='shrink-0 px-2.5 py-1 rounded-md cursor-pointer text-[11.5px] font-medium text-void-fg-1
+						className='shrink-0 px-2.5 py-1 rounded-full cursor-pointer text-[11.5px] font-medium text-void-fg-1
 							border border-void-border-2
 							hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)]
 							transition-colors duration-150'

@@ -172,7 +172,7 @@ const AddButton = ({ disabled, text = 'Add', ...props }: { disabled?: boolean, t
 
 	return <button
 		disabled={disabled}
-		className={`bg-[#0e70c0] px-3 py-1 text-white rounded-sm ${!disabled ? 'hover:bg-[#1177cb] cursor-pointer' : 'opacity-50 cursor-not-allowed bg-opacity-70'}`}
+		className={`bg-[var(--vscode-button-background)] px-3 py-1 text-[var(--vscode-button-foreground)] rounded-full ${!disabled ? 'hover:bg-[var(--vscode-button-hoverBackground)] cursor-pointer' : 'opacity-50 cursor-not-allowed bg-opacity-70'}`}
 		{...props}
 	>{text}</button>
 
@@ -368,7 +368,7 @@ const SimpleModelSettingsDialog = ({
 					</VoidButtonBgDarken>
 					<VoidButtonBgDarken
 						onClick={onSave}
-						className="px-3 py-1 bg-[#0e70c0] text-white"
+						className="px-3 py-1 bg-[var(--vscode-button-background)] text-[var(--vscode-button-foreground)]"
 					>
 						Save
 					</VoidButtonBgDarken>
@@ -464,9 +464,9 @@ export const ModelDump = ({ filteredProviders }: { filteredProviders?: ProviderN
 
 
 			const detailAboutModel = type === 'autodetected' ?
-				<Asterisk size={14} className="inline-block align-text-top brightness-115 stroke-[2] text-[#0e70c0]" data-tooltip-id='void-tooltip' data-tooltip-place='right' data-tooltip-content='Detected locally' />
+				<Asterisk size={14} className="inline-block align-text-top brightness-115 stroke-[2] text-[var(--vscode-textLink-foreground)]" data-tooltip-id='void-tooltip' data-tooltip-place='right' data-tooltip-content='Detected locally' />
 				: type === 'custom' ?
-					<Asterisk size={14} className="inline-block align-text-top brightness-115 stroke-[2] text-[#0e70c0]" data-tooltip-id='void-tooltip' data-tooltip-place='right' data-tooltip-content='Custom model' />
+					<Asterisk size={14} className="inline-block align-text-top brightness-115 stroke-[2] text-[var(--vscode-textLink-foreground)]" data-tooltip-id='void-tooltip' data-tooltip-place='right' data-tooltip-content='Custom model' />
 					: undefined
 
 			const hasOverrides = !!settingsState.overridesOfModel?.[providerName]?.[modelName]
@@ -534,7 +534,7 @@ export const ModelDump = ({ filteredProviders }: { filteredProviders?: ProviderN
 		{/* Add Model Section */}
 		{showCheckmark ? (
 			<div className="mt-4">
-				<AnimatedCheckmarkButton text='Added' className="bg-[#0e70c0] text-white px-3 py-1 rounded-sm" />
+				<AnimatedCheckmarkButton text='Added' className="bg-[var(--vscode-button-background)] text-[var(--vscode-button-foreground)] px-3 py-1 rounded-full" />
 			</div>
 		) : isAddModelOpen ? (
 			<div className="mt-4">
@@ -856,7 +856,7 @@ export const UILanguageSwitcher = () => {
 				onClick={() => setLanguage(lang)}
 				className={`flex items-center gap-1.5 px-3 py-1 rounded-sm text-sm border transition-colors
 					${lang === language
-						? 'bg-[#0e70c0] text-white border-[#0e70c0]'
+						? 'bg-[var(--vscode-button-background)] text-[var(--vscode-button-foreground)] border-transparent'
 						: 'text-void-fg-3 border-void-border-2 hover:bg-void-bg-2'}
 				`}
 			>
@@ -1206,7 +1206,7 @@ const DivisionSettings = () => {
 						onChange={(e) => setMaxBriefGateIterationsInput(e.target.value)}
 						onBlur={(e) => commitMaxBriefGateIterations(e.target.value)}
 						onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-						className="w-20 bg-void-bg-1 border border-void-border-3 rounded-sm px-2 py-1 text-xs text-void-fg-1 focus:outline-none focus:border-[#0e70c0]"
+						className="w-20 bg-void-bg-1 border border-void-border-3 rounded-sm px-2 py-1 text-xs text-void-fg-1 focus:outline-none focus:border-[var(--vscode-focusBorder)]"
 						aria-label="Max brief gate iterations"
 					/>
 				</div>
@@ -1345,7 +1345,7 @@ export const Settings = () => {
 				if (tab === 'all') window.scrollTo({ top: 0, behavior: 'smooth' });
 			}}
 			className={`py-1.5 px-4 rounded-md text-left text-sm transition-all duration-200 ${selectedSection === tab
-				? 'bg-[#0e70c0]/80 text-white font-medium shadow-sm'
+				? 'bg-[var(--vscode-list-activeSelectionBackground)] text-void-fg-1'
 				: 'hover:bg-void-bg-2 text-void-fg-1'}`}
 		>
 			{label}
@@ -1691,7 +1691,7 @@ export const Settings = () => {
 										<div className="flex flex-col gap-4 max-w-md">
 											<div className="flex items-center justify-between p-4 bg-void-bg-1 rounded-lg border border-void-border-2">
 												<div className="flex items-center gap-3">
-													<div className="w-8 h-8 rounded-full bg-[#0e70c0] flex items-center justify-center text-white text-sm font-bold">
+													<div className="w-8 h-8 rounded-full bg-[var(--vscode-button-background)] flex items-center justify-center text-[var(--vscode-button-foreground)] text-sm font-bold">
 														{(settingsState.globalSettings.divisionUserEmail?.[0] || 'O').toUpperCase()}
 													</div>
 													<div>
@@ -1731,7 +1731,7 @@ export const Settings = () => {
 										<div className="max-w-48 w-full">
 											<VoidButtonBgDarken
 												onClick={() => setShowLoginScreen(true)}
-												className="px-4 py-2 bg-[#0e70c0] text-white w-full flex items-center justify-center gap-2"
+												className="px-4 py-2 bg-[var(--vscode-button-background)] text-[var(--vscode-button-foreground)] w-full flex items-center justify-center gap-2"
 											>
 												<Lock className="w-4 h-4" />
 												{t('general.account.logIn')}

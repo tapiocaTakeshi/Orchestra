@@ -182,23 +182,23 @@ function getRelativeWorkspacePath(accessor: ReturnType<typeof useAccessor>, uri:
 const numOptionsToShow = 100
 
 const darkPortalDropdownColors = {
-	background: '#2b2b2b',
-	backgroundHover: '#343434',
-	border: '#555555',
-	foreground: '#f0f0f0',
-	mutedForeground: '#b8b8b8',
-	activeBackground: '#0e639c',
+	background: '#1f1f1f',
+	backgroundHover: '#2a2a2a',
+	border: '#3a3a3a',
+	foreground: '#e1e1e1',
+	mutedForeground: '#8f8f8f',
+	activeBackground: '#333333',
 	activeForeground: '#ffffff',
 } as const
 
 const lightPortalDropdownColors = {
 	background: '#ffffff',
-	backgroundHover: '#f3f4f6',
-	border: '#d1d5db',
-	foreground: '#1f2937',
-	mutedForeground: '#6b7280',
-	activeBackground: '#2563eb',
-	activeForeground: '#ffffff',
+	backgroundHover: '#f0f0f0',
+	border: '#d4d4d4',
+	foreground: '#262626',
+	mutedForeground: '#6b6b6b',
+	activeBackground: '#e4e4e4',
+	activeForeground: '#141414',
 } as const
 
 const voidDropdownOpenedEventName = 'void-custom-dropdown-opened'
@@ -985,7 +985,7 @@ export const VoidInputBox2 = forwardRef<HTMLTextAreaElement, InputBox2Props>(fun
 												className={`
 											flex items-center gap-2
 											px-3 py-1 cursor-pointer
-											${oIdx === optionIdx ? 'bg-blue-500 text-white/80' : 'bg-void-bg-2-alt text-void-fg-1'}
+											${oIdx === optionIdx ? 'bg-[var(--vscode-list-activeSelectionBackground)] text-void-fg-1' : 'bg-void-bg-2-alt text-void-fg-1'}
 										`}
 												onClick={() => { onSelectOption(); }}
 												onMouseMove={() => { setOptionIdx(oIdx) }}
@@ -1666,7 +1666,7 @@ export const VoidCustomDropdownBox = <T extends NonNullable<any>>({
 											}}
 											className={`flex items-center px-2 py-1 pr-4 cursor-pointer whitespace-nowrap
 									transition-all duration-100
-									${thisOptionIsSelected ? 'bg-blue-500 text-white/80' : 'hover:bg-blue-500 hover:text-white/80'}
+									${thisOptionIsSelected ? 'bg-[var(--vscode-list-activeSelectionBackground)] text-void-fg-1' : 'hover:bg-[var(--vscode-list-hoverBackground)] hover:text-void-fg-1'}
 								`}
 											onClick={() => {
 												onChangeOption(option);

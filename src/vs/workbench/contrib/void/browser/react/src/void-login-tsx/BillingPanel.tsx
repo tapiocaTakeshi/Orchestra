@@ -139,12 +139,12 @@ export const BillingPanel = ({ onClose }: { onClose: () => void }) => {
 										<div
 											key={plan.id}
 											className={`flex flex-col gap-2 rounded-lg border p-3 ${
-												isCurrent ? 'border-[#dc2626] bg-[#dc2626]/5' : 'border-void-border-2 bg-void-bg-2'
+												isCurrent ? 'border-void-fg-3 bg-void-bg-2' : 'border-void-border-2 bg-void-bg-2'
 											}`}
 										>
 											<div className="flex items-center justify-between">
 												<span className="font-semibold text-void-fg-1 text-sm">{plan.name}</span>
-												{isCurrent && <CheckCircle2 size={14} className="text-[#dc2626]" />}
+												{isCurrent && <CheckCircle2 size={14} className="text-void-fg-1" />}
 											</div>
 											<div className="text-xs text-void-fg-3">{plan.priceLabel}</div>
 											<ul className="text-[10px] text-void-fg-3 flex flex-col gap-0.5 list-disc list-inside">
@@ -157,7 +157,7 @@ export const BillingPanel = ({ onClose }: { onClose: () => void }) => {
 													type="button"
 													disabled={pendingPlan !== null}
 													onClick={() => handleChoosePlan(plan.id as Exclude<DivisionPlanId, 'free'>)}
-													className="mt-1 w-full flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-md bg-[#dc2626] hover:bg-[#b91c1c] disabled:opacity-60 text-white text-xs font-medium transition-all"
+													className="mt-1 w-full flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-full bg-[var(--vscode-button-background)] hover:bg-[var(--vscode-button-hoverBackground)] disabled:opacity-60 text-[var(--vscode-button-foreground)] text-xs font-medium transition-all"
 												>
 													{pendingPlan === plan.id ? (
 														<Loader2 size={12} className="animate-spin" />

@@ -24,8 +24,8 @@ import type { AgentEnv } from '../../../orchestraUiModeTypes.js';
 //   文字: void-fg-1 / 補足は void-fg-3 / さらに弱いものは void-fg-4
 //   枠: void-border-2〜3 (チャットの区切り線と同じ 60% の混ぜ方)
 //   ホバー・選択: 文字色を 6% / 10% 混ぜる (チャットのチップ・メニューと同じ)
-//   主ボタン: テーマのボタン色 (Orchestra のテーマでは赤)。送信 ↑ / 停止 ■ はチャットと同じく文字色の丸ボタン
-//   強調 (実行中・フォーカス): テーマの focusBorder / リンク色 (Orchestra のテーマでは金)
+//   主ボタン: テーマのボタン色 (Orchestra のテーマでは文字色と同じ白 / 黒)。送信 ↑ / 停止 ■ はチャットと同じく文字色の丸ボタン
+//   強調 (実行中・フォーカス): テーマの focusBorder / 進捗バーの色 (Orchestra のテーマでは青)
 export const C = {
 	fg: 'var(--void-fg-1)',
 	fgMuted: 'var(--void-fg-3)',
@@ -41,7 +41,7 @@ export const C = {
 	selected: 'color-mix(in srgb, var(--void-fg-1) 8%, transparent)',
 	selectedFg: 'var(--void-fg-1)',
 	link: 'var(--void-link-color)',
-	accent: 'var(--void-link-color)',
+	accent: 'var(--vscode-progressBar-background, var(--void-link-color))',
 	codeBg: 'color-mix(in srgb, var(--void-fg-1) 5%, var(--void-bg-1))',
 	error: 'var(--vscode-errorForeground)',
 	warning: 'var(--void-warning)',
@@ -72,10 +72,10 @@ export const tint = (color: string, percent: number) => `color-mix(in srgb, ${co
 
 export const buttonStyle = (variant: 'primary' | 'secondary' | 'ghost' | 'danger', disabled?: boolean): React.CSSProperties => ({
 	display: 'inline-flex', alignItems: 'center', gap: '5px',
-	padding: '4px 10px', borderRadius: '5px',
+	padding: '4px 12px', borderRadius: '999px',
 	cursor: disabled ? 'default' : 'pointer',
 	opacity: disabled ? 0.5 : 1,
-	fontSize: '12px', fontWeight: 600, fontFamily: 'inherit',
+	fontSize: '12px', fontWeight: 500, fontFamily: 'inherit',
 	whiteSpace: 'nowrap',
 	...(variant === 'primary'
 		? { background: C.buttonBg, color: C.buttonFg, border: '1px solid transparent' }
@@ -225,21 +225,21 @@ export const SHARED_CSS = `
 	--void-fg-3: color-mix(in srgb, var(--void-fg-1) 68%, var(--void-bg-3));
 	--void-fg-4: color-mix(in srgb, var(--void-fg-1) 60%, var(--void-bg-3));
 }
-.oca-env { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; color: ${C.fg}; border-radius: 6px; }
+.oca-env { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; color: ${C.fgMuted}; border-radius: 999px; }
 .oca-env:hover { background: ${C.hover}; }
 .oca-env > svg { position: absolute; pointer-events: none; }
 .oca-env > svg:first-child { left: 7px; }
 .oca-env > svg:last-child { right: 6px; opacity: 0.7; }
-.oca-env select { appearance: none; field-sizing: content; background: transparent; border: none; padding: 0 21px 0 24px; height: 24px; color: inherit; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+.oca-env select { appearance: none; field-sizing: content; background: transparent; border: none; padding: 0 21px 0 24px; height: 24px; color: inherit; font: inherit; font-size: 12px; font-weight: 400; cursor: pointer; }
 .oca-env option { background: ${C.bgWidget}; color: ${C.fg}; }
 .oca-env:focus-within { box-shadow: 0 0 0 1px var(--vscode-focusBorder); }
 .oca-composer-shell {
-	border: 1px solid var(--vscode-contrastBorder, ${tint(C.fg, 17)});
-	border-radius: 13px;
+	border: 1px solid var(--vscode-contrastBorder, ${tint(C.fg, 9)});
+	border-radius: 22px;
 	background: ${C.bgInput};
 	transition: border-color 0.12s;
 }
-.oca-composer-shell:focus-within { border-color: var(--vscode-contrastActiveBorder, ${tint(C.fg, 54)}); }
+.oca-composer-shell:focus-within { border-color: var(--vscode-contrastActiveBorder, ${tint(C.fg, 26)}); }
 .oca-composer-shell .oca-chip { min-width: 0; max-width: min(240px, 100%); }
 .oca-composer-shell .oca-chip svg { flex-shrink: 0; }
 .oca-examples { user-select: none; }
@@ -359,7 +359,7 @@ export const NewThreadHero = () => {
 	const { t } = useTranslation();
 	return (
 		<div style={{ margin: '0 0 28px', textAlign: 'center', userSelect: 'none' }}>
-			<h1 style={{ margin: 0, fontSize: '32px', fontWeight: 700, lineHeight: '40px', letterSpacing: '-0.03em', color: C.fg }}>
+			<h1 style={{ margin: 0, fontSize: '26px', fontWeight: 500, lineHeight: '34px', letterSpacing: '-0.02em', color: C.fg }}>
 				{t('workspace.hero.title')}
 			</h1>
 			<p style={{ margin: '10px 0 0', fontSize: '14px', lineHeight: '20px', color: C.fgMuted }}>

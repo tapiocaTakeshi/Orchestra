@@ -73,7 +73,6 @@ import {
 	Search,
 	Settings,
 	Square,
-	SquareTerminal,
 	Target,
 	Trash2,
 	Undo2,
@@ -186,19 +185,19 @@ const PANEL_CSS = `
 .oca-row:hover .oca-row-hide-on-hover, .oca-row:focus-visible .oca-row-hide-on-hover, .oca-row:has(.oca-row-actions:focus-within) .oca-row-hide-on-hover { display: none; }
 .oca-row .oca-row-hint { opacity: 0; transition: opacity 120ms; }
 .oca-row:hover .oca-row-hint, .oca-row:focus-visible .oca-row-hint { opacity: 1; }
-.oca-iconbtn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; border: none; background: transparent; color: ${C.fgMuted}; border-radius: 5px; cursor: pointer; font-family: inherit; }
+.oca-iconbtn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; border: none; background: transparent; color: ${C.fgMuted}; border-radius: 8px; cursor: pointer; font-family: inherit; }
 .oca-iconbtn:hover:not(:disabled) { background: ${C.hover}; color: ${C.fg}; }
 .oca-iconbtn:disabled { opacity: 0.45; cursor: default; }
 .oca-iconbtn[data-active="true"] { background: ${C.selected}; color: ${C.fg}; }
-.oca-chip { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 7px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: ${C.fgMuted}; font-size: 11.5px; font-family: inherit; cursor: pointer; max-width: 240px; white-space: nowrap; }
+.oca-chip { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px; border-radius: 999px; border: 1px solid transparent; background: transparent; color: ${C.fgMuted}; font-size: 11.5px; font-family: inherit; cursor: pointer; max-width: 240px; white-space: nowrap; }
 .oca-chip:hover:not(:disabled), .oca-chip[data-active="true"] { background: ${C.hover}; color: ${C.fg}; }
 .oca-chip[data-warn="true"] { color: ${C.warning}; }
 .oca-chip:disabled { cursor: default; }
 .oca-input:focus { box-shadow: 0 0 0 1px var(--vscode-focusBorder); }
 .oca-textarea::placeholder, .oca-input::placeholder { color: ${C.fgMuted}; }
-.oca-tool { border-radius: 6px; }
+.oca-tool { border-radius: 8px; }
 .oca-tool:hover { background: ${C.hover}; }
-.oca-option { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; padding: 6px 8px; border: none; border-radius: 5px; background: transparent; color: ${C.fg}; font-size: 12px; font-family: inherit; cursor: pointer; text-align: left; }
+.oca-option { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; padding: 6px 8px; border: none; border-radius: 8px; background: transparent; color: ${C.fg}; font-size: 12px; font-family: inherit; cursor: pointer; text-align: left; }
 .oca-option:hover:not(:disabled) { background: ${C.hover}; }
 .oca-option:disabled { opacity: 0.5; cursor: default; }
 .oca-option[data-selected="true"] { background: ${C.selected}; color: ${C.selectedFg}; }
@@ -241,7 +240,7 @@ const inputStyle: React.CSSProperties = {
 	background: C.bgInput,
 	color: C.fgInput,
 	border: `1px solid ${C.borderInput}`,
-	borderRadius: '4px',
+	borderRadius: '8px',
 	padding: '6px 8px',
 	fontSize: '12px',
 	fontFamily: 'inherit',
@@ -945,7 +944,7 @@ const ComposerBox = ({ value, onChange, onSubmit, placeholder, disabled, textare
 					className='oca-composer-shell'
 					// 箱の余白を押しても書き始められるように (ボタンやチップを押したときは何もしない)
 					onClick={e => { if (!(e.target as Element).closest('button, input, select, textarea, a')) localRef.current?.focus(); }}
-					style={{ display: 'flex', flexDirection: 'column', padding: '10px 10px 8px' }}
+					style={{ display: 'flex', flexDirection: 'column', padding: '12px 10px 8px 12px' }}
 				>
 					<textarea
 						ref={setRef}
@@ -1606,7 +1605,7 @@ const DecisionCard = ({ decision, busy, onOption }: { decision: CloudDecision; b
 	const working = decision.status === 'in_progress';
 	const primary = primaryDecisionOption(decision);
 	const secondary = working ? [] : decision.options.filter(o => o.id !== primary?.id);
-	const btn: React.CSSProperties = { padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontFamily: 'inherit', cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 };
+	const btn: React.CSSProperties = { padding: '4px 12px', borderRadius: '999px', fontSize: '12px', fontFamily: 'inherit', cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 };
 	return (
 		// 重要度は左端の太い線ではなく、種類のラベルの前の点と文字色で示す (カードが並んでも騒がしくならないように)
 		<div style={{ textAlign: 'left', border: `1px solid ${C.border}`, borderRadius: '12px', padding: '12px 14px', background: C.bgWidget, display: 'flex', flexDirection: 'column', gap: '6px', boxShadow: '0 1px 2px rgba(0, 0, 0, 0.06)' }}>
@@ -1859,7 +1858,7 @@ const SidebarRow = ({ selected, title, onClick, children, style }: {
 			if (e.target !== e.currentTarget) return;
 			if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); }
 		}}
-		style={{ display: 'flex', alignItems: 'center', gap: '10px', height: '34px', boxSizing: 'border-box', padding: '0 8px 0 10px', margin: '0 6px', borderRadius: '8px', minWidth: 0, fontSize: '13px', color: C.fg, ...style }}
+		style={{ display: 'flex', alignItems: 'center', gap: '10px', height: '32px', boxSizing: 'border-box', padding: '0 8px 0 10px', margin: '0 6px', borderRadius: '8px', minWidth: 0, fontSize: '13px', color: C.fg, ...style }}
 	>
 		{children}
 	</div>
@@ -1895,8 +1894,8 @@ const ThreadRow = React.memo(({ kind, id, title, tooltip, meta, mark, markTitle,
 	// ChatGPT / Claude のサイドバーと同じく、1 行に題名だけ。動いている・承認待ち・失敗のときだけ右に印を出す。
 	// 実行環境・作業場所・時刻はツールチップで見られる
 	return (
-		<SidebarRow selected={selected} title={[tooltip, `${environment} · ${meta}`, time].filter(Boolean).join('\n')} onClick={() => onSelect(kind, id)} style={{ height: '34px', marginBottom: '1px' }}>
-			<span style={{ flex: 1, minWidth: 0, lineHeight: '18px', fontWeight: selected ? 500 : 400, color: C.fg, ...ellipsis }}>{title}</span>
+		<SidebarRow selected={selected} title={[tooltip, `${environment} · ${meta}`, time].filter(Boolean).join('\n')} onClick={() => onSelect(kind, id)} style={{ marginBottom: '1px' }}>
+			<span style={{ flex: 1, minWidth: 0, lineHeight: '18px', color: selected ? C.fg : C.fgMuted, ...ellipsis }}>{title}</span>
 			{changes && changes.length > 0 ? <span className='oca-row-hide-on-hover' style={{ display: 'inline-flex', flexShrink: 0 }}><ChangesChip changes={changes} /></span> : null}
 			{mark !== 'idle' && (
 				<span className='oca-row-hide-on-hover' role='img' aria-label={[environment, markTitle].join(' · ')} style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}>
@@ -2124,7 +2123,7 @@ const ThreadSidebar = ({ width, toggle, onNew, onSelectCloud, onSelectLocal, onO
 			</div>
 			{/* 「最近」: スレッドの一覧 */}
 			<div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: '8px' }}>
-				<div style={{ padding: '10px 16px 6px', fontSize: '12px', fontWeight: 500, color: C.fgMuted, userSelect: 'none' }}>{t('workspace.recents')}</div>
+				<div style={{ padding: '10px 16px 6px', fontSize: '12px', color: C.fgFaint, userSelect: 'none' }}>{t('workspace.recents')}</div>
 				{totalThreads === 0 ? (
 					<div style={{ padding: '4px 16px', fontSize: '12.5px', color: C.fgMuted, display: 'flex', alignItems: 'center', gap: '6px' }}>
 						{state.loading ? <><Spinner size={11} /> {t('cloudAgents.list.loading')}</> : t('workspace.empty')}
@@ -2169,12 +2168,12 @@ const ThreadSidebar = ({ width, toggle, onNew, onSelectCloud, onSelectLocal, onO
 						title={loggedIn ? `${email || 'Orchestra'} — ${t('workspace.account')}` : t('workspace.logIn')}
 						onClick={() => { void commandService.executeCommand(loggedIn ? ORCHESTRA_CHAT_ACCOUNT_COMMAND_ID : ORCHESTRA_CHAT_LOG_IN_COMMAND_ID); }}
 						style={{
-							flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '8px', padding: '4px 6px', borderRadius: '6px',
+							flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '8px', padding: '4px 6px', borderRadius: '8px',
 							border: 'none', color: 'inherit', fontFamily: 'inherit', textAlign: 'left', cursor: 'pointer',
 						}}
 					>
 						{loggedIn ? (
-							<span aria-hidden='true' style={{ width: '28px', height: '28px', borderRadius: '50%', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: C.accent, color: 'var(--vscode-button-foreground, #fff)', fontSize: '12px', fontWeight: 600 }}>
+							<span aria-hidden='true' style={{ width: '28px', height: '28px', borderRadius: '50%', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: C.selected, color: C.fg, fontSize: '12px', fontWeight: 500 }}>
 								{(email || 'O').slice(0, 1).toUpperCase()}
 							</span>
 						) : <LogIn size={15} />}
@@ -2218,18 +2217,6 @@ const toolKindOf = (name: string): ToolKind => {
 };
 /** まとめて 1 行にする「調べもの」の種類 */
 const isExploreKind = (k: ToolKind) => k === 'read' || k === 'search' || k === 'list';
-
-const toolIcon = (k: ToolKind, size = 12) => {
-	const style = { flexShrink: 0, color: C.fgMuted } as const;
-	switch (k) {
-		case 'read': return <FileText size={size} style={style} />;
-		case 'edit': return <FilePen size={size} style={style} />;
-		case 'command': return <SquareTerminal size={size} style={style} />;
-		case 'search': return <Search size={size} style={style} />;
-		case 'list': return <FolderOpen size={size} style={style} />;
-		default: return <Wrench size={size} style={style} />;
-	}
-};
 
 /** ツール呼び出しの「何に対して」を 1 つだけ拾う (コマンド・パス・検索語など) */
 const keyArgOf = (args: any): string => {
@@ -2295,13 +2282,13 @@ const PatchFileRows = ({ files }: { files: PatchFile[] }) => {
  */
 const toolRowButtonStyle: React.CSSProperties = {
 	display: 'flex', alignItems: 'center', gap: '7px', width: 'fit-content', maxWidth: '100%', boxSizing: 'border-box',
-	padding: '3px 8px 3px 6px', border: 'none', background: 'transparent', color: C.fgMuted,
-	cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px', textAlign: 'left', minHeight: '24px',
+	padding: '3px 8px', marginLeft: '-6px', border: 'none', background: 'transparent', color: C.fgMuted,
+	cursor: 'pointer', fontFamily: 'inherit', fontSize: '13px', textAlign: 'left', minHeight: '26px',
 };
 
 /**
  * ツールの実行 1 件 (1 行。押すと出力が開く)。
- * 会話の主役は発言なので、行の文字は弱い色・細い字にする。
+ * 会話の主役は発言なので、アイコンは付けず「動詞 + 対象」だけを弱い色・細い字で出す (動詞をやや濃く、対象を薄く)。
  */
 const ToolRow = ({ data }: { data: any }) => {
 	const { t } = useTranslation();
@@ -2324,7 +2311,7 @@ const ToolRow = ({ data }: { data: any }) => {
 			label = (
 				<span style={{ display: 'flex', alignItems: 'baseline', gap: '6px', minWidth: 0 }}>
 					<span style={{ color: C.fgMuted, flexShrink: 0 }}>{t('cloudAgents.tool.edit')}</span>
-					<span title={files.map(f => f.path).join('\n')} style={{ color: C.fgMuted, fontWeight: 500, ...ellipsis }}>
+					<span title={files.map(f => f.path).join('\n')} style={{ color: C.fgFaint, ...ellipsis }}>
 						{files.length === 1 ? basename(files[0].path) : t('cloudAgents.patch.files').replace('{n}', String(files.length))}
 					</span>
 					{added > 0 && <span style={{ color: C.success, fontSize: '11px', flexShrink: 0, fontFamily: C.monoFont }}>+{added}</span>}
@@ -2334,14 +2321,14 @@ const ToolRow = ({ data }: { data: any }) => {
 			break;
 		}
 		case 'command':
-			label = <span style={{ fontFamily: C.monoFont, fontSize: '11.5px', color: C.fgMuted, ...ellipsis }}>{keyArg || name}</span>;
+			label = <span style={{ fontFamily: C.monoFont, fontSize: '11.5px', color: C.fgMuted, ...ellipsis }}><span style={{ color: C.fgFaint }}>$ </span>{keyArg || name}</span>;
 			break;
 		case 'read':
 		case 'edit':
 			label = (
 				<span style={{ display: 'flex', alignItems: 'baseline', gap: '6px', minWidth: 0 }}>
 					<span style={{ color: C.fgMuted, flexShrink: 0 }}>{t(kind === 'read' ? 'cloudAgents.tool.read' : 'cloudAgents.tool.edit')}</span>
-					<span title={keyArg} style={{ color: C.fgMuted, fontWeight: kind === 'edit' ? 500 : 400, ...ellipsis }}>{keyArg ? basename(keyArg) : name}</span>
+					<span title={keyArg} style={{ color: C.fgFaint, ...ellipsis }}>{keyArg ? basename(keyArg) : name}</span>
 					{keyArg && dirname(keyArg) && <span style={{ color: C.fgFaint, fontSize: '11px', ...ellipsis }}>{dirname(keyArg)}</span>}
 				</span>
 			);
@@ -2351,14 +2338,14 @@ const ToolRow = ({ data }: { data: any }) => {
 			label = (
 				<span style={{ display: 'flex', alignItems: 'baseline', gap: '6px', minWidth: 0 }}>
 					<span style={{ color: C.fgMuted, flexShrink: 0 }}>{t(kind === 'search' ? 'cloudAgents.tool.search' : 'cloudAgents.tool.list')}</span>
-					<span title={keyArg} style={{ color: C.fgMuted, fontFamily: C.monoFont, fontSize: '11.5px', ...ellipsis }}>{keyArg || (kind === 'list' ? '.' : '')}</span>
+					<span title={keyArg} style={{ color: C.fgFaint, fontFamily: C.monoFont, fontSize: '11.5px', ...ellipsis }}>{keyArg || (kind === 'list' ? '.' : '')}</span>
 				</span>
 			);
 			break;
 		default:
 			label = (
 				<span style={{ display: 'flex', alignItems: 'baseline', gap: '6px', minWidth: 0 }}>
-					<span style={{ color: C.fgMuted, fontWeight: 500, flexShrink: 0 }}>{name}</span>
+					<span style={{ color: C.fgMuted, flexShrink: 0 }}>{name}</span>
 					<span title={keyArg} style={{ color: C.fgFaint, fontFamily: C.monoFont, fontSize: '11px', ...ellipsis }}>{keyArg}</span>
 				</span>
 			);
@@ -2373,14 +2360,13 @@ const ToolRow = ({ data }: { data: any }) => {
 				aria-expanded={open}
 				style={toolRowButtonStyle}
 			>
-				{toolIcon(kind)}
 				<span style={{ flex: '0 1 auto', minWidth: 0, display: 'flex' }}>{label}</span>
 				{typeof data?.durationMs === 'number' && <span style={{ color: C.fgFaint, fontSize: '10.5px', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{(data.durationMs / 1000).toFixed(1)}s</span>}
 				{!ok && <span title={t('cloudAgents.tool.failed')} style={{ display: 'inline-flex' }}><XCircle size={12} style={{ color: C.error, flexShrink: 0 }} /></span>}
 				{open ? <ChevronDown size={12} style={{ flexShrink: 0, color: C.fgMuted }} /> : <ChevronRight size={12} style={{ flexShrink: 0, color: C.fgMuted, opacity: 0.6 }} />}
 			</button>
 			{open && (
-				<div style={{ padding: '4px 6px 8px 25px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+				<div style={{ padding: '4px 2px 8px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
 					{patchFiles ? (
 						<>
 							<PatchFileRows files={patchFiles} />
@@ -2428,7 +2414,6 @@ const ToolGroupRow = ({ events }: { events: CloudSessionEvent[] }) => {
 	if (counts.read) parts.push(t('cloudAgents.tool.readN').replace('{n}', String(counts.read)));
 	if (counts.list) parts.push(t('cloudAgents.tool.listN').replace('{n}', String(counts.list)));
 	if (counts.search) parts.push(t('cloudAgents.tool.searchN').replace('{n}', String(counts.search)));
-	const mainKind: ToolKind = counts.read >= counts.search && counts.read >= counts.list ? 'read' : counts.search >= counts.list ? 'search' : 'list';
 
 	return (
 		<div>
@@ -2439,7 +2424,6 @@ const ToolGroupRow = ({ events }: { events: CloudSessionEvent[] }) => {
 				aria-expanded={open}
 				style={toolRowButtonStyle}
 			>
-				{toolIcon(mainKind)}
 				<span style={{ flex: '0 1 auto', minWidth: 0, ...ellipsis }}>{parts.join(' · ')}</span>
 				{failed > 0 && <XCircle size={12} style={{ color: C.error, flexShrink: 0 }} />}
 				{open ? <ChevronDown size={12} style={{ flexShrink: 0 }} /> : <ChevronRight size={12} style={{ flexShrink: 0, opacity: 0.6 }} />}
@@ -4501,7 +4485,7 @@ const LoginPrompt = ({ leftSlot }: { leftSlot?: React.ReactNode }) => {
 			<div style={newThreadPageStyle}>
 				<div style={newThreadColumnStyle}>
 					<NewThreadHero />
-					<div className='oca-composer-shell' style={{ display: 'flex', flexDirection: 'column', padding: '10px 10px 8px' }}>
+					<div className='oca-composer-shell' style={{ display: 'flex', flexDirection: 'column', padding: '12px 10px 8px 12px' }}>
 						{/* 箱の大きさは入力欄と同じ (+1 は ComposerBox が高さに足している 1px) */}
 						<div style={{ minHeight: `${COMPOSER_MIN_HEIGHT_NEW + 1}px`, boxSizing: 'border-box', padding: '2px 4px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
 							<div style={{ fontSize: '13.5px', lineHeight: 1.55, fontWeight: 600, color: C.fg }}>{t('cloudAgents.login.title')}</div>
