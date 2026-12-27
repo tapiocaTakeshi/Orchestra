@@ -13,7 +13,8 @@
 // (SocialSettings.tsx と同じ /api/social/posts)。
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Loader2, Sparkles } from 'lucide-react';
+import { Check, Sparkles } from 'lucide-react';
+import { BusyIcon } from '../util/AiLoading.js';
 import { useAccessor } from '../util/services.js';
 import { fetchDivisionProfile } from '../void-login-tsx/divisionBilling.js';
 import { COST_STEPS, PrimaryButton, Slider, formatUsd, friendlyError, nearestIndex, roleLabel } from './AutoRouting.js';
@@ -203,7 +204,7 @@ export const JevProjectPlanner = ({ endpoint, accessToken, refreshToken }: { end
 			<div className="flex items-center gap-2 flex-wrap">
 				<PrimaryButton disabled={!canSend} onClick={() => { void sendToJev(); }}>
 					<span className="inline-flex items-center gap-1">
-						{busy ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
+						{busy ? <BusyIcon size={12} /> : <Sparkles size={12} />}
 						{busy ? 'Jev が作成中…' : created ? 'もう一度 Jev に送って作る' : 'Jev に送って作る'}
 					</span>
 				</PrimaryButton>

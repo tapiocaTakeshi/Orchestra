@@ -8,7 +8,8 @@
 // 同時に読むのは 1 つだけ。別の文章を読み始めたら前のものは止まる。
 
 import React, { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { Loader2, Square, Volume2 } from 'lucide-react';
+import { Square, Volume2 } from 'lucide-react';
+import { BusyIcon } from './AiLoading.js';
 import { useSettingsState } from './services.js';
 import { useTranslation } from './i18n.js';
 
@@ -259,7 +260,7 @@ export const ReadAloudButton = ({ id, text, showLabel = false, className = '' }:
 		aria-label={label}
 		aria-pressed={status !== 'idle'}
 	>
-		{status === 'loading' ? <Loader2 size={13} className='animate-spin' />
+		{status === 'loading' ? <BusyIcon size={13} />
 			: status === 'speaking' ? <SpeakingIcon />
 				: <Volume2 size={13} className='stroke-[1.8]' />}
 		{showLabel && <span>{label}</span>}

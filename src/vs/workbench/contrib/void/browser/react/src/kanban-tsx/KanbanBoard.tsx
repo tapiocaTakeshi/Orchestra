@@ -6,7 +6,7 @@
  *  状態を持たない。並べ替えもタスクの編集も、すべてサービスのメソッド越しに行う。
  *--------------------------------------------------------------------------------------*/
 
-import { AiLoading } from '../util/AiLoading.js';
+import { AiLoading, BusyIcon } from '../util/AiLoading.js';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
 	AlertTriangle,
@@ -14,7 +14,6 @@ import {
 	CheckSquare,
 	Clock,
 	Cloud,
-	Loader2,
 	MessageSquare,
 	MoreHorizontal,
 	Play,
@@ -561,7 +560,7 @@ const KanbanBoardInner = () => {
 	if (!state.isLoaded) {
 		return (
 			<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', gap: '8px', color: 'var(--void-fg-3)', fontSize: '13px' }}>
-				<Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} />
+				<BusyIcon size={16} />
 				{t('kanban.board.loading')}
 			</div>
 		);

@@ -5,7 +5,8 @@
 
 import React, { useState } from 'react';
 import { useAccessor, useIsDark, useSettingsState } from '../util/services.js';
-import { X, LogIn, KeyRound, Loader2, ExternalLink, MonitorSmartphone, Copy, Check } from 'lucide-react';
+import { X, LogIn, KeyRound, ExternalLink, MonitorSmartphone, Copy, Check } from 'lucide-react';
+import { BusyIcon } from '../util/AiLoading.js';
 import type { DivisionDeviceLoginInfo } from '../../../divisionBrowserLoginService.js';
 import { completeDivisionBrowserLogin } from './divisionAuth.js';
 import logoUrl from '../assets/orchestra_logo.png';
@@ -204,7 +205,7 @@ export const LoginScreen = ({ onClose }: { onClose: () => void }) => {
 									</button>
 								</div>
 								<div className="text-[11px] text-void-fg-3 flex items-center justify-center gap-1.5">
-									<Loader2 size={12} className="animate-spin" />
+									<BusyIcon size={12} />
 									承認を待っています（{new Date(deviceInfo.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} まで有効）
 								</div>
 								<div className="flex gap-2">
@@ -230,7 +231,7 @@ export const LoginScreen = ({ onClose }: { onClose: () => void }) => {
 						{phase === 'waiting' && (
 							<>
 								<div className="text-xs text-void-fg-2 bg-void-bg-2 border border-void-border-2 rounded-md px-3 py-2.5 flex items-start gap-2">
-									<Loader2 size={14} className="animate-spin flex-shrink-0 mt-0.5" />
+									<span className='inline-flex mt-0.5'><BusyIcon size={14} /></span>
 									<span>
 										ブラウザで Division にログインし、「Orchestra にログイン」を押してください。完了すると自動で Orchestra に戻ります。
 									</span>
@@ -257,7 +258,7 @@ export const LoginScreen = ({ onClose }: { onClose: () => void }) => {
 
 						{phase === 'completing' && (
 							<div className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-void-bg-2 border border-void-border-2 text-sm text-void-fg-2">
-								<Loader2 size={16} className="animate-spin" />
+								<BusyIcon size={16} />
 								ログイン中…
 							</div>
 						)}

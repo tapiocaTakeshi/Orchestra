@@ -175,7 +175,6 @@ const VOID_OPEN_ROLE_OUTPUT_COMMAND_ID = 'workbench.action.openVoidRoleOutput';
 
 /** :hover / :focus-within / ::placeholder が要るものだけ CSS で書く (クラス名は oca- で始める) */
 const PANEL_CSS = `
-@keyframes orchestra-cloud-spin { from { transform: rotate(0deg) } to { transform: rotate(360deg) } }
 .oca-row { cursor: pointer; outline: none; }
 .oca-row:hover { background: ${C.hover}; }
 .oca-row:focus-visible { box-shadow: inset 0 0 0 1px ${C.focus}; }

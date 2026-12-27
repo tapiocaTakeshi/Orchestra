@@ -9,7 +9,8 @@ import { ProviderName, SettingName, displayInfoOfSettingName, providerNames, Voi
 import ErrorBoundary from '../sidebar-tsx/ErrorBoundary.js'
 import { VoidButtonBgDarken, VoidCustomDropdownBox, VoidInputBox2, VoidSimpleInputBox, VoidSwitch } from '../util/inputs.js'
 import { useAccessor, useIsDark, useIsOptedOut, useRefreshModelListener, useRefreshModelState, useSettingsState } from '../util/services.js'
-import { X, RefreshCw, Loader2, Check, Asterisk, Plus } from 'lucide-react'
+import { X, RefreshCw, Check, Asterisk, Plus } from 'lucide-react'
+import { BusyIcon } from '../util/AiLoading.js';
 import { URI } from '../../../../../../../base/common/uri.js'
 import { ModelDropdown } from './ModelDropdown.js'
 import { ChatMarkdownRender } from '../markdown/ChatMarkdownRender.js'
@@ -94,7 +95,7 @@ const RefreshModelButton = ({ providerName }: { providerName: RefreshableProvide
 			>
 				{justFinished === 'finished' ? <Check className='stroke-green-500 size-3' />
 					: justFinished === 'error' ? <X className='stroke-red-500 size-3' />
-						: state === 'refreshing' ? <Loader2 className='size-3 animate-spin' />
+						: state === 'refreshing' ? <BusyIcon size={12} />
 							: <RefreshCw className='size-3' />}
 			</button>
 		}

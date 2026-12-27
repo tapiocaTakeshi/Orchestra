@@ -13,7 +13,8 @@
 // あわせて、クレジットの残高とプラン (divisionBilling)、クラウドエージェントごとの料金 (costUsd) をまとめて見せる。
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Coins, Loader2, RefreshCw } from 'lucide-react';
+import { Coins, RefreshCw } from 'lucide-react';
+import { BusyIcon } from '../util/AiLoading.js';
 import { useAccessor, useCloudAgentState, useSettingsState } from '../util/services.js';
 import { useTranslation } from '../util/i18n.js';
 import { AutoRouting } from './AutoRouting.js';
@@ -72,7 +73,7 @@ const CreditsCard = ({ onOpenBilling }: { onOpenBilling: () => void }) => {
 			title={t('cost.credits.title')}
 			action={isLoggedIn ? (
 				<button type='button' onClick={() => { void load(); }} title={t('cost.credits.reload')} className='p-1 rounded text-void-fg-3 hover:text-void-fg-1 hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)]'>
-					{loading ? <Loader2 size={14} className='animate-spin' /> : <RefreshCw size={14} />}
+					{loading ? <BusyIcon size={14} /> : <RefreshCw size={14} />}
 				</button>
 			) : undefined}
 		>
@@ -173,7 +174,7 @@ const CloudUsageCard = () => {
 			subtitle={t('cost.cloud.subtitle')}
 			action={state.isLoggedIn ? (
 				<button type='button' onClick={() => { void cloudAgentService.refresh(); }} title={t('cost.credits.reload')} className='p-1 rounded text-void-fg-3 hover:text-void-fg-1 hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)]'>
-					{state.loading ? <Loader2 size={14} className='animate-spin' /> : <RefreshCw size={14} />}
+					{state.loading ? <BusyIcon size={14} /> : <RefreshCw size={14} />}
 				</button>
 			) : undefined}
 		>
