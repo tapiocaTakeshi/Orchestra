@@ -57,6 +57,7 @@ import {
 	CloudApprovalAction,
 	CloudChange,
 	CloudFileResponse,
+	CloudMediaChunk,
 	CloudPendingApproval,
 	CloudPendingCommandApproval,
 	CloudCommandApprovalAction,
@@ -122,6 +123,8 @@ const EVENTS_PAGE_LIMIT = 500;
 const CREATE_TIMEOUT_MS = 300_000;
 /** 変更一覧 (git diff) とファイル取得 */
 const CHANGES_TIMEOUT_MS = 120_000;
+/** 表示したスクリーンショット・録画を覚えておく量 */
+const MEDIA_CACHE_BYTES = 80 * 1024 * 1024;
 /** GET .../pull-request may start a stopped sandbox and diff it (up to ~3 min on the server) */
 const PULL_REQUEST_INFO_TIMEOUT_MS = 300_000;
 /** Creating / updating a PR commits the workspace, pushes it and calls the GitHub API synchronously (up to ~10 min) */
@@ -352,6 +355,7 @@ class CloudAgentService extends Disposable implements ICloudAgentService {
 	readonly onDidChangeState: Event<void> = this._onDidChangeState.event;
 
 	private readonly _main: ICloudAgentMainService;
+	private readonly _mediaCache = new Map<string, Uint8Array>();
 	private readonly _documents: CloudDocumentFileSystemProvider;
 
 	private _state: CloudAgentState = {
@@ -1283,6 +1287,37 @@ class CloudAgentService extends Disposable implements ICloudAgentService {
 		} catch (e) {
 			return { error: `ファイルの中身を読めませんでした: ${e instanceof Error ? e.message : String(e)}` };
 		}
+	}
+
+	async getMedia(id: string, mediaId: string): Promise<{ bytes: Uint8Array } | { error: string }> {
+		const key = `${id}/${mediaId}`;
+		const cached = this._mediaCache.get(key);
+		if (cached) return { bytes: cached };
+		const parts: VSBuffer[] = [];
+		let chunks = 1;
+		for (let i = 0; i < chunks; i++) {
+			const res = await this._request('GET', `${this._sessionPath(id, `/media/${encodeURIComponent(mediaId)}`)}?chunk=${i}`, undefined, CHANGES_TIMEOUT_MS);
+			if (!res.ok) return { error: describeCloudAgentError(res) };
+			const data = res.data as CloudMediaChunk | null;
+			if (!data || typeof data.data !== 'string') return { error: '画像・動画を読めませんでした。' };
+			try {
+				parts.push(decodeBase64(data.data));
+			} catch {
+				return { error: '画像・動画を読めませんでした。' };
+			}
+			chunks = data.chunks;
+		}
+		const bytes = VSBuffer.concat(parts).buffer;
+		// スレッドを切り替えるたびに取り直さないよう、新しいものから一定の量だけ覚えておく
+		this._mediaCache.set(key, bytes);
+		let total = 0;
+		for (const b of this._mediaCache.values()) total += b.byteLength;
+		for (const [k, b] of this._mediaCache) {
+			if (total <= MEDIA_CACHE_BYTES || k === key) break;
+			this._mediaCache.delete(k);
+			total -= b.byteLength;
+		}
+		return { bytes };
 	}
 
 	private async _readLocal(uri: URI): Promise<VSBuffer | null> {

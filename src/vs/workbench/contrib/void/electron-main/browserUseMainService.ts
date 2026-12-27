@@ -22,6 +22,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { execFile } from 'child_process';
 import { createRequire } from 'node:module';
+import { IEnvironmentMainService } from '../../../../platform/environment/electron-main/environmentMainService.js';
 import { ILifecycleMainService } from '../../../../platform/lifecycle/electron-main/lifecycleMainService.js';
 import { BrowserUseAction, BrowserUseOptions, BrowserUseResult, IBrowserUseMainService, validateBrowserUrl } from '../common/browserUseTypes.js';
 
@@ -60,8 +61,13 @@ export class BrowserUseMainService implements IBrowserUseMainService {
 	private queue: Promise<unknown> = Promise.resolve();
 	/** 今のブラウザを起動したときの設定。変わったら閉じて開き直す (起動オプションなので) */
 	private launchedWith: string | undefined;
+	/** 録画中なら、その保存先 */
+	private recording: string | undefined;
 
-	constructor(@ILifecycleMainService lifecycleMainService: ILifecycleMainService) {
+	constructor(
+		@ILifecycleMainService lifecycleMainService: ILifecycleMainService,
+		@IEnvironmentMainService private readonly environmentMainService: IEnvironmentMainService,
+	) {
 		lifecycleMainService.onWillShutdown(e => {
 			if (this.launchedWith !== undefined) { e.join('browserUse.close', this._exec(['close'], {}, 10_000).then(() => undefined, () => undefined)); }
 		});
@@ -75,6 +81,7 @@ export class BrowserUseMainService implements IBrowserUseMainService {
 		return this.enqueue(async () => {
 			if (this.launchedWith === undefined) { return; }
 			this.launchedWith = undefined;
+			this.recording = undefined;
 			await this._exec(['close'], {}, 15_000).catch(() => undefined);
 		});
 	}
@@ -95,17 +102,30 @@ export class BrowserUseMainService implements IBrowserUseMainService {
 	private async _run(action: BrowserUseAction, options: BrowserUseOptions): Promise<BrowserUseResult> {
 		if (action.action === 'close') {
 			const wasOpen = this.launchedWith !== undefined;
+			// 録画したまま閉じると動画が失われるので、先に保存する
+			const video = this.recording ? await this.stopRecording(options).catch(() => undefined) : undefined;
 			this.launchedWith = undefined;
 			await this._exec(['close'], options, 15_000).catch(() => undefined);
-			return { url: '', title: '', snapshot: 'Browser closed.', screenshot: null, message: wasOpen ? 'Closed the browser.' : 'The browser was not open.', browser: 'agent-browser' };
+			return { url: '', title: '', snapshot: 'Browser closed.', screenshot: null, message: wasOpen ? `Closed the browser.${video ? ' The recording was saved and is shown to the user.' : ''}` : 'The browser was not open.', browser: 'agent-browser', ...(video ? { video } : {}) };
 		}
 
 		// 表示 / 非表示・実行ファイル・localhost 限定は起動時のオプションなので、変わったら開き直す
 		const launchKey = JSON.stringify([options.headless, options.executablePath, options.localhostOnly]);
 		if (this.launchedWith !== undefined && this.launchedWith !== launchKey) {
 			await this._exec(['close'], options, 15_000).catch(() => undefined);
+			this.recording = undefined;
 		}
 		this.launchedWith = launchKey;
+
+		let video: string | undefined;
+		let recordingNote = '';
+		if (action.action === 'record_start') {
+			await this.startRecording(options);
+		} else if (action.action === 'record_stop') {
+			video = await this.stopRecording(options);
+		} else if (this.recording) {
+			recordingNote = ' (recording)';
+		}
 
 		const { commands: actionCommands, describe } = this.toCommands(action);
 		const shot = path.join(os.tmpdir(), `orchestra-browser-use-${process.pid}-${Date.now()}.jpg`);
@@ -157,15 +177,41 @@ export class BrowserUseMainService implements IBrowserUseMainService {
 			throw new Error(`${describe} failed: ${failed.error ?? 'unknown error'}\n\n${this.formatSnapshot(pageUrl, pageTitle, snap, read, warnings)}`);
 		}
 
-		const message =describe + (dialogOpened ? ' (an alert opened and was accepted automatically)' : '');
+		const message = describe + recordingNote + (dialogOpened ? ' (an alert opened and was accepted automatically)' : '');
 		return {
 			url: pageUrl,
 			title: pageTitle,
 			snapshot: this.formatSnapshot(pageUrl, pageTitle, snap, read, warnings),
 			screenshot,
+			...(video ? { video } : {}),
 			message,
 			browser: `agent-browser${options.headless ? ' (headless)' : ''}`,
 		};
+	}
+
+	private async startRecording(options: BrowserUseOptions): Promise<void> {
+		if (this.recording) { throw new Error('A recording is already running. Use action "record_stop" to finish it.'); }
+		const dir = path.join(this.environmentMainService.userDataPath, 'orchestra-recordings');
+		await fs.promises.mkdir(dir, { recursive: true });
+		const file = path.join(dir, `recording-${new Date().toISOString().replace(/[:.]/g, '-')}.mp4`);
+		const [item] = await this.batch([['record', 'start', file, '--cursor']], options);
+		if (!item?.success) {
+			const error = item?.error ?? 'unknown error';
+			throw new Error(/ffmpeg/i.test(error)
+				? 'Recording needs ffmpeg, which was not found on this computer. Ask the user to install it (macOS: brew install ffmpeg, Windows: winget install ffmpeg, Linux: apt install ffmpeg) and restart Orchestra. Screenshots work without it.'
+				: `Starting the recording failed: ${error}`);
+		}
+		this.recording = file;
+	}
+
+	/** 録画を終えて、保存した動画のパスを返す */
+	private async stopRecording(options: BrowserUseOptions): Promise<string> {
+		const file = this.recording;
+		if (!file) { throw new Error('No recording is running. Use action "record_start" first.'); }
+		this.recording = undefined;
+		const [item] = await this.batch([['record', 'stop']], options);
+		if (!item?.success || !fs.existsSync(file)) { throw new Error(`Saving the recording failed: ${item?.error ?? 'no file was written'}`); }
+		return file;
 	}
 
 	/** agent-browser の batch --json を 1 回実行する (どれかが失敗しても全コマンドの結果が返る) */
@@ -189,6 +235,10 @@ export class BrowserUseMainService implements IBrowserUseMainService {
 				const url = validateBrowserUrl(a.url ?? '');
 				return { commands: [['open', url]], describe: `Opened ${url}` };
 			}
+			case 'record_start':
+				return { commands: [], describe: 'Started recording the page' };
+			case 'record_stop':
+				return { commands: [], describe: 'Stopped recording; the user sees the video in the chat' };
 			case 'snapshot':
 				return { commands: [], describe: 'Took a snapshot' };
 			case 'click':
@@ -250,6 +300,8 @@ export class BrowserUseMainService implements IBrowserUseMainService {
 		const env: NodeJS.ProcessEnv = { ...process.env };
 		// Electron の node としてではなく普通のプロセスとして動かす
 		delete env.ELECTRON_RUN_AS_NODE;
+		// Dock などから起動した macOS のアプリの PATH には Homebrew が無く、録画に使う ffmpeg が見つからない
+		if (process.platform === 'darwin') { env.PATH = [env.PATH, '/opt/homebrew/bin', '/usr/local/bin'].filter(Boolean).join(':'); }
 		if (options.executablePath?.trim()) { env.AGENT_BROWSER_EXECUTABLE_PATH = options.executablePath.trim(); }
 		const globalArgs = ['--session', this.session];
 		if (args[0] !== 'install' && args[0] !== 'close') {

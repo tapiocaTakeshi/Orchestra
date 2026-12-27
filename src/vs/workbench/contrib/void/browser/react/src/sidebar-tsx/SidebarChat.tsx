@@ -12,6 +12,7 @@ import React, { ButtonHTMLAttributes, FormEvent, FormHTMLAttributes, Fragment, K
 import { useAccessor, useChatThreadsState, useChatThreadsStreamState, useSettingsState, useActiveURI, useCommandBarState, useFullChatThreadsStreamState, useDivisionProjects, useDivisionProjectConfig, useIsDark, useOrchestraUpdateState, useAgentWorkspaceState } from '../util/services.js';
 import { TranslationKey, useTranslation } from '../util/i18n.js';
 import { AiLoading, BusyIcon } from '../util/AiLoading.js';
+import { MediaView } from '../util/MediaView.js';
 import { autoUpdate, flip, FloatingPortal, offset, shift, size, useFloating } from '@floating-ui/react';
 import { DivisionProjectConfig } from '../../../divisionProjectService.js';
 import { ScrollType } from '../../../../../../../editor/common/editorCommon.js';
@@ -3903,6 +3904,15 @@ const AgentPlanChecklist = ({ plan, explanation }: { plan: AgentPlanStep[], expl
 	</div>
 }
 
+/** browser_use の録画 (main プロセスが保存した MP4) */
+const RecordingView = ({ path }: { path: string }) => {
+	const accessor = useAccessor()
+	return <MediaView
+		media={{ kind: 'video', name: path.split(/[\\/]/).pop() || 'recording.mp4', mime: 'video/mp4' }}
+		load={async () => ({ bytes: (await accessor.get('IFileService').readFile(URI.file(path))).value.buffer })}
+	/>
+}
+
 /** browser_use の 1 操作を短く日本語で (ツール行の右側に出す) */
 const browserUseActionLabel = (p: BuiltinToolCallParams['browser_use']): string => {
 	const ref = p.ref !== undefined ? `@${p.ref}` : ''
@@ -3919,6 +3929,8 @@ const browserUseActionLabel = (p: BuiltinToolCallParams['browser_use']): string 
 		case 'forward': return '進む'
 		case 'wait': return `待機 ${p.ms ?? 1000}ms`
 		case 'dialog': return (p.text ?? '').trim().toLowerCase() === 'dismiss' ? 'ダイアログを閉じる' : 'ダイアログを承認'
+		case 'record_start': return '録画を開始'
+		case 'record_stop': return '録画を終了'
 		case 'close': return 'ブラウザを閉じる'
 	}
 }
@@ -3950,9 +3962,10 @@ const builtinToolNameToComponent: { [T in BuiltinToolName]: { resultWrapper: Res
 					{result.screenshot
 						? <img src={result.screenshot} alt={result.title || result.url} className='w-full rounded border border-void-border-3' />
 						: null}
+					{result.video ? <RecordingView path={result.video} /> : null}
 					{result.browser ? <div className='text-[10px] text-void-fg-4'>{result.browser}</div> : null}
 				</div>
-				if (messageIdx === latestIdx) componentParams.isOpen = true
+				if (messageIdx === latestIdx || result.video) componentParams.isOpen = true
 			}
 			else if (toolMessage.type === 'tool_request') {
 				componentParams.children = <ToolChildrenWrapper>

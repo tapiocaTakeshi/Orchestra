@@ -100,6 +100,7 @@ import { appendVoiceTranscript } from '../../../../common/voiceInput.js';
 import ErrorBoundary from '../sidebar-tsx/ErrorBoundary.js';
 import { ChatMarkdownRender } from '../markdown/ChatMarkdownRender.js';
 import { AiLoading } from '../util/AiLoading.js';
+import { MediaView } from '../util/MediaView.js';
 import {
 	CLOUD_AGENTS_MAX_PARALLEL,
 	CLOUD_MAX_SESSION_REPOS,
@@ -128,6 +129,7 @@ import {
 	CloudTaskEventData,
 	GITHUB_NOT_CONNECTED,
 	GitHubRepo,
+	cloudMediaOf,
 	cloudMultiRepos,
 	cloudRepoLabel,
 	pausedGoalReview,
@@ -2217,6 +2219,13 @@ const toolKindOf = (name: string): ToolKind => {
 /** まとめて 1 行にする「調べもの」の種類 */
 const isExploreKind = (k: ToolKind) => k === 'read' || k === 'search' || k === 'list';
 
+/** 画像・動画を出すツールの表示名 */
+const MEDIA_TOOL_LABELS: Record<string, TranslationKey | undefined> = {
+	screenshot: 'cloudAgents.tool.screenshot',
+	record_video: 'cloudAgents.tool.recordVideo',
+	share_media: 'cloudAgents.tool.shareMedia',
+};
+
 /** ツール呼び出しの「何に対して」を 1 つだけ拾う (コマンド・パス・検索語など) */
 const keyArgOf = (args: any): string => {
 	if (!args || typeof args !== 'object') return typeof args === 'string' ? args : '';
@@ -2344,7 +2353,7 @@ const ToolRow = ({ data }: { data: any }) => {
 		default:
 			label = (
 				<span style={{ display: 'flex', alignItems: 'baseline', gap: '6px', minWidth: 0 }}>
-					<span style={{ color: C.fgMuted, flexShrink: 0 }}>{name}</span>
+					<span style={{ color: C.fgMuted, flexShrink: 0 }}>{MEDIA_TOOL_LABELS[name] ? t(MEDIA_TOOL_LABELS[name]) : name}</span>
 					<span title={keyArg} style={{ color: C.fgFaint, fontFamily: C.monoFont, fontSize: '11px', ...ellipsis }}>{keyArg}</span>
 				</span>
 			);
@@ -3899,8 +3908,7 @@ const Stream = ({ session, events, onReview, footer }: {
 						</>
 					) : items.map(item => item.kind === 'tools'
 						? <ToolGroupRow key={item.key} events={item.events} />
-						: <EventView
-							key={item.key}
+						: <React.Fragment key={item.key}><EventView
 							event={item.event}
 							onReview={onReview}
 							division={division}
@@ -3909,7 +3917,10 @@ const Stream = ({ session, events, onReview, footer }: {
 							onContinueGoal={canContinueGoal && item.event.seq === pausedReviewSeq ? continueGoal : undefined}
 							continueBusy={!!state.sendingById[session.id]}
 							onOpenDesign={() => { void cloudAgentService.openDesign(session.id); }}
-						/>)}
+						/>
+							{/* スクリーンショット・録画は、ツールの行を開かなくても見えるようにする */}
+							{cloudMediaOf(item.event).map(m => <MediaView key={m.id} media={m} load={() => cloudAgentService.getMedia(session.id, m.id)} />)}
+						</React.Fragment>)}
 					{events !== undefined && <ApprovalCard session={session} />}
 					{events !== undefined && footer}
 					{active && (
