@@ -8,12 +8,11 @@
 // CSS の steps() でコマ送りする。タイマーも再描画も無い。動きを減らす設定では 1 コマ目で止める。
 
 import React from 'react';
+import spriteUrl from '../assets/ai-loading-sprite.png';
 
 const FRAMES = 16;
 const FRAME_MS = 90;
 const STYLE_ID = 'orchestra-ai-loading-style';
-
-const spriteUrl = new URL('../assets/ai-loading-sprite.png', import.meta.url).href;
 
 if (typeof document !== 'undefined' && !document.getElementById(STYLE_ID)) {
 	const style = document.createElement('style');

@@ -44,6 +44,9 @@ export default defineConfig({
 			.replaceAll('*', '.*'))
 	],
 	treeshake: true,
+	// 画像は JS に埋め込む。別ファイルのままだと、配布ビルドで本体の JS にまとめられたとき
+	// 相対パスがずれ、PNG 自体も同梱されないので表示されない
+	loader: { '.png': 'dataurl' },
 	esbuildOptions(options) {
 		options.outbase = 'src2'  // tries copying the folder hierarchy starting at src2
 	}

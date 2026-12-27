@@ -138,28 +138,6 @@ function dedupeTsHelpersInOut() {
 	}
 }
 
-// tsup は new URL('../assets/foo.png', import.meta.url) で参照される静的ファイルを
-// out/ にコピーしないため、明示的に同期する。
-// `out/<entry>/index.js` から `../assets/...` で解決されることを前提に
-// `src/assets/*` を `out/assets/` 配下へそのままコピーする。
-function copyAssetsToOut() {
-	try {
-		const srcAssetsDir = path.join(__dirname, 'src', 'assets');
-		const outAssetsDir = path.join(__dirname, 'out', 'assets');
-		if (!fs.existsSync(srcAssetsDir)) return;
-		fs.mkdirSync(outAssetsDir, { recursive: true });
-		for (const entry of fs.readdirSync(srcAssetsDir, { withFileTypes: true })) {
-			if (!entry.isFile()) continue;
-			const from = path.join(srcAssetsDir, entry.name);
-			const to = path.join(outAssetsDir, entry.name);
-			fs.copyFileSync(from, to);
-		}
-		console.log(`📁 Copied assets/ → out/assets/`);
-	} catch (err) {
-		console.error('❌ Error copying assets to out:', err);
-	}
-}
-
 // hack to refresh styles automatically
 function saveStylesFile() {
 	setTimeout(() => {
@@ -210,9 +188,6 @@ if (isWatch) {
 		'npx scope-tailwind ./src -o src2/ -s void-scope -c styles.css -p "void-"'
 	]);
 
-	// 起動時に一度だけアセットをコピー。watch 中の差し替えはあまり想定されないが、
-	// ファイル数が少ないので毎ビルド完了時に再コピーしてもコストは無視できる。
-	copyAssetsToOut();
 	// 既存ビルド出力に対しても helper 重複対策を実行 (watch 起動時の安全策)
 	dedupeTsHelpersInOut();
 
@@ -236,11 +211,9 @@ if (isWatch) {
 	// Handle tsup watcher output
 	tsupWatcher.stdout.on('data', (data) => {
 		console.log(`[tsup] ${data}`);
-		// tsup が再ビルドを完了したタイミングでアセットを再コピーする。
 		// メッセージは `Build success` / `DTS Build success` / `Build complete` 等のため広めに拾う。
 		const text = data.toString();
 		if (/build\s+success|build\s+complete|⚡/i.test(text)) {
-			copyAssetsToOut();
 			// tsup の再ビルド完了直後に helper 名衝突を解消する。
 			dedupeTsHelpersInOut();
 		}
@@ -267,9 +240,6 @@ if (isWatch) {
 
 	// Run tsup once
 	execSync('npx tsup', { stdio: 'inherit' });
-
-	// 静的アセット (assets/*.png 等) を out/ にコピー
-	copyAssetsToOut();
 
 	// 各バンドル内の TypeScript ランタイムヘルパー (`__rest` 等) をユニーク名にリネームし、
 	// vscode 本体側のバンドル時に発生する `Identifier '__rest' has already been declared` を防ぐ。
