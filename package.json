@@ -297,7 +297,7 @@
     "native-keymap": "^3.3.9",
     "windows-foreground-love": "0.5.0"
   },
-  "description": "<div align=\"center\"> \t<img \t\tsrc=\"./src/vs/workbench/browser/parts/editor/media/slice_of_void.png\" \t \talt=\"Orchestra\" \t\twidth=\"300\" \t \theight=\"300\" \t/>   <br />   <p><strong>最強のマルチエージェントを搭載した次世代 AI IDE</strong></p> </div>",
+  "description": "<div align=\"center\"> \t<img \t\tsrc=\"./src/vs/workbench/browser/parts/editor/media/orchestra_logo.png\" \t \talt=\"Orchestra\" \t\twidth=\"300\" \t \theight=\"300\" \t/>   <br />   <p><strong>最強のマルチエージェントを搭載した次世代 AI IDE</strong></p> </div>",
   "directories": {
     "doc": "docs",
     "lib": "lib",
