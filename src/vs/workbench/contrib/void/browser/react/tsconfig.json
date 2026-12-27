@@ -13,6 +13,7 @@
 		"esModuleInterop": true,
 	},
 	"include": [
+		"./assets.d.ts",
 		// src2/ is generated from src/ for bundling, but including it keeps
 		// editor diagnostics on opened generated files using this JSX config.
 		"./src/**/*.ts",
