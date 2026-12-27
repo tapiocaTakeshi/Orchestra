@@ -187,9 +187,9 @@ export const IconWarning = ({ size, className = '' }: { size: number, className?
 };
 
 
-// Every "working on it" state in chat goes through here: the red rotating-arrow
-// AI loading animation (see `AiLoading`). Pure CSS animation, so no timers / re-renders.
-export const IconLoading = ({ className = '' }: { className?: string }) => {
+// Every "working on it" state in chat goes through here: the red particles that
+// swirl into the logo (see `AiLoading`). Pure CSS animation, so no timers / re-renders.
+export const IconLoading = ({ className = '', size = 15 }: { className?: string, size?: number }) => {
 	return (
 		<span
 			className={`inline-flex items-center ${className}`}
@@ -197,7 +197,7 @@ export const IconLoading = ({ className = '' }: { className?: string }) => {
 			role='status'
 			aria-label='読み込み中'
 		>
-			<AiLoading size={15} />
+			<AiLoading size={size} />
 		</span>
 	);
 }
@@ -2471,7 +2471,7 @@ const FlowIndicator = ({ messages, isRunning, reasoningSoFar, compacting }: {
 				className="inline-block w-1.5 h-1.5 rounded-full bg-[var(--vscode-focusBorder)]"
 			/>
 			<span data-orchestra-shimmer=''>{label}</span>
-			<IconLoading />
+			<IconLoading size={22} />
 			{/* Codex の "Working (12s • esc to interrupt)" と同じく、経過時間と止め方を添える */}
 			{elapsed !== null && <span className='text-void-fg-4 tabular-nums'>({formatElapsed(elapsed)} · Esc で中断)</span>}
 		</div>

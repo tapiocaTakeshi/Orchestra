@@ -3915,7 +3915,7 @@ const Stream = ({ session, events, onReview, footer }: {
 					{events !== undefined && footer}
 					{active && (
 						<div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '12px', color: C.fgMuted, padding: '2px 6px' }}>
-							<AiLoading size={15} label={t('cloudAgents.transcript.working')} />
+							<AiLoading size={22} label={t('cloudAgents.transcript.working')} />
 							{session.status === 'running' ? t('cloudAgents.transcript.working') : t('cloudAgents.conversation.preparing')}
 						</div>
 					)}

@@ -3,15 +3,16 @@
  *  Licensed under the Apache License, Version 2.0. See LICENSE.txt for more information.
  *--------------------------------------------------------------------------------------*/
 
-// AI のローディング (返答の生成中・エージェントの作業中) に出す、赤い回転矢印のアニメーション。
-// 元の GIF (16 コマ, 90ms/コマ) を背景を透過した 1 枚のスプライト (assets/ai-loading-sprite.png, 64px × 16 コマ) にし、
-// CSS の steps() でコマ送りする。タイマーも再描画も無い。動きを減らす設定では 1 コマ目で止める。
+// AI のローディング (返答の生成中・エージェントの作業中) に出す、赤い粒が渦を巻いて集まり、ロゴになってまたほどけるアニメーション。
+// ウェルカム画面 (void-onboarding/WelcomeAnimation.tsx) と同じ動きを、切れ目なく繰り返せるようにしたもの。
+// 1 枚のスプライト (assets/ai-loading-sprite.png, 72px × 48 コマ, 50ms/コマ) を
+// CSS の steps() でコマ送りする。タイマーも再描画も無い。動きを減らす設定では 1 コマ目 (ロゴの完成形) で止める。
 
 import React from 'react';
 import spriteUrl from '../assets/ai-loading-sprite.png';
 
-const FRAMES = 16;
-const FRAME_MS = 90;
+const FRAMES = 48;
+const FRAME_MS = 50;
 const STYLE_ID = 'orchestra-ai-loading-style';
 
 if (typeof document !== 'undefined' && !document.getElementById(STYLE_ID)) {
