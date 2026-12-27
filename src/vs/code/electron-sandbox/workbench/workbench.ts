@@ -224,105 +224,40 @@
 		window.addEventListener('beforeunload', () => clearInterval(handle));
 	}
 
-	// Orchestra: the brand mark's motion law - two strands weaving around a centre
-	// line, blending into a fork that ends in a pair of arrowheads. The chat loading
-	// indicator evaluates the same law at a smaller scale (see `OrchestraMark.tsx` in
-	// the void React tree); keep the two in step when tuning either. The keyframes are
-	// sampled from the curve at startup rather than written out by hand, so there are
-	// enough phases per cycle for the weave to glide instead of stepping.
-	const SPLASH_CY = 60;
-	const SPLASH_X0 = 10;          // both strands emanate from a point on the centre line
-	const SPLASH_X_OPEN = 164;     // where the weave starts swinging out into the fork
-	const SPLASH_X_END = 232;      // where the strands hand off to the arrowheads
-	const SPLASH_PERIOD = 76;
-	const SPLASH_AMP = 14;
-	const SPLASH_RAMP = 56;        // amplitude eases in, so the tail tapers out of the origin
-	const SPLASH_OPEN_BASE = 28;
-	const SPLASH_OPEN_WOBBLE = 4;
-	const SPLASH_SEGMENTS = 24;
-	const SPLASH_FRAMES = 48;
-	// Anchored at the notch, so the strand runs into the arrowhead instead of stopping short.
-	const SPLASH_ARROW_POINTS = '-4.5,-7 14.5,0 -4.5,7 0,0';
-	const SPLASH_CYCLE = '6s';     // slow enough to read as calm rather than busy
-	const SPLASH_ACCENT = '#d8283b';
+	// Orchestra: particles swirl in, gather into the logo, and loosen again for as long as
+	// the workbench takes to boot - the same motion as the welcome screen and the loading
+	// indicator (`WelcomeAnimation.tsx` / `AiLoading.tsx` in the void React tree).
+	// Everything animates `transform` and `opacity` only, so the compositor keeps it moving
+	// while the main thread is busy evaluating the workbench bundle.
+	const SPLASH_LOGO_SIZE = 132;
+	const SPLASH_CYCLE_MS = 3600;
+	const SPLASH_ACCENT = '#dd1428';
+	// Where each particle sits once gathered: angle (degrees) and radius (% of the logo
+	// size), two numbers per particle, sampled from the painted part of the logo.
+	const SPLASH_PARTICLES = [0,33,138,40,275,41,53,42,190,46,328,34,105,33,243,38,20,46,158,38,295,42,73,31,210,42,348,40,125,43,263,29,40,45,178,35,315,38,93,44,230,47,8,44,145,37,283,46,60,38,198,31,335,33,113,38,250,42,28,35,165,39,303,36,80,36,218,41,355,41,133,43,270,47,48,43,185,32,323,47,100,41,238,33,15,46,153,41,290,34,68,47,205,46,343,37,120,31,258,34,35,45,173,47,310,42,88,44,225,35,3,47,140,39,278,41,55,32,193,37,330,35,108,36,245,38,23,39,160,41,298,40,76,42,213,39,351,37,128,33,266,35,43,39,181,40,318,37,96,41,233,42,11,42,148,42,286,38,63,43,201,36,338,44,116,44,253,28,31,43,168,34,306,38,83,41,221,35,358,36,136,35,273,36,51,41,188,35,326,36,103,45,241,41,18,35,156,33,293,46,71,38,208,43,346,35,123,35,261,46,38,47,176,32,313,35,91,42,228,47,6,38,143,33,281,40,58,32,196,46,333,46,111,32,248,34,26,46,163,46,301,36,78,31,216,34,353,45,131,34,268,36,46,47,183,38,321,33,98,44,236,46,14,43,151,39,289,34,66,36,204,33,341,41,119,34,256,46,34,48,171,48,309,41,86,44,224,32,1,35,139,43,276,41,54,34,191,47,329,38,106,45,244,36,21,32,159,40,296,46,74,45,211,42,349,34,126,34,264,40,41,45,179,31,316,47,94,39,231,35,9,35,146,36,284,42,61,41,199,36,336,35,114,31,251,40,29,44,166,36,304,36,81,41,219,36,356,46,134,42,271,37,49,39,186,43,324,37,101,43,239,38,16,33,154,40,291,43,69,37,206,37,344,36,121,45,259,34,37,46,174,48,312,45,89,43,227,40,4,41];
+	const SPLASH_LOGO_SRC = 'data:image/png;base64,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';
 
-	const splashSmoothstep = (t: number) => t * t * (3 - 2 * t);
-	const splashRound = (v: number) => Number(v.toFixed(2));
-	const splashPhaseAt = (frame: number) => (2 * Math.PI * frame) / SPLASH_FRAMES;
+	function splashParticle(index: number): HTMLElement {
+		const angle = SPLASH_PARTICLES[index * 2];
+		const radius = (SPLASH_PARTICLES[index * 2 + 1] / 100) * SPLASH_LOGO_SIZE;
+		// Low-discrepancy pseudo random numbers: evenly spread and the same on every start.
+		const spread = (index * 0.7549) % 1, stagger = (index * 0.5698) % 1;
+		const farRadius = SPLASH_LOGO_SIZE * (0.75 + 0.95 * spread);
+		const size = 2.4 + 2 * stagger;
 
-	// One strand at a given phase. `side` is -1 for the strand that starts upward.
-	function splashStrandY(x: number, phase: number, side: number): number {
-		const amp = SPLASH_AMP * Math.min(1, Math.max(0, (x - SPLASH_X0) / SPLASH_RAMP));
-		const weave = SPLASH_CY + side * amp * Math.sin((2 * Math.PI * (x - SPLASH_X0)) / SPLASH_PERIOD + phase);
-		if (x <= SPLASH_X_OPEN) {
-			return weave;
-		}
+		const at = (rotation: number, distance: number) => `rotate(${Math.round(rotation)}deg) translateX(${distance.toFixed(1)}px)`;
+		const particle = document.createElement('i');
+		particle.style.width = particle.style.height = `${size.toFixed(1)}px`;
+		particle.style.margin = `${(-size / 2).toFixed(1)}px`;
 
-		// Past the opening the weave blends out into the fork, whose spread breathes
-		// with the phase so the arrowheads ride the wave.
-		const t = splashSmoothstep((x - SPLASH_X_OPEN) / (SPLASH_X_END - SPLASH_X_OPEN));
-		const spread = SPLASH_OPEN_BASE + SPLASH_OPEN_WOBBLE * Math.cos(phase);
-		return weave * (1 - t) + (SPLASH_CY + side * spread) * t;
-	}
-
-	// Catmull-Rom through the sampled points, converted to cubic beziers.
-	function splashStrandPath(phase: number, side: number): string {
-		const pts: [number, number][] = [];
-		for (let i = 0; i <= SPLASH_SEGMENTS; i++) {
-			const x = SPLASH_X0 + ((SPLASH_X_END - SPLASH_X0) * i) / SPLASH_SEGMENTS;
-			pts.push([x, splashStrandY(x, phase, side)]);
-		}
-
-		const at = (i: number) => pts[Math.min(pts.length - 1, Math.max(0, i))];
-		let d = `M${splashRound(pts[0][0])},${splashRound(pts[0][1])}`;
-		for (let i = 0; i < pts.length - 1; i++) {
-			const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
-			const c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
-			const c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
-			d += ` C${splashRound(c1x)},${splashRound(c1y)} ${splashRound(c2x)},${splashRound(c2y)} ${splashRound(p2[0])},${splashRound(p2[1])}`;
-		}
-		return d;
-	}
-
-	// The arrowhead sits at the strand's end, turned to match its tangent there.
-	function splashHeadTransform(phase: number, side: number): string {
-		const y = splashStrandY(SPLASH_X_END, phase, side);
-		const angle = (Math.atan2(y - splashStrandY(SPLASH_X_END - 0.5, phase, side), 0.5) * 180) / Math.PI;
-		return `translate(${SPLASH_X_END}px, ${splashRound(y)}px) rotate(${Number(angle.toFixed(1))}deg)`;
-	}
-
-	// The weave is drawn as a double helix: each strand is nearer the viewer for half
-	// of every period, swapping at the peaks where the strands are furthest apart, so
-	// every crossing has one strand clearly passing in front of the other. This is the
-	// front-facing share of `side`'s strand over one period at phase 0, as gradient
-	// stops; a mask slides it along with the weave (`z` is the strand's depth).
-	function splashDepthStops(side: number): [string, string][] {
-		const stops: [string, string][] = [];
-		for (let i = 0; i <= 24; i++) {
-			const z = side * Math.cos((2 * Math.PI * i) / 24);
-			const front = splashSmoothstep(Math.min(1, Math.max(0, (z + 0.4) / 0.8)));
-			stops.push([String(splashRound(i / 24)), String(splashRound(front))]);
-		}
-		return stops;
-	}
-
-	function splashMotionKeyframes(): string {
-		const keyframes = (name: string, at: (phase: number) => string) => {
-			const rows: string[] = [];
-			for (let f = 0; f <= SPLASH_FRAMES; f++) {
-				rows.push(`${splashRound((100 * f) / SPLASH_FRAMES)}% { ${at(splashPhaseAt(f))} }`);
-			}
-			return `@keyframes ${name} { ${rows.join(' ')} }`;
-		};
-
-		return [
-			keyframes('monaco-workbench-splash-wave-a', p => `d: path("${splashStrandPath(p, -1)}");`),
-			keyframes('monaco-workbench-splash-wave-b', p => `d: path("${splashStrandPath(p, 1)}");`),
-			keyframes('monaco-workbench-splash-head-a', p => `transform: ${splashHeadTransform(p, -1)};`),
-			keyframes('monaco-workbench-splash-head-b', p => `transform: ${splashHeadTransform(p, 1)};`),
-			// A full cycle advances the phase by 2π, which moves the helix one period.
-			`@keyframes monaco-workbench-splash-depth { from { transform: translateX(0); } to { transform: translateX(-${SPLASH_PERIOD}px); } }`,
-		].join('\n');
+		// The way in and the way out add up to a full turn, so the loop has no seam.
+		particle.animate([
+			{ offset: 0, transform: at(angle - 200, farRadius), opacity: 0.25, easing: 'cubic-bezier(0.5, 0, 0.2, 1)' },
+			{ offset: 0.34 + 0.08 * stagger, transform: at(angle, radius), opacity: 1 },
+			{ offset: 0.6 + 0.06 * stagger, transform: at(angle, radius), opacity: 1, easing: 'cubic-bezier(0.7, 0, 0.6, 1)' },
+			{ offset: 1, transform: at(angle + 160, farRadius), opacity: 0.25 }
+		], { duration: SPLASH_CYCLE_MS, iterations: Infinity });
+		return particle;
 	}
 
 	function showSplash(configuration: INativeWindowConfiguration) {
@@ -379,195 +314,58 @@
 		splashShellBackground = shellBackground;
 		splashShellForeground = shellForeground;
 
-		// The bloom and the halo behind the mark are a dark-shell treatment: over a
-		// light editor background a blurred copy underneath only makes the logo look
-		// out of focus, so those themes get the crisp mark on its own.
-		const darkShell = (baseTheme ?? 'vs-dark') === 'vs-dark' || baseTheme === 'hc-black';
-		const bloom = darkShell ? ' filter: url(#boot-splash-glow);' : '';
-
 		const style = document.createElement('style');
 		style.className = 'initialShellColors';
 		window.document.head.appendChild(style);
 		style.textContent = `
 			body { background-color: ${shellBackground}; color: ${shellForeground}; margin: 0; padding: 0; }
-			#monaco-workbench-splash-logo { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 22px; background-color: ${shellBackground};${darkShell ? ' background-image: radial-gradient(ellipse 60% 50% at 50% 46%, rgba(255, 255, 255, 0.035), transparent 70%);' : ''} pointer-events: none; overflow: hidden; animation: monaco-workbench-splash-logo-in 1s cubic-bezier(0.16, 1, 0.3, 1) both; }
-			#monaco-workbench-splash-logo svg { overflow: visible; width: min(300px, 76vw); height: auto; flex-shrink: 0; }
-			#monaco-workbench-splash-logo .boot-wordmark { font: 300 12px "Helvetica Neue", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: 0.62em; padding-left: 0.62em; white-space: nowrap; color: transparent; background: linear-gradient(100deg, ${shellForeground} 42%, ${SPLASH_ACCENT} 50%, ${shellForeground} 58%) 100% 0 / 260% 100% no-repeat; -webkit-background-clip: text; background-clip: text; opacity: 0.82; animation: monaco-workbench-splash-track-in 1.6s 0.9s cubic-bezier(0.16, 1, 0.3, 1) both, monaco-workbench-splash-sheen 6s 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-			#monaco-workbench-splash-logo .boot-meter { position: relative; width: 56px; height: 1px; overflow: hidden; background: ${shellForeground}; opacity: 0.22; animation: monaco-workbench-splash-hairline-in 1.2s 1.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
-			#monaco-workbench-splash-logo .boot-meter::after { content: ''; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, ${SPLASH_ACCENT}, transparent); animation: monaco-workbench-splash-meter 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-			#monaco-workbench-splash-logo .boot-strand.boot-signal { stroke: url(#boot-splash-sheen); stroke-width: 1; stroke-dasharray: 14 86; opacity: 0.8; filter: none; }
-			#monaco-workbench-splash-logo .boot-strand.boot-signal-a { animation: monaco-workbench-splash-wave-a ${SPLASH_CYCLE} linear infinite, monaco-workbench-splash-signal 3.6s cubic-bezier(0.45, 0, 0.55, 1) infinite, monaco-workbench-splash-fade-in 1s 1.9s both; }
-			#monaco-workbench-splash-logo .boot-strand.boot-signal-b { animation: monaco-workbench-splash-wave-b ${SPLASH_CYCLE} linear infinite, monaco-workbench-splash-signal 3.6s -1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite, monaco-workbench-splash-fade-in 1s 1.9s both; }
-			@keyframes monaco-workbench-splash-track-in {
-				from { opacity: 0; letter-spacing: 1.1em; padding-left: 1.1em; filter: blur(6px); }
-				to   { opacity: 0.82; letter-spacing: 0.62em; padding-left: 0.62em; filter: blur(0); }
-			}
-			@keyframes monaco-workbench-splash-sheen {
-				0%        { background-position: 100% 0; }
-				35%, 100% { background-position: 0 0; }
-			}
-			@keyframes monaco-workbench-splash-hairline-in { from { opacity: 0; transform: scaleX(0); } }
+			#monaco-workbench-splash-logo { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 36px; background-color: ${shellBackground}; pointer-events: none; overflow: hidden; }
+			#monaco-workbench-splash-logo .boot-mark { position: relative; width: ${SPLASH_LOGO_SIZE}px; height: ${SPLASH_LOGO_SIZE}px; flex-shrink: 0; animation: monaco-workbench-splash-fade-in 500ms ease-out both; }
+			#monaco-workbench-splash-logo .boot-mark i { position: absolute; left: 50%; top: 50%; border-radius: 50%; background: ${SPLASH_ACCENT}; will-change: transform, opacity; }
+			#monaco-workbench-splash-logo .boot-mark img { position: absolute; inset: 0; width: 100%; height: 100%; animation: monaco-workbench-splash-logo-form ${SPLASH_CYCLE_MS}ms linear infinite; }
+			#monaco-workbench-splash-logo .boot-wordmark { font: 400 20px "Segoe UI Variable Display", "Segoe UI", "Helvetica Neue", system-ui, sans-serif; white-space: nowrap; color: ${shellForeground}; }
+			#monaco-workbench-splash-logo .boot-wordmark span { display: inline-block; animation: monaco-workbench-splash-rise 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 			@keyframes monaco-workbench-splash-fade-in { from { opacity: 0; } }
-			@keyframes monaco-workbench-splash-meter { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-			@keyframes monaco-workbench-splash-signal { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
-			#monaco-workbench-splash-logo .boot-ambient { fill: url(#boot-splash-ambient); animation: monaco-workbench-splash-fade-in 2s 0.4s ease-out both; }
-			#monaco-workbench-splash-logo .boot-strand { fill: none; stroke: url(#boot-splash-fade); stroke-width: 2.4; stroke-linecap: round;${bloom} }
-			#monaco-workbench-splash-logo .boot-strand-back { stroke-width: 1.5; opacity: ${darkShell ? '0.5' : '0.36'}; filter: none; }
-			#monaco-workbench-splash-logo .boot-depth-shift { animation: monaco-workbench-splash-depth ${SPLASH_CYCLE} linear infinite; }
-			#monaco-workbench-splash-logo .boot-arrowhead { fill: ${SPLASH_ACCENT}; stroke: none; transform-box: view-box; transform-origin: 0 0;${bloom} }
-			#monaco-workbench-splash-logo .boot-strand-a { animation: monaco-workbench-splash-wave-a ${SPLASH_CYCLE} linear infinite, monaco-workbench-splash-draw 1.6s 0.2s cubic-bezier(0.65, 0, 0.35, 1) both; }
-			#monaco-workbench-splash-logo .boot-strand-b { animation: monaco-workbench-splash-wave-b ${SPLASH_CYCLE} linear infinite, monaco-workbench-splash-draw 1.6s 0.2s cubic-bezier(0.65, 0, 0.35, 1) both; }
-			#monaco-workbench-splash-logo .boot-arrowhead-a { animation: monaco-workbench-splash-head-a ${SPLASH_CYCLE} linear infinite, monaco-workbench-splash-launch 1s 1.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
-			#monaco-workbench-splash-logo .boot-arrowhead-b { animation: monaco-workbench-splash-head-b ${SPLASH_CYCLE} linear infinite, monaco-workbench-splash-launch 1s 1.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
-			@keyframes monaco-workbench-splash-draw {
-				from { stroke-dasharray: 100 100; stroke-dashoffset: 100; }
-				to   { stroke-dasharray: 100 100; stroke-dashoffset: 0; }
-			}
-			@keyframes monaco-workbench-splash-launch {
-				from { opacity: 0; translate: -10px 0; }
-				to   { opacity: 1; translate: 0 0; }
-			}
-			@keyframes monaco-workbench-splash-logo-in {
-				from { opacity: 0; transform: scale(0.985); }
-				to   { opacity: 1; transform: scale(1); }
-			}
-			${splashMotionKeyframes()}
+			@keyframes monaco-workbench-splash-logo-form { 0%, 40% { opacity: 0; } 46%, 58% { opacity: 1; } 64%, 100% { opacity: 0; } }
+			@keyframes monaco-workbench-splash-rise { from { opacity: 0; transform: translateY(12px); } }
 			@media (prefers-reduced-motion: reduce) {
-				#monaco-workbench-splash-logo, #monaco-workbench-splash-logo *, #monaco-workbench-splash-logo ::after { animation: none !important; }
-				#monaco-workbench-splash-logo .boot-signal { display: none; }
+				#monaco-workbench-splash-logo, #monaco-workbench-splash-logo * { animation: none !important; }
 			}
 		`;
 
-		// Orchestra: two strands weaving around a centre line the whole width before
-		// opening into a pair of arrows, the weave drifting left to right while the
-		// workbench boots, lifted by a soft glow filter and a pulsing ambient halo
-		// behind it. It opens with the strands drawing out of the origin, the
-		// arrowheads gliding out once the strands reach them and the wordmark tracking
-		// in from wide spacing, a slow sheen passing over it now and then; removed
-		// with the splash on first layout (see PartsSplash).
-		//
 		// Built through the DOM rather than innerHTML on purpose: workbench.html sets
 		// `require-trusted-types-for 'script'`, so assigning markup here throws and the
-		// window comes up with no splash at all.
-		const svgNS = 'http://www.w3.org/2000/svg';
-		const svgEl = (tag: string, attrs: { [name: string]: string }) => {
-			const node = document.createElementNS(svgNS, tag);
-			for (const name in attrs) {
-				node.setAttribute(name, attrs[name]);
-			}
-			return node;
-		};
-
+		// window comes up with no splash at all. Removed on first layout (see PartsSplash).
 		const splashLogo = document.createElement('div');
 		splashLogo.id = 'monaco-workbench-splash-logo';
 		splashLogo.setAttribute('role', 'status');
 		splashLogo.setAttribute('aria-label', 'Orchestra を起動しています');
 
-		const svg = svgEl('svg', { viewBox: '0 0 266 120', width: '320', height: '144', 'aria-hidden': 'true' });
-
-		const gradient = svgEl('linearGradient', {
-			id: 'boot-splash-fade', x1: '10', y1: '0', x2: '230', y2: '0', gradientUnits: 'userSpaceOnUse'
-		});
-		// Deep wine out of the origin, warming to the brand crimson at the arrows.
-		gradient.appendChild(svgEl('stop', { offset: '0', 'stop-color': '#5e0b16', 'stop-opacity': '0' }));
-		gradient.appendChild(svgEl('stop', { offset: '0.28', 'stop-color': '#8c1223', 'stop-opacity': '0.9' }));
-		gradient.appendChild(svgEl('stop', { offset: '0.65', 'stop-color': '#c01e31', 'stop-opacity': '1' }));
-		gradient.appendChild(svgEl('stop', { offset: '1', 'stop-color': SPLASH_ACCENT, 'stop-opacity': '1' }));
-
-		// The sheen fades in and out along the strand, so it never shows on the
-		// transparent tail or overruns the arrowheads.
-		const sheen = svgEl('linearGradient', {
-			id: 'boot-splash-sheen', x1: '10', y1: '0', x2: '230', y2: '0', gradientUnits: 'userSpaceOnUse'
-		});
-		sheen.appendChild(svgEl('stop', { offset: '0.2', 'stop-color': '#fff4f5', 'stop-opacity': '0' }));
-		sheen.appendChild(svgEl('stop', { offset: '0.45', 'stop-color': '#fff4f5', 'stop-opacity': '1' }));
-		sheen.appendChild(svgEl('stop', { offset: '0.8', 'stop-color': '#fff4f5', 'stop-opacity': '1' }));
-		sheen.appendChild(svgEl('stop', { offset: '1', 'stop-color': '#fff4f5', 'stop-opacity': '0' }));
-
-		const ambient = svgEl('radialGradient', {
-			id: 'boot-splash-ambient', cx: '0.5', cy: '0.5', r: '0.5'
-		});
-		// Kept faint and still: a halo you notice is a halo that looks cheap. The falloff
-		// is (1 - t²)³, which reaches zero with zero slope, so there is no rim where the
-		// halo ends - any kink in the ramp shows up as an oval edge on flat chrome.
-		for (let i = 0; i <= 12; i++) {
-			const t = i / 12;
-			ambient.appendChild(svgEl('stop', { offset: String(splashRound(t)), 'stop-color': '#c01e31', 'stop-opacity': String(Number((0.07 * Math.pow(1 - t * t, 3)).toFixed(4))) }));
-		}
-
-		const glow = svgEl('filter', { id: 'boot-splash-glow', x: '-60%', y: '-60%', width: '220%', height: '220%' });
-		// A soft aura at a third strength rather than a neon bloom.
-		glow.appendChild(svgEl('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: '3', result: 'blur' }));
-		glow.appendChild(svgEl('feColorMatrix', { in: 'blur', type: 'matrix', values: '1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0.35 0', result: 'aura' }));
-		const glowMerge = svgEl('feMerge', {});
-		glowMerge.appendChild(svgEl('feMergeNode', { in: 'aura' }));
-		glowMerge.appendChild(svgEl('feMergeNode', { in: 'SourceGraphic' }));
-		glow.appendChild(glowMerge);
-
-		const defs = svgEl('defs', {});
-		defs.appendChild(gradient);
-		defs.appendChild(sheen);
-
-		// Past the opening both arms of the fork face the viewer.
-		const opening = svgEl('linearGradient', {
-			id: 'boot-splash-depth-open', x1: String(SPLASH_X_OPEN - 12), y1: '0', x2: String(SPLASH_X_OPEN + 16), y2: '0', gradientUnits: 'userSpaceOnUse'
-		});
-		opening.appendChild(svgEl('stop', { offset: '0', 'stop-color': '#fff', 'stop-opacity': '0' }));
-		opening.appendChild(svgEl('stop', { offset: '1', 'stop-color': '#fff', 'stop-opacity': '1' }));
-		defs.appendChild(opening);
-
-		for (const [side, sign] of [['a', -1], ['b', 1]] as const) {
-			const depth = svgEl('linearGradient', {
-				id: `boot-splash-depth-${side}-fill`, x1: String(SPLASH_X0), y1: '0', x2: String(SPLASH_X0 + SPLASH_PERIOD), y2: '0', gradientUnits: 'userSpaceOnUse', spreadMethod: 'repeat'
-			});
-			for (const [offset, opacity] of splashDepthStops(sign)) {
-				depth.appendChild(svgEl('stop', { offset, 'stop-color': '#fff', 'stop-opacity': opacity }));
+		const mark = document.createElement('div');
+		mark.className = 'boot-mark';
+		mark.setAttribute('aria-hidden', 'true');
+		// With reduced motion only the finished logo is shown.
+		if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			for (let i = 0; i < SPLASH_PARTICLES.length / 2; i++) {
+				mark.appendChild(splashParticle(i));
 			}
-			defs.appendChild(depth);
-
-			const mask = svgEl('mask', { id: `boot-splash-depth-${side}`, maskUnits: 'userSpaceOnUse', x: '-20', y: '-20', width: '306', height: '160' });
-			mask.appendChild(svgEl('rect', { class: 'boot-depth-shift', x: '-20', y: '-20', width: String(306 + SPLASH_PERIOD), height: '160', fill: `url(#boot-splash-depth-${side}-fill)` }));
-			mask.appendChild(svgEl('rect', { x: '-20', y: '-20', width: '306', height: '160', fill: 'url(#boot-splash-depth-open)' }));
-			defs.appendChild(mask);
 		}
-		if (darkShell) {
-			defs.appendChild(ambient);
-			defs.appendChild(glow);
-			svg.appendChild(defs);
-			svg.appendChild(svgEl('ellipse', { class: 'boot-ambient', cx: '121', cy: '60', rx: '186', ry: '104' }));
-		} else {
-			svg.appendChild(defs);
-		}
+		const logo = document.createElement('img');
+		logo.src = SPLASH_LOGO_SRC;
+		logo.alt = '';
+		mark.appendChild(logo);
+		splashLogo.appendChild(mark);
 
-		// Both strands whole, thin and dim: what shows where a strand is behind the other.
-		svg.appendChild(svgEl('path', { class: 'boot-strand boot-strand-a boot-strand-back', pathLength: '100', d: splashStrandPath(0, -1) }));
-		svg.appendChild(svgEl('path', { class: 'boot-strand boot-strand-b boot-strand-back', pathLength: '100', d: splashStrandPath(0, 1) }));
-
-		// Then each strand at full weight with its sheen, masked to where it is in front.
-		for (const [side, sign] of [['a', -1], ['b', 1]] as const) {
-			const front = svgEl('g', { mask: `url(#boot-splash-depth-${side})` });
-			front.appendChild(svgEl('path', { class: `boot-strand boot-strand-${side}`, pathLength: '100', d: splashStrandPath(0, sign) }));
-			front.appendChild(svgEl('path', { class: `boot-strand boot-signal boot-signal-${side}`, pathLength: '100', d: splashStrandPath(0, sign) }));
-			svg.appendChild(front);
-		}
-
-		svg.appendChild(svgEl('polygon', {
-			class: 'boot-arrowhead boot-arrowhead-a', points: SPLASH_ARROW_POINTS, style: `transform: ${splashHeadTransform(0, -1)}`
-		}));
-		svg.appendChild(svgEl('polygon', {
-			class: 'boot-arrowhead boot-arrowhead-b', points: SPLASH_ARROW_POINTS, style: `transform: ${splashHeadTransform(0, 1)}`
-		}));
-
-		splashLogo.appendChild(svg);
 		const wordmark = document.createElement('div');
 		wordmark.className = 'boot-wordmark';
-		wordmark.textContent = 'ORCHESTRA';
 		wordmark.setAttribute('aria-hidden', 'true');
+		[...'Orchestra'].forEach((letter, i) => {
+			const span = document.createElement('span');
+			span.textContent = letter;
+			span.style.animationDelay = `${700 + i * 40}ms`;
+			wordmark.appendChild(span);
+		});
 		splashLogo.appendChild(wordmark);
-		const meter = document.createElement('div');
-		meter.className = 'boot-meter';
-		meter.setAttribute('aria-hidden', 'true');
-		splashLogo.appendChild(meter);
 		window.document.body.appendChild(splashLogo);
 
 		// set zoom level as soon as possible
