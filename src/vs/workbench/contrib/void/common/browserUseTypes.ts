@@ -16,7 +16,7 @@ import { createDecorator } from '../../../../platform/instantiation/common/insta
 export const BROWSER_USE_CHANNEL_NAME = 'void-channel-browserUse';
 
 export const browserUseActions = [
-	'navigate', 'snapshot', 'click', 'type', 'select', 'press', 'scroll', 'back', 'forward', 'wait', 'dialog', 'close',
+	'navigate', 'snapshot', 'click', 'type', 'select', 'press', 'scroll', 'back', 'forward', 'wait', 'dialog', 'record_start', 'record_stop', 'close',
 ] as const;
 export type BrowserUseActionName = typeof browserUseActions[number];
 
@@ -57,6 +57,8 @@ export type BrowserUseResult = {
 	snapshot: string;
 	/** 操作後のビューポートのスクリーンショット (JPEG の data URL)。チャットに表示する */
 	screenshot: string | null;
+	/** record_stop (録画中の close も) で保存した録画 (MP4) のパス。チャットに表示する */
+	video?: string;
 	/** 操作の結果の一言 (例: "Clicked [3] button \"Sign in\"") */
 	message: string;
 	/** 使ったブラウザ (例: "agent-browser (headless)") */

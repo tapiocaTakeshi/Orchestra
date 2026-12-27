@@ -154,6 +154,7 @@ export interface CloudSessionEvent {
 	 *               name が 'update_plan' なら plan: { step, status: 'pending' | 'in_progress' | 'completed' }[] と explanation? も付く
 	 *               (エージェント自身の計画。Codex の update_plan と同じ。最新のものがいまの計画)
 	 *               name が 'apply_patch' なら成功時に files: { kind: 'add' | 'update' | 'delete', path, fromPath, added, removed }[] も付く
+	 *               スクリーンショット・録画 (screenshot / record_video / share_media) には media: CloudMedia[] も付く
 	 *  - status:    { status, message? }
 	 *  - error:     { message }
 	 *  - done:      { summary, changedFiles }
@@ -174,6 +175,36 @@ export interface CloudSessionEvent {
 	data: any;
 	createdAt: string;
 }
+
+/** エージェントが出した画像・動画。中身は GET /:id/media/:mediaId?chunk= で取る */
+export type CloudMedia = {
+	id: string;
+	kind: 'image' | 'video';
+	name: string;
+	mime: string;
+	size: number;
+	width?: number;
+	height?: number;
+	durationMs?: number;
+	caption?: string;
+};
+
+/** 表示する形式。これ以外 (SVG・HTML など) は、サーバーが返しても表示しない */
+const CLOUD_MEDIA_MIMES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'video/mp4', 'video/webm'];
+
+/** tool イベントに付いた画像・動画 (無ければ空) */
+export const cloudMediaOf = (event: CloudSessionEvent): CloudMedia[] => {
+	if (event.type !== 'tool' || !Array.isArray(event.data?.media)) return [];
+	return (event.data.media as any[]).filter(m => m && typeof m.id === 'string' && CLOUD_MEDIA_MIMES.includes(m.mime)).map(m => ({
+		...m,
+		kind: m.mime.startsWith('video/') ? 'video' : 'image',
+		name: typeof m.name === 'string' && m.name ? m.name : m.id,
+		size: typeof m.size === 'number' ? m.size : 0,
+	}));
+};
+
+/** GET /:id/media/:mediaId の応答 (ファイルの一切れ) */
+export type CloudMediaChunk = { size: number; chunks: number; chunk: number; data: string };
 
 /**
  * model にこの値を指定して作成すると、サーバーは「Division Project」(マルチエージェント) として動かす:

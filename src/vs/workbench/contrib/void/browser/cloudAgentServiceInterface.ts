@@ -333,6 +333,9 @@ export interface ICloudAgentService {
 	/** 文書のエディタ上の URI (例: ワークフロー案の図を .division/workflow.json につなぐ) */
 	documentUri(id: string, path: string): import('../../../../base/common/uri.js').URI;
 
+	/** GET .../media/:mediaId: エージェントが出したスクリーンショット・録画の中身 (分割して取り、つなげて返す) */
+	getMedia(id: string, mediaId: string): Promise<{ bytes: Uint8Array } | { error: string }>;
+
 	// --- Pull requests (GitHub-repo sessions only) ---
 
 	/** GET .../pull-request: the existing PR, the form's suggestion and whether a PR can be created now. Also stored in pullRequestById */
