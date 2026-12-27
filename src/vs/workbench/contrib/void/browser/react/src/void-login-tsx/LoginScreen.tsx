@@ -129,7 +129,7 @@ export const LoginScreen = ({ onClose }: { onClose: () => void }) => {
 	return (
 		<div className={`@@void-scope ${isDark ? 'dark' : ''}`}>
 			<div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[100000] p-4">
-				<div className="bg-void-bg-1 border border-void-border-1 rounded-xl shadow-2xl max-w-md w-full relative overflow-hidden flex flex-col items-center p-8 gap-6 animate-in fade-in zoom-in duration-300">
+				<div className="bg-void-bg-1 border border-void-border-2 rounded-2xl shadow-2xl max-w-md w-full relative overflow-hidden flex flex-col items-center p-8 gap-6 animate-in fade-in zoom-in duration-300">
 
 					<button
 						onClick={onClose}
@@ -173,7 +173,7 @@ export const LoginScreen = ({ onClose }: { onClose: () => void }) => {
 							<button
 								type="button"
 								onClick={startDeviceLogin}
-								className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-md border border-void-border-2 text-xs text-void-fg-2 hover:bg-void-bg-3 transition-colors"
+								className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full border border-void-border-2 text-xs text-void-fg-2 hover:bg-void-bg-3 transition-colors"
 							>
 								<MonitorSmartphone size={14} />
 								別の端末のブラウザでログイン（コードを使う）
@@ -210,7 +210,7 @@ export const LoginScreen = ({ onClose }: { onClose: () => void }) => {
 									<button
 										type="button"
 										onClick={openDevicePage}
-										className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-md border border-void-border-2 text-xs text-void-fg-2 hover:bg-void-bg-3 transition-colors"
+										className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full border border-void-border-2 text-xs text-void-fg-2 hover:bg-void-bg-3 transition-colors"
 									>
 										<ExternalLink size={12} />
 										このPCのブラウザで開く
@@ -218,7 +218,7 @@ export const LoginScreen = ({ onClose }: { onClose: () => void }) => {
 									<button
 										type="button"
 										onClick={cancelWaiting}
-										className="flex-1 px-3 py-2 rounded-md border border-void-border-2 text-xs text-void-fg-3 hover:bg-void-bg-3 transition-colors"
+										className="flex-1 px-3 py-2 rounded-full border border-void-border-2 text-xs text-void-fg-3 hover:bg-void-bg-3 transition-colors"
 									>
 										キャンセル
 									</button>
@@ -238,7 +238,7 @@ export const LoginScreen = ({ onClose }: { onClose: () => void }) => {
 									<button
 										type="button"
 										onClick={openBrowserLogin}
-										className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-md border border-void-border-2 text-xs text-void-fg-2 hover:bg-void-bg-3 transition-colors"
+										className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full border border-void-border-2 text-xs text-void-fg-2 hover:bg-void-bg-3 transition-colors"
 									>
 										<ExternalLink size={12} />
 										ブラウザをもう一度開く
@@ -246,7 +246,7 @@ export const LoginScreen = ({ onClose }: { onClose: () => void }) => {
 									<button
 										type="button"
 										onClick={cancelWaiting}
-										className="flex-1 px-3 py-2 rounded-md border border-void-border-2 text-xs text-void-fg-3 hover:bg-void-bg-3 transition-colors"
+										className="flex-1 px-3 py-2 rounded-full border border-void-border-2 text-xs text-void-fg-3 hover:bg-void-bg-3 transition-colors"
 									>
 										キャンセル
 									</button>
@@ -262,7 +262,7 @@ export const LoginScreen = ({ onClose }: { onClose: () => void }) => {
 						)}
 
 						{error && (
-							<div className="text-[11px] text-red-400 bg-red-500/10 border border-red-500/30 rounded-md px-2 py-1.5">
+							<div className="text-[11px] text-[var(--vscode-errorForeground)] bg-[color-mix(in_srgb,var(--vscode-errorForeground)_10%,transparent)] border border-[color-mix(in_srgb,var(--vscode-errorForeground)_30%,transparent)] rounded-md px-2 py-1.5">
 								{error}
 							</div>
 						)}

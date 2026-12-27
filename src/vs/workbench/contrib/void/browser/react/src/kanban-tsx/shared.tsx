@@ -22,10 +22,10 @@ import { UILanguage } from '../../../../common/voidSettingsTypes.js';
 // ---------------------------------------------------------------------------
 
 export const priorityColor: Record<KanbanPriority, string> = {
-	urgent: '#ef4444',
-	high: '#f59e0b',
-	normal: '#3b82f6',
-	low: '#8b95a5',
+	urgent: 'var(--vscode-errorForeground)',
+	high: 'var(--void-warning)',
+	normal: 'var(--void-fg-3)',
+	low: 'var(--void-fg-4)',
 };
 
 export const priorityLabel = (priority: KanbanPriority, lang: UILanguage): string => {
@@ -50,12 +50,12 @@ export const columnRoleLabel = (role: KanbanColumnRole, lang: UILanguage): strin
 };
 
 export const runStatusColor: Record<KanbanRunStatus, string> = {
-	'done': '#10b981',
-	'error': '#ef4444',
-	'timeout': '#f59e0b',
-	'canceled': '#8b95a5',
-	'dry-run': '#60a5fa',
-	'running': '#f59e0b',
+	'done': 'var(--vscode-charts-green)',
+	'error': 'var(--vscode-errorForeground)',
+	'timeout': 'var(--void-warning)',
+	'canceled': 'var(--void-fg-3)',
+	'dry-run': 'var(--vscode-progressBar-background)',
+	'running': 'var(--vscode-progressBar-background)',
 };
 
 export const runStatusLabel = (status: KanbanRunStatus, lang: UILanguage): string => {
@@ -75,7 +75,7 @@ export const runStatusLabel = (status: KanbanRunStatus, lang: UILanguage): strin
  * ユーザーに色を選ばせなくても、同じラベルは常に同じ色で出る。
  */
 export const labelColor = (label: string): string => {
-	const palette = ['#3b82f6', '#8b5cf6', '#ec4899', '#10b981', '#f59e0b', '#06b6d4', '#f43f5e', '#84cc16'];
+	const palette = ['#599ce7', '#a78bda', '#d98bb5', '#72b98a', '#e0af68', '#5fb3c4', '#e58a7b', '#a3b86c'];
 	let hash = 0;
 	for (let i = 0; i < label.length; i++) hash = (hash * 31 + label.charCodeAt(i)) | 0;
 	return palette[Math.abs(hash) % palette.length];
@@ -111,9 +111,9 @@ export const IconButton = ({ title, onClick, children, active, danger, disabled 
 			style={{
 				display: 'flex', alignItems: 'center', justifyContent: 'center',
 				width: '24px', height: '24px', flexShrink: 0,
-				border: 'none', borderRadius: '4px', cursor: disabled ? 'default' : 'pointer',
+				border: 'none', borderRadius: '8px', cursor: disabled ? 'default' : 'pointer',
 				background: hover && !disabled ? 'var(--void-bg-2-hover)' : 'transparent',
-				color: disabled ? 'var(--void-fg-4)' : danger ? '#ef4444' : active ? 'var(--void-fg-1)' : 'var(--void-fg-3)',
+				color: disabled ? 'var(--void-fg-4)' : danger ? 'var(--vscode-errorForeground)' : active ? 'var(--void-fg-1)' : 'var(--void-fg-3)',
 				opacity: disabled ? 0.5 : 1,
 			}}
 		>
@@ -125,10 +125,11 @@ export const IconButton = ({ title, onClick, children, active, danger, disabled 
 export const Chip = ({ text, color, onRemove }: { text: string; color: string; onRemove?: () => void }) => (
 	<span style={{
 		display: 'inline-flex', alignItems: 'center', gap: '4px',
-		fontSize: '10px', fontWeight: 600, lineHeight: 1.4,
+		fontSize: '10px', fontWeight: 500, lineHeight: 1.4,
 		padding: '2px 7px', borderRadius: '10px',
-		background: `${color}22`, color,
-		border: `1px solid ${color}44`,
+		background: `color-mix(in srgb, ${color} 14%, transparent)`,
+		// 文字色と混ぜて、ダークでもライトでも読めるようにする
+		color: `color-mix(in srgb, ${color} 60%, var(--void-fg-1))`,
 		maxWidth: '100%',
 	}}>
 		<span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{text}</span>
@@ -136,7 +137,7 @@ export const Chip = ({ text, color, onRemove }: { text: string; color: string; o
 			<button
 				type='button'
 				onClick={e => { e.stopPropagation(); onRemove(); }}
-				style={{ border: 'none', background: 'transparent', color, cursor: 'pointer', padding: 0, lineHeight: 1, fontSize: '11px' }}
+				style={{ border: 'none', background: 'transparent', color: 'inherit', cursor: 'pointer', padding: 0, lineHeight: 1, fontSize: '11px' }}
 			>
 				×
 			</button>
@@ -149,8 +150,8 @@ export const inputStyle: React.CSSProperties = {
 	boxSizing: 'border-box',
 	background: 'var(--void-bg-1)',
 	border: '1px solid var(--void-border-3)',
-	borderRadius: '4px',
-	padding: '5px 8px',
+	borderRadius: '8px',
+	padding: '5px 10px',
 	fontSize: '12px',
 	color: 'var(--void-fg-1)',
 	fontFamily: 'inherit',
@@ -159,8 +160,8 @@ export const inputStyle: React.CSSProperties = {
 
 export const buttonStyle = (variant: 'primary' | 'secondary' | 'ghost'): React.CSSProperties => ({
 	display: 'inline-flex', alignItems: 'center', gap: '5px',
-	padding: '4px 10px', borderRadius: '4px', cursor: 'pointer',
-	fontSize: '11px', fontWeight: 600, fontFamily: 'inherit',
+	padding: '4px 12px', borderRadius: '999px', cursor: 'pointer',
+	fontSize: '11px', fontWeight: 500, fontFamily: 'inherit',
 	whiteSpace: 'nowrap',
 	...(variant === 'primary'
 		? { background: 'var(--vscode-button-background)', color: 'var(--vscode-button-foreground)', border: '1px solid transparent' }

@@ -203,11 +203,11 @@ export type KanbanServiceState = {
 // ---------------------------------------------------------------------------
 
 export const defaultKanbanColumns = (): KanbanColumn[] => [
-	{ id: 'backlog', title: 'Backlog', role: 'none', wipLimit: 0, color: '#8b95a5' },
-	{ id: 'todo', title: 'To Do', role: 'todo', wipLimit: 0, color: '#3b82f6' },
-	{ id: 'in-progress', title: 'In Progress', role: 'in-progress', wipLimit: 0, color: '#f59e0b' },
-	{ id: 'blocked', title: 'Blocked', role: 'error', wipLimit: 0, color: '#ef4444' },
-	{ id: 'done', title: 'Done', role: 'done', wipLimit: 0, color: '#10b981' },
+	{ id: 'backlog', title: 'Backlog', role: 'none', wipLimit: 0, color: '#8f8f8f' },
+	{ id: 'todo', title: 'To Do', role: 'todo', wipLimit: 0, color: '#599ce7' },
+	{ id: 'in-progress', title: 'In Progress', role: 'in-progress', wipLimit: 0, color: '#e0af68' },
+	{ id: 'blocked', title: 'Blocked', role: 'error', wipLimit: 0, color: '#fc6b83' },
+	{ id: 'done', title: 'Done', role: 'done', wipLimit: 0, color: '#72b98a' },
 ];
 
 export const defaultKanbanBoard = (): KanbanBoard => ({

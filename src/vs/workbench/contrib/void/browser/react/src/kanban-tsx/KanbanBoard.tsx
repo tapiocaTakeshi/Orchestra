@@ -107,22 +107,14 @@ const TaskCard = ({ task, isSelected, isRunning, isCloudRunning, isQueued, onSel
 			style={{
 				position: 'relative',
 				display: 'flex', flexDirection: 'column', gap: '6px',
-				padding: '9px 10px 9px 12px',
-				borderRadius: '6px',
+				padding: '10px 12px',
+				borderRadius: '10px',
 				cursor: 'pointer',
-				background: 'var(--void-bg-1)',
+				background: hover ? 'color-mix(in srgb, var(--void-fg-1) 4%, var(--void-bg-1))' : 'var(--void-bg-1)',
 				border: `1px solid ${isSelected ? 'var(--void-border-1)' : 'var(--void-border-3)'}`,
-				boxShadow: hover ? '0 2px 8px rgba(0,0,0,0.22)' : 'none',
 				opacity: task.agentEnabled ? 1 : 0.72,
 			}}
 		>
-			{/* 優先度は左端の帯で示す。カード本文を圧迫しない */}
-			<div style={{
-				position: 'absolute', left: 0, top: 0, bottom: 0, width: '3px',
-				borderTopLeftRadius: '6px', borderBottomLeftRadius: '6px',
-				background: priorityColor[task.priority],
-			}} />
-
 			<div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px' }}>
 				<span style={{
 					flex: 1, minWidth: 0,
@@ -135,7 +127,7 @@ const TaskCard = ({ task, isSelected, isRunning, isCloudRunning, isQueued, onSel
 				{(hover || isRunning || isCloudRunning) && (
 					<div onClick={e => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
 						{isCloudRunning && (
-							<span title={t('kanban.card.cloudRunning')} style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', color: '#f59e0b' }}>
+							<span title={t('kanban.card.cloudRunning')} style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', color: 'var(--void-warning)' }}>
 								<Cloud size={12} />
 								<AiLoading size={13} />
 							</span>
@@ -169,7 +161,7 @@ const TaskCard = ({ task, isSelected, isRunning, isCloudRunning, isQueued, onSel
 				</span>
 
 				{task.dueDate && (
-					<span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', color: overdue ? '#ef4444' : undefined }}>
+					<span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', color: overdue ? 'var(--vscode-errorForeground)' : undefined }}>
 						<Clock size={10} />
 						{task.dueDate}
 					</span>
@@ -178,7 +170,7 @@ const TaskCard = ({ task, isSelected, isRunning, isCloudRunning, isQueued, onSel
 				{progress.total > 0 && (
 					<span style={{
 						display: 'inline-flex', alignItems: 'center', gap: '3px',
-						color: progress.done === progress.total ? '#10b981' : undefined,
+						color: progress.done === progress.total ? 'var(--vscode-charts-green)' : undefined,
 					}}>
 						<CheckSquare size={10} />
 						{progress.done}/{progress.total}
@@ -201,7 +193,7 @@ const TaskCard = ({ task, isSelected, isRunning, isCloudRunning, isQueued, onSel
 				)}
 
 				{isQueued && !isRunning && (
-					<span style={{ color: '#60a5fa', fontWeight: 600 }}>•••</span>
+					<span style={{ color: 'var(--vscode-progressBar-background)', fontWeight: 600 }}>•••</span>
 				)}
 
 				{run && (
@@ -259,7 +251,7 @@ const ColumnSettingsPopover = ({ column, columnCount, onClose }: {
 			<FieldRow label={t('kanban.column.color')}>
 				<input
 					type='color'
-					value={column.color || '#8b95a5'}
+					value={column.color || '#8f8f8f'}
 					onChange={e => kanbanService.updateColumn(column.id, { color: e.target.value })}
 					style={{ ...inputStyle, padding: '2px', height: '26px' }}
 				/>
@@ -281,7 +273,7 @@ const ColumnSettingsPopover = ({ column, columnCount, onClose }: {
 						kanbanService.deleteColumn(column.id);
 						onClose();
 					}}
-					style={{ ...buttonStyle('secondary'), color: '#ef4444', justifyContent: 'center' }}
+					style={{ ...buttonStyle('secondary'), color: 'var(--vscode-errorForeground)', justifyContent: 'center' }}
 				>
 					<Trash2 size={11} />
 					{t('kanban.column.delete')}
@@ -332,7 +324,7 @@ const Column = ({ column, tasks, index, columnCount, isFiltered, selectedTaskId,
 
 	const dropIndicator = (i: number) =>
 		drag?.kind === 'task' && dropTarget?.columnId === column.id && dropTarget.index === i
-			? <div key={`drop-${i}`} style={{ height: '2px', borderRadius: '1px', background: 'var(--void-link-color, #3b82f6)' }} />
+			? <div key={`drop-${i}`} style={{ height: '2px', borderRadius: '1px', background: 'var(--void-link-color, #599ce7)' }} />
 			: null;
 
 	return (
@@ -341,7 +333,7 @@ const Column = ({ column, tasks, index, columnCount, isFiltered, selectedTaskId,
 				display: 'flex', flexDirection: 'column',
 				width: `${COLUMN_WIDTH}px`, flexShrink: 0,
 				maxHeight: '100%',
-				borderRadius: '8px',
+				borderRadius: '12px',
 				background: 'var(--void-bg-2)',
 				border: `1px solid ${drag?.kind === 'task' && dropTarget?.columnId === column.id ? 'var(--void-border-1)' : 'var(--void-border-3)'}`,
 			}}
@@ -392,7 +384,7 @@ const Column = ({ column, tasks, index, columnCount, isFiltered, selectedTaskId,
 					fontSize: '10px', fontWeight: 600,
 					padding: '1px 6px', borderRadius: '8px',
 					background: 'var(--void-bg-1)',
-					color: overWipLimit ? '#ef4444' : 'var(--void-fg-4)',
+					color: overWipLimit ? 'var(--vscode-errorForeground)' : 'var(--void-fg-4)',
 				}}
 					title={overWipLimit ? t('kanban.board.wipExceeded') : undefined}
 				>
@@ -637,7 +629,7 @@ const KanbanBoardInner = () => {
 				</label>
 
 				{state.isRunning ? (
-					<button type='button' onClick={() => { void kanbanService.cancelCurrent(); }} style={{ ...buttonStyle('secondary'), color: '#ef4444' }}>
+					<button type='button' onClick={() => { void kanbanService.cancelCurrent(); }} style={{ ...buttonStyle('secondary'), color: 'var(--vscode-errorForeground)' }}>
 						<X size={12} />
 						{t('kanban.board.cancelRun')}
 					</button>
@@ -671,7 +663,7 @@ const KanbanBoardInner = () => {
 			{(state.isRunning || cloudRunTaskIds.length > 0 || state.lastError || kanbanSettings.dryRun || state.source.kind === 'storage') && (
 				<div style={{ display: 'flex', flexDirection: 'column' }}>
 					{state.isRunning && (
-						<Banner color='#f59e0b' icon={<AiLoading size={13} />}>
+						<Banner color='var(--void-warning)' icon={<AiLoading size={13} />}>
 							{t('kanban.board.running').replace('{title}', runningTask?.title ?? '')}
 							{state.awaitingApproval && (
 								<>
@@ -679,7 +671,7 @@ const KanbanBoardInner = () => {
 									<button
 										type='button'
 										onClick={() => { void commandService.executeCommand('void.sidebar.open'); }}
-										style={{ ...buttonStyle('ghost'), padding: 0, color: '#f59e0b', textDecoration: 'underline' }}
+										style={{ ...buttonStyle('ghost'), padding: 0, color: 'var(--void-warning)', textDecoration: 'underline' }}
 									>
 										{t('kanban.board.awaitingApproval')}
 									</button>
@@ -688,26 +680,26 @@ const KanbanBoardInner = () => {
 						</Banner>
 					)}
 					{cloudRunTaskIds.length > 0 && (
-						<Banner color='#f59e0b' icon={<Cloud size={12} />}>
+						<Banner color='var(--void-warning)' icon={<Cloud size={12} />}>
 							{t('kanban.board.cloudRunning').replace('{count}', String(cloudRunTaskIds.length))}
 							{' — '}
 							<button
 								type='button'
 								onClick={() => { void commandService.executeCommand(ORCHESTRA_UI_SET_CLOUD_MODE_ACTION_ID); }}
-								style={{ ...buttonStyle('ghost'), padding: 0, color: '#f59e0b', textDecoration: 'underline' }}
+								style={{ ...buttonStyle('ghost'), padding: 0, color: 'var(--void-warning)', textDecoration: 'underline' }}
 							>
 								{t('kanban.board.openCloud')}
 							</button>
 						</Banner>
 					)}
 					{kanbanSettings.dryRun && (
-						<Banner color='#60a5fa' icon={<AlertTriangle size={12} />}>{t('kanban.board.dryRunOn')}</Banner>
+						<Banner color='var(--vscode-progressBar-background)' icon={<AlertTriangle size={12} />}>{t('kanban.board.dryRunOn')}</Banner>
 					)}
 					{state.source.kind === 'storage' && (
 						<Banner color='var(--void-fg-4)' icon={<AlertTriangle size={12} />}>{t('kanban.board.storedInApp')}</Banner>
 					)}
 					{state.lastError && (
-						<Banner color='#ef4444' icon={<AlertTriangle size={12} />}>{state.lastError}</Banner>
+						<Banner color='var(--vscode-errorForeground)' icon={<AlertTriangle size={12} />}>{state.lastError}</Banner>
 					)}
 				</div>
 			)}

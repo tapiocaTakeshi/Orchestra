@@ -35,11 +35,12 @@ const formatDate = (iso: string) => {
 const nameOf = (slug: string, fallback: string) => { const l = roleLabel(slug); return l !== slug ? l : fallback || slug; };
 const errorOf = (e: unknown) => e instanceof Error ? e.message : String(e);
 
+// 定数に入れたクラス名は、ビルドの接頭辞付け (className= の中だけが対象) を通らないので、void- を自分で付ける
 const chip = (on: boolean) =>
-	`px-2.5 py-1 rounded-full border text-xs ${on ? 'border-[var(--vscode-button-background)] text-void-fg-1 bg-[color-mix(in_srgb,var(--vscode-button-background)_15%,transparent)]' : 'border-void-border-2 text-void-fg-3 hover:text-void-fg-1'}`;
-const iconButton = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-void-fg-3 hover:text-void-fg-1 hover:bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)] disabled:opacity-40 disabled:cursor-not-allowed';
-const primary = 'rounded px-2.5 py-1 text-xs bg-[var(--vscode-button-background)] text-[var(--vscode-button-foreground)] hover:bg-[var(--vscode-button-hoverBackground)] disabled:opacity-40 disabled:cursor-not-allowed';
-const input = 'bg-void-bg-1 border border-void-border-2 rounded px-2 py-1 text-sm';
+	`void-px-2.5 void-py-1 void-rounded-full void-border void-text-xs ${on ? 'void-border-[var(--vscode-button-background)] void-text-void-fg-1 void-bg-[color-mix(in_srgb,var(--vscode-button-background)_15%,transparent)]' : 'void-border-void-border-2 void-text-void-fg-3 hover:void-text-void-fg-1'}`;
+const iconButton = 'void-inline-flex void-items-center void-gap-1 void-px-1.5 void-py-0.5 void-rounded-full void-text-void-fg-3 hover:void-text-void-fg-1 hover:void-bg-[color-mix(in_srgb,var(--void-fg-1)_6%,transparent)] disabled:void-opacity-40 disabled:void-cursor-not-allowed';
+const primary = 'void-rounded-full void-px-3 void-py-1 void-text-xs void-bg-[var(--vscode-button-background)] void-text-[var(--vscode-button-foreground)] hover:void-bg-[var(--vscode-button-hoverBackground)] disabled:void-opacity-40 disabled:void-cursor-not-allowed';
+const input = 'void-bg-void-bg-1 void-border void-border-void-border-2 void-rounded-lg void-px-2 void-py-1 void-text-sm';
 
 export const SocialSettings = () => {
 	const accessor = useAccessor();
@@ -173,7 +174,7 @@ export const SocialSettings = () => {
 			<span>{notice}</span>
 			<button type='button' className={iconButton} onClick={() => setNotice('')}>閉じる</button>
 		</div>}
-		{error && <p role='alert' className='text-red-400'>{error}</p>}
+		{error && <p role='alert' className='text-[var(--vscode-errorForeground)]'>{error}</p>}
 
 		{/* 投稿の一覧 */}
 		{!loading && posts.length === 0 && !error && <div className='rounded-lg border-2 border-dashed border-void-border-2 p-8 text-center text-void-fg-3'>
@@ -251,7 +252,7 @@ const PublishForm = ({ projects, onPublish, onCancel }: {
 					<textarea className={`${input} resize-y`} rows={2} value={description} maxLength={DESCRIPTION_MAX} onChange={e => setDescription(e.target.value)} placeholder='どんな仕事に向いた構成か、工夫した点など' />
 				</label>
 			</>}
-		{error && <p role='alert' className='text-red-400 text-xs'>{error}</p>}
+		{error && <p role='alert' className='text-[var(--vscode-errorForeground)] text-xs'>{error}</p>}
 		<div className='flex gap-2'>
 			<button type='submit' className={primary} disabled={busy || !projectId || !title.trim()}>{busy ? '投稿中…' : '投稿する'}</button>
 			<button type='button' className={iconButton} onClick={onCancel}>やめる</button>
@@ -318,7 +319,7 @@ const PostCard = ({ post, signedIn, api, onAuthor, onPatch, onDeleted, onImporte
 
 		<div className='flex items-center gap-1 flex-wrap'>
 			<button type='button' aria-pressed={post.liked} title={post.liked ? 'いいねを取り消す' : 'いいね'} disabled={!signedIn} className={iconButton} onClick={() => { void toggleLike(); }}>
-				<Heart size={13} fill={post.liked ? 'currentColor' : 'none'} className={post.liked ? 'text-red-400' : ''} />{post.likeCount}
+				<Heart size={13} fill={post.liked ? 'currentColor' : 'none'} className={post.liked ? 'text-[var(--vscode-errorForeground)]' : ''} />{post.likeCount}
 			</button>
 			<button type='button' aria-expanded={threadOpen} title='コメント' className={iconButton} onClick={() => setThreadOpen(v => !v)}>
 				<MessageSquare size={13} />{post.commentCount}
@@ -383,6 +384,6 @@ const CommentThread = ({ post, signedIn, api, onCount }: {
 				placeholder='コメントを書く (Ctrl+Enter で送信)' className={`${input} flex-1 resize-y text-xs`} />
 			<button type='button' className={primary} disabled={busy || !draft.trim()} onClick={() => { void send(); }}>{busy ? '送信中…' : '送信'}</button>
 		</div>}
-		{error && <p role='alert' className='text-red-400 text-xs'>{error}</p>}
+		{error && <p role='alert' className='text-[var(--vscode-errorForeground)] text-xs'>{error}</p>}
 	</div>;
 };
