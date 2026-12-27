@@ -11,7 +11,7 @@ import React, { ButtonHTMLAttributes, FormEvent, FormHTMLAttributes, Fragment, K
 
 import { useAccessor, useChatThreadsState, useChatThreadsStreamState, useSettingsState, useActiveURI, useCommandBarState, useFullChatThreadsStreamState, useDivisionProjects, useDivisionProjectConfig, useIsDark, useOrchestraUpdateState, useAgentWorkspaceState } from '../util/services.js';
 import { TranslationKey, useTranslation } from '../util/i18n.js';
-import { AiLoading } from '../util/AiLoading.js';
+import { AiLoading, BusyIcon } from '../util/AiLoading.js';
 import { autoUpdate, flip, FloatingPortal, offset, shift, size, useFloating } from '@floating-ui/react';
 import { DivisionProjectConfig } from '../../../divisionProjectService.js';
 import { ScrollType } from '../../../../../../../editor/common/editorCommon.js';
@@ -30,7 +30,7 @@ import { AgentRole, ChatMode, displayInfoOfProviderName, contextTags, contextTag
 import { ICommandService } from '../../../../../../../platform/commands/common/commands.js';
 import { WarningBox } from '../void-settings-tsx/WarningBox.js';
 import { getModelCapabilities, getIsReasoningEnabledState } from '../../../../common/modelCapabilities.js';
-import { AlertTriangle, ArrowUp, File, Ban, Check, ChevronDown, ChevronRight, Dot, FileIcon, Pencil, Undo, Undo2, X, Flag, Copy as CopyIcon, Info, CirclePlus, Ellipsis, CircleEllipsis, Folder, ALargeSmall, TypeOutline, Text, Image as ImageIcon, Paperclip, Palette, Blocks, SendHorizontal, Code, Package, RotateCcw, Loader2, ListPlus, Sun, Moon, Flame, ClipboardCheck, CornerUpLeft, CheckCircle2, Circle, CircleDot, Download as DownloadIcon, ExternalLink as ExternalLinkIcon, Coins, Repeat, LogIn, Square } from 'lucide-react';
+import { AlertTriangle, ArrowUp, File, Ban, Check, ChevronDown, ChevronRight, Dot, FileIcon, Pencil, Undo, Undo2, X, Flag, Copy as CopyIcon, Info, CirclePlus, Ellipsis, CircleEllipsis, Folder, ALargeSmall, TypeOutline, Text, Image as ImageIcon, Paperclip, Palette, Blocks, SendHorizontal, Code, Package, RotateCcw, ListPlus, Sun, Moon, Flame, ClipboardCheck, CornerUpLeft, CheckCircle2, Circle, CircleDot, Download as DownloadIcon, ExternalLink as ExternalLinkIcon, Coins, Repeat, LogIn, Square } from 'lucide-react';
 import { ChatMessage, CheckpointEntry, StagingSelectionItem, ToolMessage } from '../../../../common/chatThreadServiceTypes.js';
 import { WorkflowReview } from '../workflow-tsx/WorkflowReview.js';
 import { approvalTypeOfBuiltinToolName, ApplyPatchFileResult, BuiltinToolCallParams, BuiltinToolName, ToolName, LintErrorItem, ToolApprovalType, toolApprovalTypes } from '../../../../common/toolsServiceTypes.js';
@@ -2221,7 +2221,7 @@ const RevertConfirmDialog = ({
 						>
 							{isReverting ? (
 								<>
-									<Loader2 size={12} className="animate-spin" />
+									<BusyIcon size={12} />
 									リバート中…
 								</>
 							) : (
@@ -5462,7 +5462,7 @@ export const OrchestraUpdateBanner: React.FC = () => {
 		<div className='shrink-0 px-3 py-2 border-b border-amber-500/30 bg-amber-500/10'>
 			<div className='flex items-center gap-2'>
 				{isDownloading || isInstalling ? (
-					<Loader2 className='w-3.5 h-3.5 text-amber-400 flex-shrink-0 animate-spin' />
+					<BusyIcon size={14} className='text-amber-400' />
 				) : (
 					<DownloadIcon className='w-3.5 h-3.5 text-amber-400 flex-shrink-0' />
 				)}

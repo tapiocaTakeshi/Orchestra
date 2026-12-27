@@ -8,7 +8,8 @@
 // "並べる" shows every branch side by side instead, each with its own scroll.
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Check, Columns3, Loader2, Rows3, Split, Square, X, Clock } from 'lucide-react';
+import { Check, Columns3, Rows3, Split, Square, X, Clock } from 'lucide-react';
+import { BusyIcon } from '../util/AiLoading.js';
 
 import { formatLaneElapsed, isParallelLaneActive, laneElapsedMs, laneLastLine, ParallelLane, ParallelLaneStatus, ParallelLog, parallelLogCounts } from '../../../../common/parallelLog.js';
 
@@ -33,7 +34,7 @@ const ACCENT = '#12b76a'; // the workflow canvas's parallel-node colour
 const StatusIcon = ({ status, size = 12 }: { status: ParallelLaneStatus, size?: number }) => {
 	const color = STATUS_COLOR[status];
 	switch (status) {
-		case 'running': return <Loader2 size={size} className='animate-spin' style={{ color, flexShrink: 0 }} />;
+		case 'running': return <BusyIcon size={size} color={color} />;
 		case 'done': return <Check size={size} style={{ color, flexShrink: 0 }} />;
 		case 'error': return <X size={size} style={{ color, flexShrink: 0 }} />;
 		case 'stopped': return <Square size={size - 2} style={{ color, flexShrink: 0 }} />;

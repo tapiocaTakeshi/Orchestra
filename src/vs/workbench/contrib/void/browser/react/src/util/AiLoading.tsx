@@ -30,7 +30,17 @@ if (typeof document !== 'undefined' && !document.getElementById(STYLE_ID)) {
 	background-size: calc(var(--orchestra-ai-size) * ${FRAMES}) var(--orchestra-ai-size);
 	animation: orchestraAiLoading ${FRAMES * FRAME_MS}ms steps(${FRAMES}) infinite;
 }
-@media (prefers-reduced-motion: reduce) { [data-orchestra-ai-loading] { animation: none; } }
+@keyframes orchestraBusy { to { mask-position: calc(var(--orchestra-ai-size) * -${FRAMES}) 0; } }
+[data-orchestra-busy] {
+	display: inline-block;
+	flex-shrink: 0;
+	width: var(--orchestra-ai-size);
+	height: var(--orchestra-ai-size);
+	background-color: currentColor;
+	mask: url("${spriteUrl}") 0 0 / calc(var(--orchestra-ai-size) * ${FRAMES}) var(--orchestra-ai-size) no-repeat;
+	animation: orchestraBusy ${FRAMES * FRAME_MS}ms steps(${FRAMES}) infinite;
+}
+@media (prefers-reduced-motion: reduce) { [data-orchestra-ai-loading], [data-orchestra-busy] { animation: none; } }
 `;
 	document.head.appendChild(style);
 }
@@ -46,3 +56,19 @@ export const AiLoading = ({ size = 14, className = '', label }: { size?: number,
 		style={{ ['--orchestra-ai-size' as string]: `${size}px`, backgroundImage: `url("${spriteUrl}")`, verticalAlign: 'middle' } as React.CSSProperties}
 	/>
 );
+
+/**
+ * ボタンの中などに置く、文字と同じ色のローディング。動きは AiLoading と同じ。
+ * 小さくても粒が見えるように size より一回り大きく描き、はみ出した分は負の余白で打ち消す (並びは size のアイコンと同じになる)。
+ */
+export const BusyIcon = ({ size = 12, className, color, style }: { size?: number, className?: string, color?: string, style?: React.CSSProperties }) => {
+	const bleed = Math.round(size * 0.15);
+	return (
+		<span
+			data-orchestra-busy=''
+			className={className}
+			aria-hidden
+			style={{ ['--orchestra-ai-size' as string]: `${size + bleed * 2}px`, margin: -bleed, color, ...style } as React.CSSProperties}
+		/>
+	);
+};

@@ -6,7 +6,8 @@
 import React, { useEffect, useState } from 'react';
 import { useAccessor, useIsDark, useSettingsState } from '../util/services.js';
 import { URI } from '../../../../../../../base/common/uri.js';
-import { X, CreditCard, Loader2, CheckCircle2 } from 'lucide-react';
+import { X, CreditCard, CheckCircle2 } from 'lucide-react';
+import { BusyIcon } from '../util/AiLoading.js';
 import {
 	createDivisionCheckoutSession,
 	createDivisionPortalSession,
@@ -104,7 +105,7 @@ export const BillingPanel = ({ onClose }: { onClose: () => void }) => {
 
 					{loading ? (
 						<div className="flex items-center justify-center gap-2 py-8 text-void-fg-3 text-sm">
-							<Loader2 size={16} className="animate-spin" />
+							<BusyIcon size={16} />
 							読み込み中…
 						</div>
 					) : (
@@ -160,7 +161,7 @@ export const BillingPanel = ({ onClose }: { onClose: () => void }) => {
 													className="mt-1 w-full flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-full bg-[var(--vscode-button-background)] hover:bg-[var(--vscode-button-hoverBackground)] disabled:opacity-60 text-[var(--vscode-button-foreground)] text-xs font-medium transition-all"
 												>
 													{pendingPlan === plan.id ? (
-														<Loader2 size={12} className="animate-spin" />
+														<BusyIcon size={12} />
 													) : (
 														'このプランにする'
 													)}
@@ -177,7 +178,7 @@ export const BillingPanel = ({ onClose }: { onClose: () => void }) => {
 								onClick={handleManagePayment}
 								className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-full border border-void-border-2 hover:bg-void-bg-3 disabled:opacity-60 text-void-fg-1 text-sm font-medium transition-all"
 							>
-								{portalLoading ? <Loader2 size={16} className="animate-spin" /> : <CreditCard size={16} />}
+								{portalLoading ? <BusyIcon size={16} /> : <CreditCard size={16} />}
 								支払い方法・請求履歴を管理（Stripe）
 							</button>
 

@@ -4,7 +4,8 @@
  *--------------------------------------------------------------------------------------*/
 
 import React, { useCallback, useState } from 'react'
-import { CheckCircle2, Download, ExternalLink, Loader2, RefreshCw, AlertTriangle, RotateCw } from 'lucide-react'
+import { CheckCircle2, Download, ExternalLink, RefreshCw, AlertTriangle, RotateCw } from 'lucide-react'
+import { BusyIcon } from '../util/AiLoading.js';
 import { useAccessor, useOrchestraUpdateState } from '../util/services.js'
 import { VoidButtonBgDarken } from '../util/inputs.js'
 import { ChatMarkdownRender } from '../markdown/ChatMarkdownRender.js'
@@ -103,7 +104,7 @@ export const OrchestraUpdatesPane: React.FC = () => {
 					<div className='flex items-start gap-3'>
 						<div className='mt-0.5'>
 							{checkingNow || isDownloading || isInstalling ? (
-								<Loader2 className='w-5 h-5 text-void-fg-3 animate-spin' />
+								<BusyIcon size={20} className='text-void-fg-3' />
 							) : state.kind === 'error' ? (
 								<AlertTriangle className='w-5 h-5 text-[var(--void-warning)]' />
 							) : isDownloaded || hasUpdate ? (
@@ -156,7 +157,7 @@ export const OrchestraUpdatesPane: React.FC = () => {
 							disabled={checkingNow || isDownloading || isInstalling}
 							className='px-4 py-1.5 flex items-center gap-2'
 						>
-							{checkingNow ? <Loader2 className='w-3.5 h-3.5 animate-spin' /> : <RefreshCw className='w-3.5 h-3.5' />}
+							{checkingNow ? <BusyIcon size={14} /> : <RefreshCw className='w-3.5 h-3.5' />}
 							{checkingNow ? '確認中…' : 'アップデートを確認'}
 						</VoidButtonBgDarken>
 
@@ -166,7 +167,7 @@ export const OrchestraUpdatesPane: React.FC = () => {
 								disabled={isInstalling}
 								className='px-4 py-1.5 flex items-center gap-2'
 							>
-								{isInstalling ? <Loader2 className='w-3.5 h-3.5 animate-spin' /> : <RotateCw className='w-3.5 h-3.5' />}
+								{isInstalling ? <BusyIcon size={14} /> : <RotateCw className='w-3.5 h-3.5' />}
 								{isInstalling ? 'インストール中…' : '再起動してインストール'}
 							</VoidButtonBgDarken>
 						) : hasUpdate && info?.hasAssetForCurrentPlatform ? (
@@ -175,7 +176,7 @@ export const OrchestraUpdatesPane: React.FC = () => {
 								disabled={isDownloading}
 								className='px-4 py-1.5 flex items-center gap-2'
 							>
-								{isDownloading ? <Loader2 className='w-3.5 h-3.5 animate-spin' /> : <Download className='w-3.5 h-3.5' />}
+								{isDownloading ? <BusyIcon size={14} /> : <Download className='w-3.5 h-3.5' />}
 								{isDownloading ? 'ダウンロード中…' : 'ダウンロードしてインストール'}
 							</VoidButtonBgDarken>
 						) : null}

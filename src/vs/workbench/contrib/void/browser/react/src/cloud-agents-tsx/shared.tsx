@@ -9,9 +9,9 @@
 // oca- で始まるクラス (:hover などが要るもの) の CSS は CloudAgentsPanel.tsx の PANEL_CSS にあり、パネルの中ならどこでも使える。
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronDown, Cloud, Laptop, Loader2, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, Cloud, Laptop, SlidersHorizontal } from 'lucide-react';
 
-import { AiLoading } from '../util/AiLoading.js';
+import { AiLoading, BusyIcon } from '../util/AiLoading.js';
 import { useAccessor, useAgentEnv } from '../util/services.js';
 import { type TranslationKey, useTranslation } from '../util/i18n.js';
 import { CLASS_PREFIX, scopedCss } from '../util/scopedCss.js';
@@ -89,7 +89,7 @@ export const buttonStyle = (variant: 'primary' | 'secondary' | 'ghost' | 'danger
 export const ellipsis: React.CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 
 export const Spinner = ({ size = 12, color }: { size?: number; color?: string }) => (
-	<Loader2 size={size} style={{ animation: 'orchestra-cloud-spin 1s linear infinite', color, flexShrink: 0 }} />
+	<BusyIcon size={size} color={color} />
 );
 
 /** 「3 分前」などを定期的に更新するための現在時刻 */

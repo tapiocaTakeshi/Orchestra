@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { CheckCircle2, AlertTriangle, XCircle, Loader2, Clock } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, XCircle, Clock } from 'lucide-react';
+import { BusyIcon } from '../util/AiLoading.js';
 import { semantic, textColors, labels } from './designTokens';
 
 export type StatusKind = 'running' | 'success' | 'error' | 'rejected' | 'pending';
@@ -13,7 +14,7 @@ interface StatusBadgeProps {
 }
 
 const META: Record<StatusKind, { color: string; label: string; Icon: React.ComponentType<{ size?: number; className?: string }>; ariaLabel: string }> = {
-	running: { color: semantic.accent, label: labels.running, Icon: Loader2, ariaLabel: '実行中' },
+	running: { color: semantic.accent, label: labels.running, Icon: BusyIcon, ariaLabel: '実行中' },
 	success: { color: semantic.success, label: labels.done, Icon: CheckCircle2, ariaLabel: '完了' },
 	error: { color: semantic.error, label: labels.error, Icon: AlertTriangle, ariaLabel: 'エラー' },
 	rejected: { color: textColors.subtle, label: labels.rejected, Icon: XCircle, ariaLabel: '却下' },
@@ -23,7 +24,6 @@ const META: Record<StatusKind, { color: string; label: string; Icon: React.Compo
 export const StatusBadge: React.FC<StatusBadgeProps> = ({ kind, iconOnly, text }) => {
 	const meta = META[kind];
 	const { Icon } = meta;
-	const isSpinning = kind === 'running';
 	return (
 		<span
 			role="status"
@@ -33,7 +33,6 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ kind, iconOnly, text }
 		>
 			<Icon
 				size={12}
-				className={isSpinning ? 'animate-spin' : undefined}
 				aria-hidden="true"
 			/>
 			{!iconOnly && <span>{text ?? meta.label}</span>}

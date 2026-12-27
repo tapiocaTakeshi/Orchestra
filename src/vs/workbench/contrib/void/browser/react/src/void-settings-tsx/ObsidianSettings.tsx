@@ -7,7 +7,8 @@
 // Vault の指定 → 読み取りの設定 → all-md の説明 → 取り込んだフォルダ一覧、の順に並べる。
 
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Check, Folder, Loader2, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Check, Folder, RefreshCw } from 'lucide-react';
+import { BusyIcon } from '../util/AiLoading.js';
 
 import { VoidButtonBgDarken, VoidSimpleInputBox, VoidSwitch } from '../util/inputs.js';
 import { useAccessor, useObsidianServiceState, useSettingsState } from '../util/services.js';
@@ -175,7 +176,7 @@ export const ObsidianSettings = () => {
 							onClick={async () => { await commitPath(); await obsidianService.syncVault(); }}
 						>
 							{isSyncing
-								? <Loader2 size={12} className='animate-spin mr-1' />
+								? <span className='inline-flex mr-1'><BusyIcon size={12} /></span>
 								: <RefreshCw size={12} className='mr-1' />}
 							{isSyncing ? t('obsidian.vault.syncing') : t('obsidian.vault.sync')}
 						</VoidButtonBgDarken>

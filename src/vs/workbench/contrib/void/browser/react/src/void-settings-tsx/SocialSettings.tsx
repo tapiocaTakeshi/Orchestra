@@ -12,7 +12,8 @@
 // 取り込んだプロジェクトは Supabase から取り込み直し、使うプロジェクトにする。
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Bookmark, Download, Heart, Loader2, MessageSquare, RefreshCw, Search, Share2, Trash2, UserCheck, UserPlus } from 'lucide-react';
+import { ArrowLeft, Bookmark, Download, Heart, MessageSquare, RefreshCw, Search, Share2, Trash2, UserCheck, UserPlus } from 'lucide-react';
+import { BusyIcon } from '../util/AiLoading.js';
 import { useAccessor, useDivisionProjects, useSettingsState } from '../util/services.js';
 import { roleLabel } from './AutoRouting.js';
 import { createSocialApi, type FeedFilter, type FeedSort, type SocialComment, type SocialPost, type SocialProfile } from './socialApi.js';
@@ -154,7 +155,7 @@ export const SocialSettings = () => {
 					<option value='popular'>人気</option>
 				</select>
 				<button type='button' title='再読み込み' className={iconButton} onClick={() => { void load(0); }}>
-					{loading ? <Loader2 size={14} className='animate-spin' /> : <RefreshCw size={14} />}
+					{loading ? <BusyIcon size={14} /> : <RefreshCw size={14} />}
 				</button>
 			</form>
 		</div>}
@@ -330,7 +331,7 @@ const PostCard = ({ post, signedIn, api, onAuthor, onPatch, onDeleted, onImporte
 			<span className='flex-1' />
 			<span className='text-xs text-void-fg-4'>取り込み {post.importCount}</span>
 			<button type='button' className={primary} disabled={!signedIn || busy !== null} onClick={() => { void importPost(); }}>
-				<span className='inline-flex items-center gap-1'>{busy === 'import' ? <Loader2 size={12} className='animate-spin' /> : <Download size={12} />}取り込む</span>
+				<span className='inline-flex items-center gap-1'>{busy === 'import' ? <BusyIcon size={12} /> : <Download size={12} />}取り込む</span>
 			</button>
 		</div>
 
