@@ -471,66 +471,6 @@
 }
 
 /* =============================================
-   Welcome / onboarding screen — animated backdrop
-
-   The opaque base fill stays on the element itself (bg-void-bg-3 in JSX),
-   so the screen is never see-through even if these layers fail to paint.
-   The moving parts live on pseudo-elements and animate `transform` only.
-   ============================================= */
-.void-onboarding-bg {
-	overflow: hidden;
-	isolation: isolate;
-}
-
-.void-onboarding-bg::before,
-.void-onboarding-bg::after {
-	content: '';
-	position: absolute;
-	inset: -15%;
-	z-index: 0;
-	pointer-events: none;
-	background-repeat: no-repeat;
-	will-change: transform;
-}
-
-.void-onboarding-bg::before {
-	background-image:
-		radial-gradient(circle at 26% 30%, color-mix(in srgb, #e31c23 13%, transparent) 0%, transparent 30%),
-		radial-gradient(circle at 76% 70%, color-mix(in srgb, #e31c23 9%, transparent) 0%, transparent 32%);
-	animation: void-onboarding-drift-a 26s ease-in-out infinite;
-}
-
-.void-onboarding-bg::after {
-	background-image:
-		radial-gradient(circle at 68% 22%, color-mix(in srgb, #ff6b4a 7%, transparent) 0%, transparent 28%),
-		radial-gradient(circle at 30% 80%, color-mix(in srgb, #e31c23 6%, transparent) 0%, transparent 34%);
-	animation: void-onboarding-drift-b 34s ease-in-out infinite;
-}
-
-/* Keep the onboarding content above the drifting layers. */
-.void-onboarding-bg > * {
-	position: relative;
-	z-index: 1;
-}
-
-@keyframes void-onboarding-drift-a {
-	0%, 100% { transform: translate3d(-3%, -2%, 0) scale(1); }
-	50%      { transform: translate3d(4%, 3%, 0) scale(1.12); }
-}
-
-@keyframes void-onboarding-drift-b {
-	0%, 100% { transform: translate3d(3%, 2%, 0) scale(1.08); }
-	50%      { transform: translate3d(-4%, -3%, 0) scale(1); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.void-onboarding-bg::before,
-	.void-onboarding-bg::after {
-		animation: none;
-	}
-}
-
-/* =============================================
    Division: ロール別モデルの設定
    ============================================= */
 .void-dms {
@@ -569,10 +509,10 @@
 	align-items: center;
 	justify-content: center;
 	gap: 8px;
-	min-height: 44px;
-	padding: 8px 16px;
-	border: 1px solid var(--dms-border);
-	border-radius: 6px;
+	min-height: 36px;
+	padding: 6px 16px;
+	border: 1px solid var(--dms-border-subtle);
+	border-radius: 999px;
 	background: var(--dms-surface);
 	color: var(--dms-text);
 	cursor: pointer;

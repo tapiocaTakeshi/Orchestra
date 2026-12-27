@@ -31,7 +31,7 @@ export const VoidOnboarding = () => {
 		<div className={`@@void-scope ${isDark ? 'dark' : ''}`}>
 			<div
 				className={`
-					bg-void-bg-3 @@void-onboarding-bg fixed top-0 right-0 bottom-0 left-0 width-full z-[99999]
+					bg-void-bg-3 fixed top-0 right-0 bottom-0 left-0 width-full z-[99999]
 					transition-all duration-1000 ${isOnboardingComplete ? 'opacity-0 pointer-events-none invisible' : 'opacity-100 pointer-events-auto visible'}
 				`}
 				style={{ height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
@@ -187,7 +187,7 @@ const AddProvidersPage = ({ pageIndex, setPageIndex }: { pageIndex: number, setP
 					return (
 						<div key={featureName} className="flex items-center gap-2">
 							{hasModel ? (
-								<Check className="w-4 h-4 text-emerald-500" />
+								<Check className="w-4 h-4 text-[var(--vscode-charts-green)]" />
 							) : (
 								<div className="w-3 h-3 rounded-full flex items-center justify-center">
 									<div className="w-1 h-1 rounded-full bg-white/70"></div>
@@ -218,7 +218,7 @@ const AddProvidersPage = ({ pageIndex, setPageIndex }: { pageIndex: number, setP
 								data-tooltip-id="void-tooltip-provider-info"
 								data-tooltip-content="Gemini 2.5 Pro offers 25 free messages a day, and Gemini 2.5 Flash offers 500. We recommend using models down the line as you run out of free credits."
 								data-tooltip-place="right"
-								className="ml-1 text-xs align-top text-blue-400"
+								className="ml-1 text-xs align-top text-[var(--vscode-progressBar-background)]"
 							>*</span>
 						)}
 						{providerName === 'openRouter' && (
@@ -226,7 +226,7 @@ const AddProvidersPage = ({ pageIndex, setPageIndex }: { pageIndex: number, setP
 								data-tooltip-id="void-tooltip-provider-info"
 								data-tooltip-content="OpenRouter offers 50 free messages a day, and 1000 if you deposit $10. Only applies to models labeled ':free'."
 								data-tooltip-place="right"
-								className="ml-1 text-xs align-top text-blue-400"
+								className="ml-1 text-xs align-top text-[var(--vscode-progressBar-background)]"
 							>*</span>
 						)}
 					</div>
@@ -258,7 +258,7 @@ const AddProvidersPage = ({ pageIndex, setPageIndex }: { pageIndex: number, setP
 			{/* Navigation buttons in right column */}
 			<div className="flex flex-col items-end w-full mt-auto pt-8">
 				{errorMessage && (
-					<div className="text-amber-400 mb-2 text-sm opacity-80 transition-opacity duration-300">{errorMessage}</div>
+					<div className="text-[var(--void-warning)] mb-2 text-sm opacity-80 transition-opacity duration-300">{errorMessage}</div>
 				)}
 				<div className="flex items-center gap-2">
 					<PreviousButton onClick={() => setPageIndex(pageIndex - 1)} />
@@ -522,10 +522,10 @@ const NextButton = ({ onClick, ...props }: { onClick: () => void } & React.Butto
 		<button
 			onClick={disabled ? undefined : onClick}
 			onDoubleClick={onClick}
-			className={`px-6 py-2 bg-zinc-100 ${disabled
-				? 'bg-zinc-100/40 cursor-not-allowed'
-				: 'hover:bg-zinc-100'
-				} rounded text-black duration-600 transition-all
+			className={`px-6 py-2 bg-[var(--vscode-button-background)] ${disabled
+				? 'opacity-40 cursor-not-allowed'
+				: 'hover:bg-[var(--vscode-button-hoverBackground)]'
+				} rounded-full text-[var(--vscode-button-foreground)] duration-600 transition-all
 			`}
 			{...disabled && {
 				'data-tooltip-id': 'void-tooltip',
@@ -588,9 +588,9 @@ const YesNoText = ({ val }: { val: boolean | null }) => {
 
 	return <div
 		className={
-			val === true ? "text text-emerald-500"
-				: val === false ? 'text-rose-600'
-					: "text text-amber-300"
+			val === true ? "text text-[var(--vscode-charts-green)]"
+				: val === false ? 'text-[var(--vscode-errorForeground)]'
+					: "text text-[var(--void-warning)]"
 		}
 	>
 		{
@@ -630,8 +630,8 @@ const PrimaryActionButton = ({ children, className, ringSize, ...props }: { chil
 			className={`
 				flex items-center justify-center
 
-				text-white dark:text-black
-				bg-black/90 dark:bg-white/90
+				text-[var(--vscode-button-foreground)]
+				bg-[var(--vscode-button-background)] hover:bg-[var(--vscode-button-hoverBackground)]
 
 				${ringSize === 'xl' ? `
 					gap-2 px-16 py-8
@@ -645,7 +645,7 @@ const PrimaryActionButton = ({ children, className, ringSize, ...props }: { chil
 					transition-all duration-300 ease-in-out
 				`: ''}
 
-				rounded-lg
+				rounded-full
 				group
 				${className}
 			`}
@@ -826,7 +826,7 @@ const VoidOnboardingContent = () => {
 
 						{voidSettingsState.globalSettings.isLoggedIn ? (
 							<div className="mt-4 flex flex-col items-center gap-2">
-								<div className="text-emerald-500 font-medium flex items-center gap-2 bg-emerald-500/10 px-4 py-2 rounded-full border border-emerald-500/20">
+								<div className="text-[var(--vscode-charts-green)] font-medium flex items-center gap-2 bg-[color-mix(in_srgb,var(--vscode-charts-green)_10%,transparent)] px-4 py-2 rounded-full border border-[color-mix(in_srgb,var(--vscode-charts-green)_20%,transparent)]">
 									<Check className="w-4 h-4" />
 									{t('onboarding.loggedIn')}
 								</div>
@@ -834,7 +834,7 @@ const VoidOnboardingContent = () => {
 						) : (
 							<button
 								onClick={openExternalLogin}
-								className="mt-4 px-6 py-2 bg-void-bg-2 border border-void-border-2 rounded-lg text-void-fg-1 hover:bg-void-bg-3 transition-all flex items-center gap-2"
+								className="mt-4 px-6 py-2 bg-void-bg-2 border border-void-border-2 rounded-full text-void-fg-1 hover:bg-void-bg-3 transition-all flex items-center gap-2"
 							>
 								<Lock className="w-4 h-4" />
 								Sign in with Orchestra
@@ -900,7 +900,7 @@ const VoidOnboardingContent = () => {
 						<div className="mt-6 pt-6 border-t border-void-border-4 w-full text-left">
 							<h4 className="text-void-fg-3 mb-4">Account</h4>
 							{voidSettingsState.globalSettings.isLoggedIn ? (
-								<div className="text-emerald-500 font-medium flex items-center gap-2 bg-emerald-500/10 px-4 py-2 rounded-full border border-emerald-500/20 w-fit">
+								<div className="text-[var(--vscode-charts-green)] font-medium flex items-center gap-2 bg-[color-mix(in_srgb,var(--vscode-charts-green)_10%,transparent)] px-4 py-2 rounded-full border border-[color-mix(in_srgb,var(--vscode-charts-green)_20%,transparent)] w-fit">
 									<Check className="w-4 h-4" />
 									ログイン済み
 								</div>

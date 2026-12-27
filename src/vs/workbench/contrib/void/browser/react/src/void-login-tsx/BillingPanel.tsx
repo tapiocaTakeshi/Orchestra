@@ -88,7 +88,7 @@ export const BillingPanel = ({ onClose }: { onClose: () => void }) => {
 	return (
 		<div className={`@@void-scope ${isDark ? 'dark' : ''}`}>
 			<div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[100000] p-4">
-				<div className="bg-void-bg-1 border border-void-border-1 rounded-xl shadow-2xl max-w-lg w-full relative overflow-hidden flex flex-col p-8 gap-6 animate-in fade-in zoom-in duration-300">
+				<div className="bg-void-bg-1 border border-void-border-2 rounded-2xl shadow-2xl max-w-lg w-full relative overflow-hidden flex flex-col p-8 gap-6 animate-in fade-in zoom-in duration-300">
 					<button
 						onClick={onClose}
 						className="absolute top-4 right-4 text-void-fg-3 hover:text-void-fg-1 p-1 rounded-md transition-colors"
@@ -110,7 +110,7 @@ export const BillingPanel = ({ onClose }: { onClose: () => void }) => {
 					) : (
 						<>
 							{error && (
-								<div className="text-[11px] text-red-400 bg-red-500/10 border border-red-500/30 rounded-md px-2 py-1.5">
+								<div className="text-[11px] text-[var(--vscode-errorForeground)] bg-[color-mix(in_srgb,var(--vscode-errorForeground)_10%,transparent)] border border-[color-mix(in_srgb,var(--vscode-errorForeground)_30%,transparent)] rounded-md px-2 py-1.5">
 									{error}
 								</div>
 							)}
@@ -175,7 +175,7 @@ export const BillingPanel = ({ onClose }: { onClose: () => void }) => {
 								type="button"
 								disabled={portalLoading}
 								onClick={handleManagePayment}
-								className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-void-border-2 hover:bg-void-bg-3 disabled:opacity-60 text-void-fg-1 text-sm font-medium transition-all"
+								className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-full border border-void-border-2 hover:bg-void-bg-3 disabled:opacity-60 text-void-fg-1 text-sm font-medium transition-all"
 							>
 								{portalLoading ? <Loader2 size={16} className="animate-spin" /> : <CreditCard size={16} />}
 								支払い方法・請求履歴を管理（Stripe）

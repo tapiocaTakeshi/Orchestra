@@ -99,13 +99,13 @@ const NODE_H = 58;
 const PAD = 24;
 
 const COLORS: Record<WorkflowNode['type'], string> = {
-	start: '#3b82f6',
-	role: '#dc2626',
-	approval: '#f59e0b',
-	end: '#71717a',
-	loop: '#8b5cf6',
-	loopEnd: '#8b5cf6',
-	parallel: '#10b981',
+	start: '#4a86cf',
+	role: '#707070',
+	approval: '#b98a45',
+	end: '#8f8f8f',
+	loop: '#8d74c4',
+	loopEnd: '#8d74c4',
+	parallel: '#4f9a69',
 };
 
 const ICONS = { start: Play, role: Bot, approval: UserCheck, end: Flag, loop: Repeat, loopEnd: CornerDownLeft, parallel: Split } as const;
@@ -217,7 +217,7 @@ const buttonStyle = (kind: 'primary' | 'plain' | 'danger'): React.CSSProperties 
 	display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 12px', borderRadius: 999, fontSize: 12, cursor: 'pointer',
 	border: `1px solid ${kind === 'primary' ? 'transparent' : kind === 'danger' ? 'rgba(239,68,68,0.5)' : 'var(--void-border-2)'}`,
 	background: kind === 'primary' ? 'var(--vscode-button-background)' : 'transparent',
-	color: kind === 'primary' ? 'var(--vscode-button-foreground)' : kind === 'danger' ? '#f87171' : 'var(--void-fg-2)',
+	color: kind === 'primary' ? 'var(--vscode-button-foreground)' : kind === 'danger' ? 'var(--vscode-errorForeground)' : 'var(--void-fg-2)',
 });
 
 /** One line per loop under the diagram: what repeats and until when. */
@@ -230,7 +230,7 @@ export const WorkflowLoopSummary = ({ workflow }: { workflow: DivisionWorkflow }
 			{loops.map(l => {
 				const rounds = steps.filter(s => s.loops?.some(t => t.id === l.id && t.iteration === 1)).length;
 				const label = loopLabel([{ id: l.id, kind: l.kind, iteration: 1, of: l.iterations, title: l.title }]).replace(/ 1\/\d+ 回目$/, '');
-				return <div key={l.id}>🔁 {label}: {rounds} ステップを{l.kind === 'while' ? `「${l.goal || '目標未設定'}」を達成するまで (最大 ${l.iterations} 回)` : ` ${l.iterations} 回`}くり返す</div>;
+				return <div key={l.id}>{label}: {rounds} ステップを{l.kind === 'while' ? `「${l.goal || '目標未設定'}」を達成するまで (最大 ${l.iterations} 回)` : ` ${l.iterations} 回`}くり返す</div>;
 			})}
 		</div>
 	);
@@ -402,12 +402,12 @@ export const WorkflowReview = ({ workflow: initial, fileUri, status, leader, rol
 		commandService.executeCommand('vscode.openWith', fileUri, WORKFLOW_EDITOR_ID).catch(e => console.error('open workflow.json', e));
 	};
 
-	const statusLabel = status === 'approved' ? '✅ 承認済み' : status === 'revised' ? '↩️ 差し戻し済み' : status === 'rejected' ? '⏹ 中止' : null;
+	const statusLabel = status === 'approved' ? '承認済み' : status === 'revised' ? '差し戻し済み' : status === 'rejected' ? '⏹ 中止' : null;
 
 	return (
 		<div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 12px', margin: '6px 0', borderRadius: 8, border: '1px solid var(--void-border-2)', background: 'var(--void-bg-2)' }}>
 			<div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-				<span style={{ fontSize: 13, fontWeight: 600, color: 'var(--void-fg-1)' }}>🗺️ リーダーのワークフロー案</span>
+				<span style={{ fontSize: 13, fontWeight: 600, color: 'var(--void-fg-1)' }}>リーダーのワークフロー案</span>
 				{leader && <span style={{ fontSize: 11, color: 'var(--void-fg-3)' }}>{leader}</span>}
 				{statusLabel && <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--void-fg-3)' }}>{statusLabel}</span>}
 				{pending && fileUri && (
@@ -425,7 +425,7 @@ export const WorkflowReview = ({ workflow: initial, fileUri, status, leader, rol
 
 			{pending && selected && <WorkflowNodeEditor workflow={workflow} selected={selected} options={options} roleNames={roleNames} change={change} setSelectedId={setSelectedId} />}
 
-			{pending && errors.length > 0 && <div style={{ fontSize: 11.5, color: '#f87171' }}>{errors.join(' ')}</div>}
+			{pending && errors.length > 0 && <div style={{ fontSize: 11.5, color: 'var(--vscode-errorForeground)' }}>{errors.join(' ')}</div>}
 
 			{pending && (feedbackOpen ? (
 				<div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

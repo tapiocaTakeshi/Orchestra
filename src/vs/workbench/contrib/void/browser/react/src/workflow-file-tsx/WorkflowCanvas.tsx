@@ -23,13 +23,13 @@ const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 2;
 
 export const NODE_COLORS: Record<WorkflowNodeType, string> = {
-	start: '#2970ff',
-	role: '#e5484d',
-	approval: '#f79009',
-	end: '#667085',
-	loop: '#7a5af8',
-	loopEnd: '#7a5af8',
-	parallel: '#12b76a',
+	start: '#4a86cf',
+	role: '#707070',
+	approval: '#b98a45',
+	end: '#8f8f8f',
+	loop: '#8d74c4',
+	loopEnd: '#8d74c4',
+	parallel: '#4f9a69',
 };
 
 export const NODE_ICONS = { start: Play, role: Bot, approval: UserCheck, end: Flag, loop: Repeat, loopEnd: CornerDownLeft, parallel: Split } as const;
@@ -569,7 +569,7 @@ export const WorkflowCanvas = ({ workflow, onChange, selectedId, onSelect, roleN
 							</div>
 							{(body.tag || body.text) && (
 								<div className='wfc-node-body'>
-									{body.tag && <span className='wfc-tag' style={{ color, borderColor: `color-mix(in srgb, ${color} 40%, transparent)` }}>{body.tag}</span>}
+									{body.tag && <span className='wfc-tag' style={{ color: `color-mix(in srgb, ${color} 55%, var(--void-fg-1))`, borderColor: `color-mix(in srgb, ${color} 40%, transparent)` }}>{body.tag}</span>}
 									{body.text && <span className='wfc-node-text'>{body.text}</span>}
 								</div>
 							)}
@@ -633,18 +633,18 @@ export const WORKFLOW_CANVAS_CSS = `
 .wfc-tag { flex: none; font-size: 10px; line-height: 16px; padding: 0 6px; border: 1px solid; border-radius: 5px; white-space: nowrap; max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
 .wfc-node-text { font-size: 11px; line-height: 16px; color: var(--void-fg-3); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-all; }
 .wfc-handle { position: absolute; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; box-sizing: border-box;
-	background: var(--void-ring-color); border: 2px solid var(--void-bg-1); display: inline-flex; align-items: center; justify-content: center; }
+	background: var(--vscode-button-background); border: 2px solid var(--void-bg-1); display: inline-flex; align-items: center; justify-content: center; }
 .wfc-handle.in { left: -5px; width: 4px; height: 14px; margin-top: -7px; border-radius: 2px; border: none; }
 .wfc-handle.out { right: -5px; cursor: crosshair; color: transparent; transition: all .1s; }
 .wfc-handle.out svg { pointer-events: none; }
-.wfc-node:hover .wfc-handle.out, .wfc-node.selected .wfc-handle.out { width: 18px; height: 18px; margin-top: -9px; right: -10px; color: #fff; border-width: 0; }
-.wfc-group { position: absolute; border-radius: 16px; border: 1.5px dashed color-mix(in srgb, #7a5af8 55%, transparent);
-	background: color-mix(in srgb, #7a5af8 6%, transparent); pointer-events: none; }
-.wfc-group-label { position: absolute; left: 12px; top: 8px; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: #7a5af8; white-space: nowrap; }
+.wfc-node:hover .wfc-handle.out, .wfc-node.selected .wfc-handle.out { width: 18px; height: 18px; margin-top: -9px; right: -10px; color: var(--vscode-button-foreground); border-width: 0; }
+.wfc-group { position: absolute; border-radius: 16px; border: 1.5px dashed color-mix(in srgb, #8d74c4 55%, transparent);
+	background: color-mix(in srgb, #8d74c4 6%, transparent); pointer-events: none; }
+.wfc-group-label { position: absolute; left: 12px; top: 8px; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: color-mix(in srgb, #8d74c4 60%, var(--void-fg-1)); white-space: nowrap; }
 .wfc-edge-tools { position: absolute; display: flex; gap: 4px; transform: translate(-50%, -50%); }
 .wfc-round-btn { width: 18px; height: 18px; border-radius: 50%; border: none; padding: 0; display: inline-flex; align-items: center; justify-content: center;
-	background: var(--void-ring-color); color: #fff; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
-.wfc-round-btn.danger { background: #f04438; }
+	background: var(--vscode-button-background); color: var(--vscode-button-foreground); cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.wfc-round-btn.danger { background: #d6526b; color: #fff; }
 .wfc-controls { position: absolute; left: 16px; bottom: 16px; display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 10px;
 	background: var(--void-bg-1); border: 1px solid var(--void-border-2); box-shadow: 0 2px 6px rgba(16,24,40,.10); }
 .wfc-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: none; border-radius: 7px; background: transparent; color: var(--void-fg-2); cursor: pointer; padding: 0; flex: none; }

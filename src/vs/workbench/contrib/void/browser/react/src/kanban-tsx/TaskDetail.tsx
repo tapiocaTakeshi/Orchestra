@@ -77,7 +77,7 @@ const RunEntry = ({ run, onOpenThread, onOpenCloud }: { run: KanbanRunRecord; on
 				)}
 			</div>
 
-			{run.error && <div style={{ fontSize: '10px', color: '#ef4444', lineHeight: 1.5 }}>{run.error}</div>}
+			{run.error && <div style={{ fontSize: '10px', color: 'var(--vscode-errorForeground)', lineHeight: 1.5 }}>{run.error}</div>}
 
 			{run.summary && (
 				<>
@@ -369,7 +369,7 @@ export const TaskDetail = ({ task, board, onClose, isCloudRunning, onRunInCloud 
 						}}>
 							<div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '10px', color: 'var(--void-fg-4)' }}>
 								<MessageSquare size={10} />
-								<span style={{ fontWeight: 700, color: comment.author === 'agent' ? 'var(--void-link-color, #60a5fa)' : 'var(--void-fg-3)' }}>
+								<span style={{ fontWeight: 700, color: comment.author === 'agent' ? 'var(--void-link-color, #599ce7)' : 'var(--void-fg-3)' }}>
 									{comment.author === 'agent' ? t('kanban.detail.authorAgent') : t('kanban.detail.authorUser')}
 								</span>
 								<span>{formatTimestamp(comment.createdAt)}</span>

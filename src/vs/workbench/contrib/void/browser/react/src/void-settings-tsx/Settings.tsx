@@ -147,7 +147,7 @@ export const AnimatedCheckmarkButton = ({ text, className }: { text?: string, cl
 
 	return <div
 		className={`flex items-center gap-1.5 w-fit
-			${className ? className : `px-2 py-0.5 text-xs text-zinc-900 bg-zinc-100 rounded-sm`}
+			${className ? className : `px-2 py-0.5 text-xs text-[var(--vscode-button-foreground)] bg-[var(--vscode-button-background)] rounded-full`}
 		`}
 	>
 		<svg className="size-4" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -358,7 +358,7 @@ const SimpleModelSettingsDialog = ({
 					readOnly={!overrideEnabled}
 				/>
 				{errorMsg && (
-					<div className="text-red-500 mt-2 text-sm">{errorMsg}</div>
+					<div className="text-[var(--vscode-errorForeground)] mt-2 text-sm">{errorMsg}</div>
 				)}
 
 
@@ -367,8 +367,9 @@ const SimpleModelSettingsDialog = ({
 						Cancel
 					</VoidButtonBgDarken>
 					<VoidButtonBgDarken
+						primary
 						onClick={onSave}
-						className="px-3 py-1 bg-[var(--vscode-button-background)] text-[var(--vscode-button-foreground)]"
+						className="px-3 py-1"
 					>
 						Save
 					</VoidButtonBgDarken>
@@ -590,7 +591,7 @@ export const ModelDump = ({ filteredProviders }: { filteredProviders?: ProviderN
 				</form>
 
 				{errorString && (
-					<div className='text-red-500 truncate whitespace-nowrap mt-1'>
+					<div className='text-[var(--vscode-errorForeground)] truncate whitespace-nowrap mt-1'>
 						{errorString}
 					</div>
 				)}
@@ -854,7 +855,7 @@ export const UILanguageSwitcher = () => {
 			<button
 				key={lang}
 				onClick={() => setLanguage(lang)}
-				className={`flex items-center gap-1.5 px-3 py-1 rounded-sm text-sm border transition-colors
+				className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-sm border transition-colors
 					${lang === language
 						? 'bg-[var(--vscode-button-background)] text-[var(--vscode-button-foreground)] border-transparent'
 						: 'text-void-fg-3 border-void-border-2 hover:bg-void-bg-2'}
@@ -964,15 +965,15 @@ const MCPServerComponent = ({ name, server }: { name: string, server: MCPServer 
 	const removeUniquePrefix = (name: string) => name.split('_').slice(1).join('_')
 
 	return (
-		<div className="border border-void-border-2 bg-void-bg-1 py-3 px-4 rounded-sm my-2">
+		<div className="border border-void-border-2 bg-void-bg-1 py-3 px-4 rounded-[10px] my-2">
 			<div className="flex items-center justify-between">
 				{/* Left side - status and name */}
 				<div className="flex items-center gap-2">
 					{/* Status indicator */}
 					<div className={`w-2 h-2 rounded-full
-						${server.status === 'success' ? 'bg-green-500'
-							: server.status === 'error' ? 'bg-red-500'
-								: server.status === 'loading' ? 'bg-yellow-500'
+						${server.status === 'success' ? 'bg-[var(--vscode-charts-green)]'
+							: server.status === 'error' ? 'bg-[var(--vscode-errorForeground)]'
+								: server.status === 'loading' ? 'bg-[var(--void-warning)]'
 									: server.status === 'offline' ? 'bg-void-fg-3'
 										: ''}
 					`}></div>
@@ -1070,12 +1071,12 @@ const SkillComponent = ({ skill }: { skill: Skill }) => {
 	const isOn = voidSettings.skillUserStateOfName[skill.slug]?.isOn
 
 	return (
-		<div className="border border-void-border-2 bg-void-bg-1 py-3 px-4 rounded-sm my-2">
+		<div className="border border-void-border-2 bg-void-bg-1 py-3 px-4 rounded-[10px] my-2">
 			<div className="flex items-center justify-between">
 				{/* Left side - status and name */}
 				<div className="flex items-center gap-2">
 					{/* Status indicator */}
-					<div className={`w-2 h-2 rounded-full ${skill.status === 'success' ? 'bg-green-500' : 'bg-red-500'}`}></div>
+					<div className={`w-2 h-2 rounded-full ${skill.status === 'success' ? 'bg-[var(--vscode-charts-green)]' : 'bg-[var(--vscode-errorForeground)]'}`}></div>
 
 					{/* Skill name */}
 					<div className="text-sm font-medium text-void-fg-1">{skill.title}</div>
@@ -1157,9 +1158,9 @@ const DivisionSettings = () => {
 
 	return (
 		<div className="flex flex-col gap-4">
-			<span className="text-xs text-void-fg-3 uppercase font-semibold tracking-wide">{t('division.run')}</span>
+			<span className="text-xs text-void-fg-3 whitespace-nowrap">{t('division.run')}</span>
 			{/* 承認モード */}
-			<div className="flex flex-col gap-2 border border-void-border-2 bg-void-bg-2 rounded-sm px-3 py-2">
+			<div className="flex flex-col gap-2 border border-void-border-2 bg-void-bg-2 rounded-[10px] px-4 py-3">
 				<div className="flex items-center justify-between gap-4">
 					<div className="flex flex-col">
 						<span className="text-sm text-void-fg-1 font-medium">承認モード</span>
@@ -1189,7 +1190,7 @@ const DivisionSettings = () => {
 				</div>
 			</div>
             {/* Orchestration loop iteration caps */}
-			<div className="flex flex-col gap-2 border border-void-border-2 bg-void-bg-2 rounded-sm px-3 py-2">
+			<div className="flex flex-col gap-2 border border-void-border-2 bg-void-bg-2 rounded-[10px] px-4 py-3">
 				<div className="flex items-center justify-between gap-4">
 					<div className="flex flex-col">
 						<span className="text-xs text-void-fg-2 font-medium">Brief Gate 最大試行回数</span>
@@ -1344,7 +1345,7 @@ export const Settings = () => {
 				setSelectedSection(tab);
 				if (tab === 'all') window.scrollTo({ top: 0, behavior: 'smooth' });
 			}}
-			className={`py-1.5 px-4 rounded-md text-left text-sm transition-all duration-200 ${selectedSection === tab
+			className={`py-1.5 px-4 rounded-lg text-left text-sm transition-all duration-200 ${selectedSection === tab
 				? 'bg-[var(--vscode-list-activeSelectionBackground)] text-void-fg-1'
 				: 'hover:bg-void-bg-2 text-void-fg-1'}`}
 		>
@@ -1364,7 +1365,7 @@ export const Settings = () => {
 					<div className="flex flex-col gap-4 mt-12">
 						{navGroups.map(group => (
 							<div key={group.label} className="flex flex-col gap-1">
-								<span className="px-4 text-[11px] text-void-fg-3 uppercase font-semibold tracking-wide">{group.label}</span>
+								<span className="px-4 text-[11px] text-void-fg-3 whitespace-nowrap">{group.label}</span>
 								{group.tabs.map(tab => (
 									<NavButton key={tab} tab={tab} label={tabLabel[tab]} />
 								))}
@@ -1722,7 +1723,7 @@ export const Settings = () => {
 											</div>
 											<button
 												onClick={() => setShowBillingPanel(true)}
-												className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-void-border-2 hover:bg-void-bg-2 text-void-fg-1 text-sm font-medium transition-colors w-fit"
+												className="flex items-center justify-center gap-2 px-4 py-2 rounded-full border border-void-border-2 hover:bg-void-bg-2 text-void-fg-1 text-sm font-medium transition-colors w-fit"
 											>
 												{t('general.account.manageBilling')}
 											</button>
@@ -1730,8 +1731,9 @@ export const Settings = () => {
 									) : (
 										<div className="max-w-48 w-full">
 											<VoidButtonBgDarken
+												primary
 												onClick={() => setShowLoginScreen(true)}
-												className="px-4 py-2 bg-[var(--vscode-button-background)] text-[var(--vscode-button-foreground)] w-full flex items-center justify-center gap-2"
+												className="px-4 py-2 w-full flex items-center justify-center gap-2"
 											>
 												<Lock className="w-4 h-4" />
 												{t('general.account.logIn')}

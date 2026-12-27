@@ -33,9 +33,9 @@ export type WorkflowFileBridge = {
 const OPEN_WITH_COMMAND_ID = 'vscode.openWith';
 
 const buttonStyle = (primary: boolean, disabled = false): React.CSSProperties => ({
-	display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 6, fontSize: 12, cursor: disabled ? 'default' : 'pointer',
+	display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 12px', borderRadius: 999, fontSize: 12, cursor: disabled ? 'default' : 'pointer',
 	border: primary ? 'none' : '1px solid var(--void-border-2)', opacity: disabled ? 0.5 : 1,
-	background: primary ? 'var(--vscode-button-background, #0e70c0)' : 'transparent',
+	background: primary ? 'var(--vscode-button-background)' : 'transparent',
 	color: primary ? 'var(--vscode-button-foreground, #fff)' : 'var(--void-fg-2)',
 });
 
@@ -120,7 +120,7 @@ const WorkflowFileEditorInner = ({ bridge }: { bridge: WorkflowFileBridge }) => 
 
 	const header = (
 		<div className='wfe-top'>
-			<span className='wfe-badge'><Workflow size={14} color='#fff' /></span>
+			<span className='wfe-badge'><Workflow size={14} color='var(--void-fg-1)' /></span>
 			<span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
 				<span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--void-fg-1)' }}>ワークフロー</span>
 				<code style={{ fontSize: 10.5, color: 'var(--void-fg-3)' }}>.division/workflow.json{dirty ? ' ● 未保存' : ''}</code>
@@ -148,7 +148,7 @@ const WorkflowFileEditorInner = ({ bridge }: { bridge: WorkflowFileBridge }) => 
 			<div className='wfe-root'>
 				{header}
 				<div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 8 }}>
-					<div style={{ fontSize: 12.5, color: '#f87171' }}>{load.kind === 'invalid' ? load.message : ''}</div>
+					<div style={{ fontSize: 12.5, color: 'var(--vscode-errorForeground)' }}>{load.kind === 'invalid' ? load.message : ''}</div>
 					<div style={{ fontSize: 12, color: 'var(--void-fg-3)' }}>「JSON で開く」でテキストとして直せます。直して保存すると、ここに図が出ます。</div>
 				</div>
 			</div>
@@ -204,17 +204,17 @@ const WorkflowFileEditorInner = ({ bridge }: { bridge: WorkflowFileBridge }) => 
 const WORKFLOW_EDITOR_CSS = `
 .wfe-root { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .wfe-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 14px; border-bottom: 1px solid var(--void-border-2); background: var(--void-bg-2); }
-.wfe-badge { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, #2970ff, #7a5af8); flex: none; }
+.wfe-badge { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; background: color-mix(in srgb, var(--void-fg-1) 14%, transparent); flex: none; }
 .wfe-switch { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--void-fg-2); cursor: pointer; margin-left: 8px; }
 .wfe-switch input { display: none; }
 .wfe-switch-track { position: relative; width: 28px; height: 16px; border-radius: 8px; background: var(--void-border-2); transition: background .15s; }
 .wfe-switch-thumb { position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: left .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
-.wfe-switch input:checked + .wfe-switch-track { background: #12b76a; }
+.wfe-switch input:checked + .wfe-switch-track { background: var(--vscode-charts-green); }
 .wfe-switch input:checked + .wfe-switch-track .wfe-switch-thumb { left: 14px; }
 .wfe-main { position: relative; flex: 1; min-height: 0; display: flex; }
 .wfe-float { position: absolute; left: 16px; top: 12px; max-width: 420px; padding: 8px 12px; border-radius: 10px; font-size: 12px; line-height: 1.5;
 	background: var(--void-bg-1); border: 1px solid var(--void-border-2); box-shadow: 0 2px 6px rgba(16,24,40,.10); pointer-events: auto; }
-.wfe-errors { color: #f87171; border-color: rgba(240,68,56,.4); }
+.wfe-errors { color: var(--vscode-errorForeground); border-color: rgba(240,68,56,.4); }
 .wfe-hint { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); font-size: 11px; color: var(--void-fg-3); pointer-events: none; white-space: nowrap; }
 @media (max-width: 900px) { .wfe-hint { display: none; } }
 .wfe-panel { position: absolute; right: 12px; top: 12px; bottom: 12px; width: 360px; max-width: calc(100% - 24px); display: flex; flex-direction: column;

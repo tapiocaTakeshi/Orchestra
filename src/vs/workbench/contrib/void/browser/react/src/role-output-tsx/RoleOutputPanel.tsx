@@ -227,10 +227,10 @@ const RoleCard = ({ output, threadId }: { output: RoleOutput; threadId: string }
 								fontSize: '10px', padding: '2px 8px', borderRadius: '10px',
 								fontWeight: 600,
 								...(output.status === 'approved'
-									? { background: 'rgba(16,185,129,0.15)', color: '#10b981' }
+									? { background: 'rgba(16,185,129,0.15)', color: 'var(--vscode-charts-green)' }
 									: output.status === 'rejected'
-										? { background: 'rgba(239,68,68,0.15)', color: '#ef4444' }
-										: { background: 'rgba(59,130,246,0.15)', color: '#60a5fa' }),
+										? { background: 'rgba(239,68,68,0.15)', color: 'var(--vscode-errorForeground)' }
+										: { background: 'rgba(59,130,246,0.15)', color: 'var(--vscode-progressBar-background)' }),
 							}}>
 								{output.status === 'approved' ? '✓ 承認済み'
 									: output.status === 'rejected' ? '✕ 却下'
@@ -351,7 +351,7 @@ const RoleOutputPanelInner: React.FC = () => {
 					</span>
 					<span style={{
 						fontSize: '11px', padding: '2px 8px', borderRadius: '10px',
-						background: 'rgba(59,130,246,0.1)', color: '#60a5fa',
+						background: 'rgba(59,130,246,0.1)', color: 'var(--vscode-progressBar-background)',
 						fontWeight: 600,
 					}}>
 						{roleOutputs.length} 件

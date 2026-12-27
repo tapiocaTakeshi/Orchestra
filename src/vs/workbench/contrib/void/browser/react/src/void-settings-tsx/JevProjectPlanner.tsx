@@ -255,6 +255,6 @@ export const JevProjectPlanner = ({ endpoint, accessToken, refreshToken }: { end
 			</div>
 		</div>}
 
-		{error && <p role="alert" className="text-red-400">{error}</p>}
+		{error && <p role="alert" className="text-[var(--vscode-errorForeground)]">{error}</p>}
 	</div>;
 };

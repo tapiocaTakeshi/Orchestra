@@ -38,7 +38,7 @@ const fmt = (template: string, values: Record<string, string | number>): string 
 
 
 const Section = ({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) => (
-	<div className='flex flex-col gap-1 border border-void-border-2 bg-void-bg-2 rounded-sm px-3 py-2'>
+	<div className='flex flex-col gap-1 border border-void-border-2 bg-void-bg-2 rounded-[10px] px-4 py-3'>
 		<h3 className='text-sm text-void-fg-1 font-medium'>{title}</h3>
 		{subtitle ? <p className='text-[11px] text-void-fg-4 mb-1'>{subtitle}</p> : null}
 		{children}
@@ -80,7 +80,7 @@ const NumberField = ({ value, min, max, onCommit, ariaLabel }: {
 			onChange={e => setDraft(e.target.value)}
 			onBlur={e => commit(e.target.value)}
 			onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-			className='w-28 bg-void-bg-1 border border-void-border-3 rounded-sm px-2 py-1 text-xs text-void-fg-1 focus:outline-none focus:border-[var(--vscode-focusBorder)]'
+			className='w-28 bg-void-bg-1 border border-void-border-3 rounded-md px-2 py-1 text-xs text-void-fg-1 focus:outline-none focus:border-[var(--vscode-focusBorder)]'
 			aria-label={ariaLabel}
 		/>
 	);
@@ -190,7 +190,7 @@ export const ObsidianSettings = () => {
 					{/* 状態 */}
 					{obsidianState.status === 'synced' ? (
 						<div className='flex items-center gap-1.5 text-[11px] text-void-fg-3 pt-1'>
-							<Check size={12} className='text-green-500' />
+							<Check size={12} className='text-[var(--vscode-charts-green)]' />
 							<span>
 								{fmt(t('obsidian.vault.syncedSummary'), { folders: obsidianState.folders.length, files: obsidianState.totalMdFileCount })}
 								{obsidianState.lastSyncedAt
@@ -210,7 +210,7 @@ export const ObsidianSettings = () => {
 					<div className='text-[11px] text-void-fg-3'>{t('obsidian.allMd.detail')}</div>
 					<div className='flex flex-wrap gap-1.5 pt-2'>
 						{[OBSIDIAN_ALL_MD_TOOL_NAME, `${OBSIDIAN_READ_FOLDER_TOOL_NAME}("${ALL_MD_CONTEXT_NAME}")`].map(name => (
-							<code key={name} className='text-[11px] bg-void-bg-1 border border-void-border-3 rounded-sm px-1.5 py-0.5 text-void-fg-2'>
+							<code key={name} className='text-[11px] bg-void-bg-1 border border-void-border-3 rounded-md px-1.5 py-0.5 text-void-fg-2'>
 								{name}
 							</code>
 						))}
@@ -270,7 +270,7 @@ export const ObsidianSettings = () => {
 							</div>
 
 							{tooManyFolderTools ? (
-								<div className='flex items-start gap-1.5 text-[11px] text-amber-500 pb-1'>
+								<div className='flex items-start gap-1.5 text-[11px] text-[var(--void-warning)] pb-1'>
 									<AlertTriangle size={12} className='mt-0.5 shrink-0' />
 									<span>{fmt(t('obsidian.folders.tooManyForTools'), { max: MAX_OBSIDIAN_FOLDER_TOOLS })}</span>
 								</div>

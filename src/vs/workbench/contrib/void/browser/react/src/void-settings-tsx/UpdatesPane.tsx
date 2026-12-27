@@ -98,18 +98,18 @@ export const OrchestraUpdatesPane: React.FC = () => {
 				{/* ステータスカード */}
 				<div className={`
 					rounded-lg border bg-void-bg-1 p-4 flex flex-col gap-3
-					${hasUpdate ? 'border-amber-500/60' : 'border-void-border-2'}
+					${hasUpdate ? 'border-[color-mix(in_srgb,var(--void-warning)_60%,transparent)]' : 'border-void-border-2'}
 				`}>
 					<div className='flex items-start gap-3'>
 						<div className='mt-0.5'>
 							{checkingNow || isDownloading || isInstalling ? (
 								<Loader2 className='w-5 h-5 text-void-fg-3 animate-spin' />
 							) : state.kind === 'error' ? (
-								<AlertTriangle className='w-5 h-5 text-amber-500' />
+								<AlertTriangle className='w-5 h-5 text-[var(--void-warning)]' />
 							) : isDownloaded || hasUpdate ? (
-								<Download className='w-5 h-5 text-amber-500' />
+								<Download className='w-5 h-5 text-[var(--void-warning)]' />
 							) : (
-								<CheckCircle2 className='w-5 h-5 text-emerald-500' />
+								<CheckCircle2 className='w-5 h-5 text-[var(--vscode-charts-green)]' />
 							)}
 						</div>
 						<div className='flex-1 min-w-0'>
@@ -133,16 +133,16 @@ export const OrchestraUpdatesPane: React.FC = () => {
 									</>
 								)}
 								{hasUpdate && info && !info.hasAssetForCurrentPlatform && (
-									<span className='text-amber-500'>お使いの環境向けのビルドはこのリリースにまだありません。リリースページから手動で確認してください。</span>
+									<span className='text-[var(--void-warning)]'>お使いの環境向けのビルドはこのリリースにまだありません。リリースページから手動で確認してください。</span>
 								)}
 								{state.kind === 'error' && (
-									<span className='text-amber-500'>{state.message}</span>
+									<span className='text-[var(--void-warning)]'>{state.message}</span>
 								)}
 							</div>
 							{isDownloading && (
 								<div className='mt-2 h-1.5 w-full max-w-[320px] rounded-full bg-void-bg-2 overflow-hidden'>
 									<div
-										className='h-full bg-amber-500 transition-all duration-200'
+										className='h-full bg-[var(--void-warning)] transition-all duration-200'
 										style={{ width: downloadPct !== null ? `${downloadPct}%` : '35%' }}
 									/>
 								</div>
@@ -209,7 +209,7 @@ export const OrchestraUpdatesPane: React.FC = () => {
 							<h3 className='text-xl'>
 								{info.name || info.tagName}
 								{info.isPrerelease && (
-									<span className='ml-2 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 align-middle'>
+									<span className='ml-2 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-[color-mix(in_srgb,var(--void-warning)_20%,transparent)] text-[var(--void-warning)] align-middle'>
 										pre-release
 									</span>
 								)}

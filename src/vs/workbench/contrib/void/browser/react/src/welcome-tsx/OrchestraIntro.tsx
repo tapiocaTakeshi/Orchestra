@@ -33,7 +33,7 @@ const writeHidden = (hidden: boolean): void => {
 };
 
 const STYLES = `
-.oi-root { --oi-accent: var(--vscode-button-background, #0e70c0); --oi-violet: #8b5cf6; --oi-green: #10b981; --oi-amber: #f59e0b; --oi-red: #dc2626; }
+.oi-root { --oi-accent: var(--vscode-button-background); --oi-violet: #a78bda; --oi-green: #72b98a; --oi-amber: #e0af68; --oi-red: #fc6b83; }
 @keyframes oi-fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes oi-float { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(6px, -6px) scale(1.06); } }
 @keyframes oi-spin { to { transform: rotate(360deg); } }
@@ -139,13 +139,13 @@ const SceneAsk = () => {
 const SceneWorkflow = () => {
 	// One SVG (330 × 128 units) so the nodes and the arrows scale together with the sidebar's width.
 	const nodes: Array<{ x: number; y: number; w: number; label: string; color: string; d: number; dashed?: boolean }> = [
-		{ x: 6, y: 52, w: 40, label: '開始', color: '#3b82f6', d: 0.1 },
-		{ x: 58, y: 24, w: 62, label: 'Searcher', color: '#dc2626', d: 0.35 },
-		{ x: 58, y: 80, w: 62, label: 'Researcher', color: '#dc2626', d: 0.45 },
-		{ x: 134, y: 52, w: 48, label: 'Writer', color: '#dc2626', d: 0.75 },
-		{ x: 194, y: 52, w: 40, label: '承認', color: '#f59e0b', d: 1.0, dashed: true },
-		{ x: 246, y: 24, w: 78, label: '↻ while: 目標', color: '#8b5cf6', d: 1.3 },
-		{ x: 246, y: 80, w: 78, label: 'Coder→Reviewer', color: '#8b5cf6', d: 1.55 },
+		{ x: 6, y: 52, w: 40, label: '開始', color: '#599ce7', d: 0.1 },
+		{ x: 58, y: 24, w: 62, label: 'Searcher', color: '#8f8f8f', d: 0.35 },
+		{ x: 58, y: 80, w: 62, label: 'Researcher', color: '#8f8f8f', d: 0.45 },
+		{ x: 134, y: 52, w: 48, label: 'Writer', color: '#8f8f8f', d: 0.75 },
+		{ x: 194, y: 52, w: 40, label: '承認', color: '#e0af68', d: 1.0, dashed: true },
+		{ x: 246, y: 24, w: 78, label: '↻ while: 目標', color: '#a78bda', d: 1.3 },
+		{ x: 246, y: 80, w: 78, label: 'Coder→Reviewer', color: '#a78bda', d: 1.55 },
 	];
 	const edges: Array<{ d: string; t: number }> = [
 		{ d: 'M 46 63 C 52 63, 52 35, 58 35', t: 0.25 },
@@ -171,8 +171,8 @@ const SceneWorkflow = () => {
 				<span className='oi-file' style={delay(1.9)}><FileJson size={11} /> .division/workflow.json</span>
 			</div>
 			<div style={{ position: 'absolute', left: 8, top: 6, display: 'flex', gap: 4 }}>
-				<span className='oi-pill oi-in' style={{ ...delay(2.2), fontSize: 9.5, padding: '1px 6px' }}><Repeat size={10} color='#8b5cf6' /> for / while</span>
-				<span className='oi-pill oi-in' style={{ ...delay(2.35), fontSize: 9.5, padding: '1px 6px' }}><Split size={10} color='#10b981' /> 並列</span>
+				<span className='oi-pill oi-in' style={{ ...delay(2.2), fontSize: 9.5, padding: '1px 6px' }}><Repeat size={10} color='#a78bda' /> for / while</span>
+				<span className='oi-pill oi-in' style={{ ...delay(2.35), fontSize: 9.5, padding: '1px 6px' }}><Split size={10} color='#72b98a' /> 並列</span>
 			</div>
 		</div>
 	);
@@ -194,12 +194,12 @@ const SceneDocs = () => {
 	);
 	return (
 		<div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', gap: 6, padding: '0 10px' }}>
-			{doc(<BookOpen size={11} />, 'market-research.md', 'Searcher · Researcher', '#3b82f6', 0.1, lines(4, 0.4))}
+			{doc(<BookOpen size={11} />, 'market-research.md', 'Searcher · Researcher', '#599ce7', 0.1, lines(4, 0.4))}
 			<svg width='22' height='14' viewBox='0 0 22 14' style={{ flexShrink: 0 }}><path className='oi-edge' d='M 1 7 L 19 7 M 14 2 L 20 7 L 14 12' style={delay(1.2)} /></svg>
-			{doc(<FileText size={11} />, 'specification.md', 'Writer', '#8b5cf6', 1.35, <>
+			{doc(<FileText size={11} />, 'specification.md', 'Writer', '#a78bda', 1.35, <>
 				{['機能', '画面', 'データ', '受け入れ条件'].map((h, i) => (
 					<div key={h} className='oi-in' style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 9, color: 'var(--void-fg-2)', ...delay(1.6 + i * 0.2) }}>
-						<span style={{ width: 4, height: 4, borderRadius: 999, background: '#8b5cf6' }} />{h}
+						<span style={{ width: 4, height: 4, borderRadius: 999, background: '#a78bda' }} />{h}
 					</div>
 				))}
 			</>)}
@@ -215,7 +215,7 @@ const SceneDesign = () => (
 	<div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', gap: 12, padding: '0 14px' }}>
 		<div className='oi-in' style={{ width: 128, height: 96, borderRadius: 8, border: '1px solid var(--void-border-2)', background: 'var(--void-bg-2)', padding: 7, display: 'flex', flexDirection: 'column', gap: 5, ...delay(0.1) }}>
 			<div style={{ display: 'flex', gap: 3 }}>
-				{['#ef4444', '#f59e0b', '#22c55e'].map(c => <span key={c} style={{ width: 5, height: 5, borderRadius: 999, background: c }} />)}
+				{['#fc6b83', '#e0af68', '#72b98a'].map(c => <span key={c} style={{ width: 5, height: 5, borderRadius: 999, background: c }} />)}
 			</div>
 			<div className='oi-in' style={{ width: '70%', ...delay(0.4) }}><div className='oi-skeleton' style={{ height: 10 }} /></div>
 			<div style={{ display: 'flex', gap: 4 }}>
@@ -379,7 +379,7 @@ export const OrchestraTutorial = ({ hideable = true, showFiles = true }: { hidea
 				<div style={{ fontSize: 11, color: 'var(--void-fg-3)' }}>{t('intro.files.title')}</div>
 				{[
 					{ key: 'workflow', icon: <FileJson size={13} color='var(--oi-violet)' />, label: t('intro.files.workflow'), path: '.division/workflow.json', ok: files.exists.workflow, open: files.openWorkflow },
-					{ key: 'research', icon: <BookOpen size={13} color='#3b82f6' />, label: t('intro.files.research'), path: `.division/${files.researchFile}`, ok: files.exists.research, open: files.openResearch },
+					{ key: 'research', icon: <BookOpen size={13} color='#599ce7' />, label: t('intro.files.research'), path: `.division/${files.researchFile}`, ok: files.exists.research, open: files.openResearch },
 					{ key: 'spec', icon: <FileText size={13} color='var(--oi-violet)' />, label: t('intro.files.spec'), path: '.division/specification.md', ok: files.exists.spec, open: files.openSpec },
 					{ key: 'design', icon: <LayoutTemplate size={13} color='var(--oi-green)' />, label: t('intro.files.design'), path: '.division/design/', ok: files.exists.design, open: files.openDesign },
 				].map(f => (
