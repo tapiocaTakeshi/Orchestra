@@ -44,6 +44,7 @@ import { availableTools, InternalToolInfo } from '../../common/prompt/prompts.js
 import { generateUuid } from '../../../../../base/common/uuid.js';
 import { extractSearchReplaceBlocks } from '../../common/helpers/extractCodeFromResult.js';
 import { DESIGN_DIR, DESIGN_INDEX_PAGE, LEGACY_DESIGN_FILE, sortDesignPageNames, splitDesignPages } from '../../common/designPages.js';
+import { MissingDeliverable, applyTaskStreamEvent, finishTaskStream, missingDeliverablesMarkdown, newTaskStreamState } from '../../common/divisionTaskStream.js';
 import { CHANGES_FILE, CHANGES_HEADER, DRIFT_CHECK_PROMPT, DRIFT_FILE, GOAL_FILE, changeEntry, driftCheckInput, driftReport, goalDocument, goalInstructionBlock, hasDocumentsToCheck, latestChangeNote, lineChanges, parseDriftVerdict } from '../../common/divisionGoal.js';
 import { DivisionWorkflow, loopLabel, normalizeWorkflow, tasksToWorkflow, WORKFLOW_FILE_NAME, workflowErrors, WorkflowLoopTag, WorkflowWhileCheck, workflowToTasks } from '../../common/divisionWorkflow.js';
 import { extractSearchedSites, mergeSearchedSites, logSearchedSites, searchedSitesMarkdown, isDefaultWebSearchEnabled, isWebSearchRejectedError } from '../../common/searchedSites.js';
@@ -1205,9 +1206,11 @@ const FLOW_ROLE_TO_FILENAME: Record<string, string> = {
 // ```html <file name> block. Every page is written to .division/design/<name>.html;
 // pages the designer did not output this time are kept. Returns the written paths.
 const writeDesignPages = (divisionDir: string, content: string): string[] => {
+	const pages = splitDesignPages(content);
+	if (pages.length === 0) { return []; }
 	const dir = path.join(divisionDir, DESIGN_DIR);
 	fs.mkdirSync(dir, { recursive: true });
-	return splitDesignPages(content).map(page => {
+	return pages.map(page => {
 		const filePath = path.join(dir, page.name);
 		fs.writeFileSync(filePath, page.html, 'utf-8');
 		return filePath;
@@ -1248,6 +1251,7 @@ const saveFlowResultAsMd = (
 		if (filename.startsWith(`${DESIGN_DIR}/`)) {
 			// Appending with a Markdown rule would break the documents, so pages are always replaced.
 			const written = writeDesignPages(divisionDir, content);
+			if (written.length === 0) { return null; }
 			recordLivingDocumentChange(divisionDir, filename, role, _title, request, before, readLivingDocument(divisionDir, filename), snapshot,
 				written.length ? `次のページを更新: ${written.map(p => path.basename(p)).join(', ')}` : undefined);
 			return written.find(p => path.basename(p) === DESIGN_INDEX_PAGE) ?? written[0] ?? null;
@@ -2077,18 +2081,16 @@ const callDivisionTaskExecute = async (
 				output: out,
 				provider: data?.provider || '',
 				durationMs: data?.durationMs || 0,
-				error: data?.error,
+				error: data?.error || (data?.status === 'error' ? data?.errorMsg || 'Execution failed' : undefined),
 			};
 		}
 
-		// SSE streaming response: mirror callDivisionGenerateStream parsing
+		// SSE streaming response (common/divisionTaskStream.ts)
 		const reader = response.body!.getReader();
 		const decoder = new TextDecoder();
 		let sseBuffer = '';
 		let currentEvent = '';
-		let fullOutput = '';
-		let provider = '';
-		let durationMs = 0;
+		const state = newTaskStreamState();
 		let citations: string[] = [];
 
 		while (true) {
@@ -2103,35 +2105,12 @@ const callDivisionTaskExecute = async (
 				if (line.startsWith('event: ')) {
 					currentEvent = line.slice(7).trim();
 				} else if (line.startsWith('data: ')) {
-					const rawData = line.slice(6);
-					if (rawData) {
-						try {
-							const data = JSON.parse(rawData);
-							citations = mergeSearchedSites(citations, extractSearchedSites(data));
-							switch (currentEvent) {
-								case 'chunk':
-								case 'text':
-									if (data.text) {
-										fullOutput += data.text;
-										onChunk(data.text);
-									}
-									break;
-								case 'done':
-								case 'finish':
-									if (data.output) fullOutput = data.output;
-									if (data.provider) provider = data.provider;
-									if (data.durationMs) durationMs = data.durationMs;
-									break;
-								case 'error':
-									return { output: fullOutput, error: data.error || 'Stream error', provider, durationMs };
-								default:
-									if (data.text) {
-										fullOutput += data.text;
-										onChunk(data.text);
-									}
-									break;
-							}
-						} catch (_e) { /* skip malformed JSON */ }
+					let data: any = null;
+					try { data = JSON.parse(line.slice(6)); } catch (_e) { /* skip malformed JSON */ }
+					if (data) {
+						citations = mergeSearchedSites(citations, extractSearchedSites(data));
+						const text = applyTaskStreamEvent(state, currentEvent, data);
+						if (text) onChunk(text);
 					}
 					currentEvent = '';
 				} else if (line.trim() === '') {
@@ -2141,7 +2120,7 @@ const callDivisionTaskExecute = async (
 		}
 
 		logSearchedSites('DivisionAPI', citations);
-		return { output: fullOutput, provider, durationMs, ...(citations.length ? { citations } : {}) };
+		return { ...finishTaskStream(state), ...(citations.length ? { citations } : {}) };
 	} catch (e: any) {
 		if (e?.name === 'AbortError') {
 			return { output: '', error: 'Aborted' };
@@ -4539,6 +4518,28 @@ const sendDivisionAPIChat = async (params: SendChatParams_Internal): Promise<voi
 				return { taskInput, roleContextBlock, result };
 			};
 			const prefetchedTasks = new Map<number, ReturnType<typeof startTaskExecute>>();
+			/** このラウンドで .division に保存できなかった成果物。最後にまとめて知らせる。 */
+			const missingDeliverables: MissingDeliverable[] = [];
+			/** ロールの成果物を .division に保存する。保存できなければ理由を控える。 */
+			const saveDeliverable = (task: OrchestrationTaskLike, output: string, problem?: string): { mdFileName: string; mdFilePath: string } | null => {
+				const file = FLOW_ROLE_TO_FILENAME[(task.role || '').toLowerCase()];
+				if (!file) return null;
+				const isDesign = file.startsWith(`${DESIGN_DIR}/`);
+				const reason = problem
+					?? (!output.trim() ? '回答が空でした'
+						: !workspaceFolderPath ? 'フォルダを開いていないため、保存先がありません'
+							: undefined);
+				if (!reason && workspaceFolderPath
+					&& saveFlowResultAsMd(workspaceFolderPath, task.role, task.title || '', output, sessionId || 'task', false, currentInput)) {
+					if (isLivingDocument(file)) livingDocsChangedSinceDriftCheck = true;
+					return buildMdFileInfo(workspaceFolderPath, task.role);
+				}
+				// coder の成果物は実ファイルなので、CODER.md が無くても知らせない。
+				if (!isCodeRole((task.role || '').toLowerCase())) {
+					missingDeliverables.push({ role: task.role, title: task.title || '', file: isDesign ? `${DESIGN_DIR}/` : file, reason: reason ?? (isDesign ? '回答に画面の HTML がありませんでした' : 'ファイルに書き込めませんでした') });
+				}
+				return null;
+			};
 			/** 目標を達成した while ループ: この回以降は飛ばす */
 			const finishedLoops = new Map<string, number>();
 
@@ -4737,7 +4738,8 @@ const sendDivisionAPIChat = async (params: SendChatParams_Internal): Promise<voi
 				// Server-side で既に output がついているケース
 				if (task.output && task.output.trim()) {
 					appendText(`(サーバー実行済み)\n\n${task.output}\n\n`);
-					taskOutputs.push({ role: task.role, title: task.title || '', output: task.output });
+					const doneInfo = saveDeliverable(task, task.output);
+					taskOutputs.push({ role: task.role, title: task.title || '', output: task.output, mdFileName: doneInfo?.mdFileName, mdFilePath: doneInfo?.mdFilePath });
 					continue;
 				}
 
@@ -4810,6 +4812,7 @@ const sendDivisionAPIChat = async (params: SendChatParams_Internal): Promise<voi
 				if (execResult.error) {
 					const errMsg = `(execution failed: ${execResult.error})`;
 					appendText(`\n\n⚠️ ${task.role} 実行エラー: ${execResult.error}\n\n`);
+					saveDeliverable(task, '', execResult.error);
 					taskOutputs.push({ role: task.role, title: task.title || '', output: errMsg });
 					continue;
 				}
@@ -4845,17 +4848,14 @@ const sendDivisionAPIChat = async (params: SendChatParams_Internal): Promise<voi
 				restoreGoalIfChanged();
 
 				// 既知のロールは .division/*.md にも保存
-				const mdInfo = (output && workspaceFolderPath) ? buildMdFileInfo(workspaceFolderPath, role) : null;
-				if (mdInfo && workspaceFolderPath) {
-					saveFlowResultAsMd(workspaceFolderPath, task.role, task.title || '', output, sessionId || 'task', false, currentInput);
-					if (isLivingDocument(mdInfo.mdFileName)) livingDocsChangedSinceDriftCheck = true;
-				}
+				const mdInfo = saveDeliverable(task, output);
 				taskOutputs.push({ role: task.role, title: task.title || '', output, mdFileName: mdInfo?.mdFileName, mdFilePath: mdInfo?.mdFilePath });
 
 				if (mdInfo && maybePauseForApproval(task.role, output, mdInfo, i + 1, false, !!task.approval)) return;
 			}
 			commitParallelLog(false);
 			prefetchedTasks.clear();
+			appendText(missingDeliverablesMarkdown(missingDeliverables));
 
 			// =============================================
 			// コマンド実行: このラウンドでエージェントが出したコマンドを作業フォルダで実行する

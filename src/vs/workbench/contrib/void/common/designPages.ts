@@ -57,14 +57,11 @@ function nameFromComment(html: string): string | null {
 	return m ? sanitizeDesignPageName(m[1]) : null;
 }
 
-const wrapPlainText = (content: string): string => {
-	const escaped = content.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-	return `<!DOCTYPE html>\n<html lang="ja">\n<head><meta charset="utf-8"><title>DESIGN</title></head>\n<body><pre style="white-space:pre-wrap;font:14px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem">${escaped}</pre></body>\n</html>\n`;
-};
-
 /**
  * Designer の出力を画面ごとのページに分ける。
- * HTML が 1 つも無ければ、文章をそのまま表示する index.html 1 枚にする (ファイルは必ずできる)。
+ * 途中で切れて閉じていないブロックも、書かれたところまでをページにする。
+ * HTML が 1 つも無ければ空の配列を返す。文章だけの返答 (「これからデザインします」など) をページにすると、
+ * デザインができたように見え、前のデザインも上書きしてしまうため、保存せずに呼び出し元が知らせる。
  */
 export function splitDesignPages(content: string): DesignPage[] {
 	const pages: DesignPage[] = [];
@@ -81,7 +78,8 @@ export function splitDesignPages(content: string): DesignPage[] {
 		pages.push({ name: n, html: html.trim() + '\n' });
 	};
 
-	const fence = /```([^\n`]*)\n([\s\S]*?)\n```/g;
+	// 閉じる ``` が無いのは最後のブロックだけ (出力の上限で切れた場合)
+	const fence = /```([^\n`]*)\n([\s\S]*?)(?:\n```|$(?![\s\S]))/g;
 	let m: RegExpExecArray | null;
 	let last = 0;
 	while ((m = fence.exec(content))) {
@@ -96,12 +94,12 @@ export function splitDesignPages(content: string): DesignPage[] {
 	if (pages.length) { return pages; }
 
 	// コードブロックが無い: 素の HTML 文書が並んでいればそれぞれをページにする
-	const docs = content.match(/<!DOCTYPE html[\s\S]*?<\/html>/gi);
+	const docs = content.match(/<!DOCTYPE html[\s\S]*?(?:<\/html>|$(?![\s\S]))/gi);
 	if (docs?.length) {
 		for (const d of docs) { add(nameFromComment(d), d); }
 		return pages;
 	}
-	return [{ name: DESIGN_INDEX_PAGE, html: wrapPlainText(content) }];
+	return pages;
 }
 
 /** ページ名の並び順: index.html を先頭に、あとは名前順 */
