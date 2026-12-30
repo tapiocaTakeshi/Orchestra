@@ -298,6 +298,8 @@ const ORCHESTRA_THEMES = [
 	{ id: 'orchestra.theme.light', themeName: 'Orchestra Light' },
 	{ id: 'orchestra.theme.dark', themeName: 'Orchestra Dark' },
 	{ id: 'orchestra.theme.sunRed', themeName: 'Sun Red' },
+	{ id: 'orchestra.theme.glassDark', themeName: 'Liquid Glass Dark' },
+	{ id: 'orchestra.theme.glassLight', themeName: 'Liquid Glass Light' },
 ]
 for (const { id, themeName } of ORCHESTRA_THEMES) {
 	registerAction2(class extends Action2 {

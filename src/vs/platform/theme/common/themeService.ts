@@ -209,6 +209,8 @@ export class Themable extends Disposable {
 export interface IPartsSplash {
 	zoomLevel: number | undefined;
 	baseTheme: ThemeTypeSelector;
+	/** The theme draws translucent surfaces, so the desktop may show through the window. */
+	translucent?: boolean;
 	colorInfo: {
 		background: string;
 		foreground: string | undefined;

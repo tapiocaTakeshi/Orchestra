@@ -287,7 +287,8 @@
 		let shellForeground;
 		if (data) {
 			baseTheme = data.baseTheme;
-			shellBackground = data.colorInfo.editorBackground;
+			// a translucent editor background would let the restored parts show through the splash
+			shellBackground = data.translucent ? data.colorInfo.background : data.colorInfo.editorBackground;
 			shellForeground = data.colorInfo.foreground;
 		} else if (configuration.autoDetectHighContrast && configuration.colorScheme.highContrast) {
 			if (configuration.colorScheme.dark) {

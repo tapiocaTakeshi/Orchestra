@@ -65,7 +65,7 @@ export const translations = {
 
 	// Settings - General - Theme
 	'general.theme.title': { en: 'Theme', ja: 'テーマ' },
-	'general.theme.subtitle': { en: 'Switch the color scheme of the whole editor. Sun Red is a warm sunset-inspired palette.', ja: 'エディタ全体の配色を切り替えます。Sun Red は暖色寄りのサンセット系カラーです。' },
+	'general.theme.subtitle': { en: 'Switch the color scheme of the whole editor. Sun Red is a warm sunset-inspired palette. Glass is a translucent, liquid-glass look.', ja: 'エディタ全体の配色を切り替えます。Sun Red は暖色寄りのサンセット系カラー、グラスは透明感のあるリキッドグラスです。' },
 
 	// Settings - General - Built-in Settings
 	'general.builtIn.title': { en: 'Built-in Settings', ja: '組み込み設定' },
@@ -520,6 +520,8 @@ export const translations = {
 	'theme.light': { en: 'Light', ja: 'ライト' },
 	'theme.dark': { en: 'Dark', ja: 'ダーク' },
 	'theme.sunRed': { en: 'Sun Red', ja: 'サンレッド' },
+	'theme.glassDark': { en: 'Glass Dark', ja: 'グラス ダーク' },
+	'theme.glassLight': { en: 'Glass Light', ja: 'グラス ライト' },
 
 	// Settings - エージェントを動かす場所 (クラウド / ローカル) の既定
 	'general.uiMode.title': { en: 'Where agents run', ja: 'エージェントを動かす場所' },

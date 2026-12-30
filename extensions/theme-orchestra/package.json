@@ -1,7 +1,7 @@
 {
   "name": "theme-orchestra",
   "displayName": "Orchestra Theme",
-  "description": "Orchestra 公式カラーテーマ。無彩色のグレーを基調とした Dark / Light テーマ。",
+  "description": "Orchestra 公式カラーテーマ。無彩色のグレーを基調とした Dark / Light テーマと、透明な Liquid Glass テーマ。",
   "version": "1.0.0",
   "publisher": "vscode",
   "license": "MIT",
@@ -24,6 +24,18 @@
         "label": "Orchestra Light",
         "uiTheme": "vs",
         "path": "./themes/orchestra-light-color-theme.json"
+      },
+      {
+        "id": "Liquid Glass Dark",
+        "label": "Liquid Glass Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/liquid-glass-dark-color-theme.json"
+      },
+      {
+        "id": "Liquid Glass Light",
+        "label": "Liquid Glass Light",
+        "uiTheme": "vs",
+        "path": "./themes/liquid-glass-light-color-theme.json"
       }
     ]
   },

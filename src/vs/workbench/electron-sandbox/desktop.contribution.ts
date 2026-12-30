@@ -279,6 +279,13 @@ import { registerWorkbenchContribution2, WorkbenchPhase } from '../common/contri
 				'scope': ConfigurationScope.APPLICATION,
 				'included': isMacintosh
 			},
+			'window.desktopTranslucency': {
+				'type': 'boolean',
+				'default': isMacintosh,
+				'scope': ConfigurationScope.APPLICATION,
+				'markdownDescription': localize('window.desktopTranslucency', "If enabled, the blurred desktop shows through the window while a translucent color theme such as Liquid Glass is active. On Windows this requires Windows 11 22H2 or later."),
+				'included': isMacintosh || isWindows
+			},
 			'window.clickThroughInactive': {
 				'type': 'boolean',
 				'default': true,
