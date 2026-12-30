@@ -203,6 +203,7 @@ export class XtermTerminal extends Disposable implements IXtermTerminal, IDetach
 			documentOverride: layoutService.mainContainer.ownerDocument,
 			altClickMovesCursor: config.altClickMovesCursor && editorOptions.multiCursorModifier === 'alt',
 			scrollback: config.scrollback,
+			allowTransparency: this._hasTranslucentBackground(),
 			theme: this.getXtermTheme(),
 			drawBoldTextInBrightColors: config.drawBoldTextInBrightColors,
 			fontFamily: font.fontFamily,
@@ -848,7 +849,12 @@ export class XtermTerminal extends Disposable implements IXtermTerminal, IDetach
 		};
 	}
 
+	private _hasTranslucentBackground(theme: IColorTheme = this._themeService.getColorTheme()): boolean {
+		return this._xtermColorProvider.getBackgroundColor(theme)?.isOpaque() === false;
+	}
+
 	private _updateTheme(theme?: IColorTheme): void {
+		this.raw.options.allowTransparency = this._hasTranslucentBackground(theme);
 		this.raw.options.theme = this.getXtermTheme(theme);
 	}
 

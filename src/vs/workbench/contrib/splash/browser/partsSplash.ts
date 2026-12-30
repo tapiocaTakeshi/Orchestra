@@ -9,7 +9,7 @@ import { Color } from '../../../../base/common/color.js';
 import { Event } from '../../../../base/common/event.js';
 import { DisposableStore, MutableDisposable } from '../../../../base/common/lifecycle.js';
 import { editorBackground, foreground } from '../../../../platform/theme/common/colorRegistry.js';
-import { getThemeTypeSelector, IThemeService } from '../../../../platform/theme/common/themeService.js';
+import { getThemeTypeSelector, IColorTheme, IThemeService } from '../../../../platform/theme/common/themeService.js';
 import { DEFAULT_EDITOR_MIN_DIMENSIONS } from '../../../browser/parts/editor/editor.js';
 import * as themes from '../../../common/theme.js';
 import { IWorkbenchLayoutService, Parts, Position } from '../../../services/layout/browser/layoutService.js';
@@ -56,6 +56,16 @@ export class PartsSplash {
 			savePartsSplashSoon();
 		});
 
+		// Going to or from a translucent theme changes the native window, so do not wait for idle.
+		let wasTranslucent = this._isTranslucentTheme(_themeService.getColorTheme());
+		_themeService.onDidColorThemeChange(theme => {
+			const isTranslucent = this._isTranslucentTheme(theme);
+			if (isTranslucent !== wasTranslucent && lifecycleService.phase >= LifecyclePhase.Restored) {
+				this._savePartsSplash();
+			}
+			wasTranslucent = isTranslucent;
+		}, undefined, this._disposables);
+
 		_configService.onDidChangeConfiguration(e => {
 			if (e.affectsConfiguration(TitleBarSetting.TITLE_BAR_STYLE)) {
 				this._didChangeTitleBarStyle = true;
@@ -74,6 +84,7 @@ export class PartsSplash {
 		this._partSplashService.saveWindowSplash({
 			zoomLevel: this._configService.getValue<undefined>('window.zoomLevel'),
 			baseTheme: getThemeTypeSelector(theme.type),
+			translucent: this._isTranslucentTheme(theme),
 			colorInfo: {
 				foreground: theme.getColor(foreground)?.toString(),
 				background: Color.Format.CSS.formatHex(theme.getColor(editorBackground) || themes.WORKBENCH_BACKGROUND(theme)),
@@ -101,6 +112,10 @@ export class PartsSplash {
 				windowBorderRadius: this._layoutService.getMainWindowBorderRadius()
 			}
 		});
+	}
+
+	private _isTranslucentTheme(theme: IColorTheme): boolean {
+		return theme.getColor(editorBackground)?.isOpaque() === false;
 	}
 
 	private _shouldSaveLayoutInfo(): boolean {

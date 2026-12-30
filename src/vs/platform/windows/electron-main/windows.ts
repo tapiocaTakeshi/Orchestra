@@ -156,7 +156,8 @@ export function defaultBrowserWindowOptions(accessor: ServicesAccessor, windowSt
 			// https://github.com/microsoft/vscode/issues/239228
 			enableDeprecatedPaste: true,
 		},
-		experimentalDarkMode: true
+		experimentalDarkMode: true,
+		...themeMainService.getTranslucentWindowOptions()
 	};
 
 	if (isLinux) {
@@ -200,7 +201,8 @@ export function defaultBrowserWindowOptions(accessor: ServicesAccessor, windowSt
 				// to use on initialization, but prefer to keep things
 				// simple as it is temporary and not noticeable
 
-				const titleBarColor = themeMainService.getWindowSplash(undefined)?.colorInfo.titleBarBackground ?? themeMainService.getBackgroundColor();
+				const splash = themeMainService.getWindowSplash(undefined);
+				const titleBarColor = (splash?.translucent ? undefined : splash?.colorInfo.titleBarBackground) ?? themeMainService.getBackgroundColor(); // only hex colors work here
 				const symbolColor = Color.fromHex(titleBarColor).isDarker() ? '#FFFFFF' : '#000000';
 
 				options.titleBarOverlay = {
