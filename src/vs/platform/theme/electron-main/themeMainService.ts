@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import electron from 'electron';
+import { release } from 'os';
 import { Emitter, Event } from '../../../base/common/event.js';
 import { Disposable } from '../../../base/common/lifecycle.js';
 import { isLinux, isMacintosh, isWindows } from '../../../base/common/platform.js';
@@ -27,6 +28,9 @@ const DEFAULT_BG_HC_LIGHT = '#FFFFFF';
 const THEME_STORAGE_KEY = 'theme';
 const THEME_BG_STORAGE_KEY = 'themeBackground';
 
+// Lets the native material (vibrancy / acrylic) behind the page show through
+const TRANSPARENT_BG = '#00000000';
+
 const THEME_WINDOW_SPLASH_KEY = 'windowSplash';
 const THEME_WINDOW_SPLASH_WORKSPACE_OVERRIDE_KEY = 'windowSplashWorkspaceOverride';
 
@@ -34,6 +38,7 @@ namespace ThemeSettings {
 	export const DETECT_COLOR_SCHEME = 'window.autoDetectColorScheme';
 	export const DETECT_HC = 'window.autoDetectHighContrast';
 	export const SYSTEM_COLOR_THEME = 'window.systemColorTheme';
+	export const DESKTOP_TRANSLUCENCY = 'window.desktopTranslucency';
 }
 
 export const IThemeMainService = createDecorator<IThemeMainService>('themeMainService');
@@ -45,6 +50,12 @@ export interface IThemeMainService {
 	readonly onDidChangeColorScheme: Event<IColorScheme>;
 
 	getBackgroundColor(): string;
+
+	/**
+	 * Window options that put the blurred desktop behind the page, or `undefined`
+	 * when the current theme, the settings or the OS call for an opaque window.
+	 */
+	getTranslucentWindowOptions(): electron.BrowserWindowConstructorOptions | undefined;
 
 	saveWindowSplash(windowId: number | undefined, workspace: IBaseWorkspaceIdentifier | undefined, splash: IPartsSplash): void;
 	getWindowSplash(workspace: IBaseWorkspaceIdentifier | undefined): IPartsSplash | undefined;
@@ -72,6 +83,16 @@ export class ThemeMainService extends Disposable implements IThemeMainService {
 		}
 		this.updateSystemColorTheme();
 
+		// Desktop translucency
+		this._register(this.configurationService.onDidChangeConfiguration(e => {
+			if (e.affectsConfiguration(ThemeSettings.DESKTOP_TRANSLUCENCY)) {
+				for (const window of getAllWindowsExcludingOffscreen()) {
+					this.updateWindowMaterial(window, this.getBackgroundColor());
+				}
+				this.updateSystemColorTheme();
+			}
+		}));
+
 		// Color Scheme changes
 		this._register(Event.fromNodeEventEmitter(electron.nativeTheme, 'updated')(() => this._onDidChangeColorScheme.fire(this.getColorScheme())));
 	}
@@ -96,7 +117,12 @@ export class ThemeMainService extends Disposable implements IThemeMainService {
 					}
 					break;
 				default:
-					electron.nativeTheme.themeSource = 'system';
+					if (this.isDesktopTranslucent()) {
+						// the native material follows the app appearance: keep it in line with the theme
+						electron.nativeTheme.themeSource = this.getStoredBaseTheme() === ThemeTypeSelector.VS ? 'light' : 'dark';
+					} else {
+						electron.nativeTheme.themeSource = 'system';
+					}
 					break;
 			}
 
@@ -222,10 +248,42 @@ export class ThemeMainService extends Disposable implements IThemeMainService {
 	private updateBackgroundColor(windowId: number, splash: IPartsSplash): void {
 		for (const window of getAllWindowsExcludingOffscreen()) {
 			if (window.id === windowId) {
-				window.setBackgroundColor(splash.colorInfo.background);
+				this.updateWindowMaterial(window, splash.colorInfo.background);
 				break;
 			}
 		}
+	}
+
+	private isDesktopTranslucent(): boolean {
+		if (!this.stateService.getItem<IPartsSplash>(THEME_WINDOW_SPLASH_KEY)?.translucent) {
+			return false;
+		}
+		// the default is registered in the workbench only, so the main process has to know it too
+		if (!(this.configurationService.getValue<boolean | undefined>(ThemeSettings.DESKTOP_TRANSLUCENCY) ?? isMacintosh)) {
+			return false;
+		}
+		// Acrylic needs Windows 11 22H2. Without a material, a transparent window is just black.
+		return isMacintosh || (isWindows && Number(release().split('.')[2]) >= 22621);
+	}
+
+	getTranslucentWindowOptions(): electron.BrowserWindowConstructorOptions | undefined {
+		if (!this.isDesktopTranslucent()) {
+			return undefined;
+		}
+		return {
+			backgroundColor: TRANSPARENT_BG,
+			...(isMacintosh ? { vibrancy: 'under-window' } : { backgroundMaterial: 'acrylic' })
+		};
+	}
+
+	private updateWindowMaterial(window: electron.BrowserWindow, opaqueBackground: string): void {
+		const translucent = this.isDesktopTranslucent();
+		if (isMacintosh) {
+			window.setVibrancy(translucent ? 'under-window' : null);
+		} else if (isWindows) {
+			window.setBackgroundMaterial(translucent ? 'acrylic' : 'auto');
+		}
+		window.setBackgroundColor(translucent ? TRANSPARENT_BG : opaqueBackground);
 	}
 
 	getWindowSplash(workspace: IBaseWorkspaceIdentifier | undefined): IPartsSplash | undefined {

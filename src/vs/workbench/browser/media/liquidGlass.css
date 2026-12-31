@@ -1,0 +1,139 @@
+/*---------------------------------------------------------------------------------------------
+ *  Liquid Glass — `Liquid Glass Dark` / `Liquid Glass Light` テーマのときだけ効く
+ *
+ *  面の色 (半透明) はテーマの JSON が持つ。ここでは次の 3 つだけを足す:
+ *    1. ガラスの後ろの光 (.monaco-workbench の背景)。半透明なので、macOS などではデスクトップも透ける
+ *    2. パネルの角丸と、縁のハイライト
+ *    3. 浮いている部品 (コマンドパレット・通知・補完など) のぼかし
+ *
+ *  パネルそのものに backdrop-filter は使わない: 後ろは滑らかな光だけなのでぼかしても見た目は変わらず、
+ *  position: fixed の子 (メニューなど) の基準位置がずれるため。
+ *--------------------------------------------------------------------------------------------*/
+
+.monaco-workbench[class*="liquid-glass-dark"] {
+	--glass-base: #0e121c;
+	--glass-solid: #1d2233;
+	--glass-tint: rgba(14, 18, 28, 0.35);
+	--glass-light-1: rgba(72, 118, 255, 0.60);
+	--glass-light-2: rgba(168, 85, 247, 0.50);
+	--glass-light-3: rgba(20, 184, 196, 0.48);
+	--glass-light-4: rgba(236, 72, 153, 0.32);
+	--glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.20), inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+	--glass-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+}
+
+.monaco-workbench[class*="liquid-glass-light"] {
+	--glass-base: #eaf0fb;
+	--glass-solid: #ffffff;
+	--glass-tint: rgba(234, 240, 251, 0.45);
+	--glass-light-1: rgba(96, 156, 255, 0.60);
+	--glass-light-2: rgba(186, 140, 255, 0.50);
+	--glass-light-3: rgba(74, 212, 214, 0.48);
+	--glass-light-4: rgba(255, 150, 190, 0.45);
+	--glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.45);
+	--glass-shadow: 0 18px 48px rgba(40, 60, 110, 0.22);
+}
+
+/* 1. ガラスの後ろの光 ------------------------------------------------------- */
+
+.monaco-workbench[class*="liquid-glass-"] {
+	background-color: var(--glass-tint);
+	background-image:
+		radial-gradient(60% 70% at 8% 4%, var(--glass-light-1), transparent 70%),
+		radial-gradient(55% 65% at 96% 12%, var(--glass-light-2), transparent 70%),
+		radial-gradient(60% 60% at 78% 100%, var(--glass-light-3), transparent 70%),
+		radial-gradient(50% 55% at 18% 100%, var(--glass-light-4), transparent 70%);
+}
+
+/* ブラウザ版はウィンドウ側の下地が無い */
+.monaco-workbench.web[class*="liquid-glass-"] {
+	background-color: var(--glass-base);
+}
+
+/* 2. パネル ----------------------------------------------------------------- */
+
+/* タイトルバーの背景は JS が不透明な色を直接書くので !important が要る */
+.monaco-workbench[class*="liquid-glass-"] .part.titlebar,
+.monaco-workbench[class*="liquid-glass-"] .part.titlebar .window-appicon-badge {
+	background-color: transparent !important;
+}
+
+.monaco-workbench[class*="liquid-glass-"] .part.sidebar,
+.monaco-workbench[class*="liquid-glass-"] .part.auxiliarybar,
+.monaco-workbench[class*="liquid-glass-"] .part.panel,
+.monaco-workbench[class*="liquid-glass-"] .part.editor > .content .editor-group-container {
+	border-radius: 14px;
+	box-shadow: var(--glass-rim);
+	overflow: hidden;
+}
+
+/* 半透明の面を重ねると濃くなるので、内側の背景は塗らない */
+.monaco-workbench[class*="liquid-glass-"] .part.editor .monaco-editor,
+.monaco-workbench[class*="liquid-glass-"] .part.editor .monaco-editor .margin,
+.monaco-workbench[class*="liquid-glass-"] .part.editor .monaco-editor-background,
+.monaco-workbench[class*="liquid-glass-"] .part.panel > .content .monaco-editor,
+.monaco-workbench[class*="liquid-glass-"] .part.panel > .content .monaco-editor .margin,
+.monaco-workbench[class*="liquid-glass-"] .part.panel > .content .monaco-editor .monaco-editor-background {
+	background-color: transparent;
+}
+
+/* 一覧の背景は !important が要る (listWidget.ts が一覧ごとの ID 付きの規則を後から足す) */
+.monaco-workbench[class*="liquid-glass-"] .part .pane-body .monaco-list .monaco-list-rows {
+	background: transparent !important;
+}
+
+/* エージェントの画面はコードの画面の上に重なっている。透けて下が見えないように、前面にある間は下を消す */
+.monaco-workbench[class*="liquid-glass-"].orchestra-agent-view-front .part:not(.titlebar) {
+	opacity: 0;
+}
+
+.monaco-workbench[class*="liquid-glass-"] > .orchestra-agent-workspace {
+	background: transparent !important;
+}
+
+/* 設定は会話の上に重なるので、開いている間は会話の側を消す (cloudAgentsPane.ts が inert を付ける) */
+.monaco-workbench[class*="liquid-glass-"] .orchestra-agent-workspace-main[inert] {
+	opacity: 0;
+}
+
+/* 画面全体を覆う初回の案内と、確認などのダイアログの面は、下の文字と重ならないよう透けさせない */
+.monaco-workbench[class*="liquid-glass-"] .void-onboarding-container .void-scope {
+	--void-bg-2: var(--glass-solid);
+	--void-bg-3: var(--glass-base);
+}
+
+.monaco-workbench[class*="liquid-glass-"] .void-scope .void-fixed.void-inset-0 {
+	--void-bg-2: var(--glass-solid);
+	--void-bg-3: var(--glass-solid);
+}
+
+/* 3. 浮いている部品 --------------------------------------------------------- */
+
+.monaco-workbench[class*="liquid-glass-"] .quick-input-widget,
+.monaco-workbench[class*="liquid-glass-"] .notifications-center,
+.monaco-workbench[class*="liquid-glass-"] .notifications-toasts .notification-toast,
+.monaco-workbench[class*="liquid-glass-"] .monaco-hover,
+.monaco-workbench[class*="liquid-glass-"] .monaco-dialog-box,
+.monaco-workbench[class*="liquid-glass-"] .monaco-editor .suggest-widget,
+.monaco-workbench[class*="liquid-glass-"] .monaco-editor .find-widget {
+	backdrop-filter: blur(28px) saturate(180%);
+	box-shadow: var(--glass-rim), var(--glass-shadow) !important;
+}
+
+.monaco-workbench[class*="liquid-glass-"] .quick-input-widget {
+	border-radius: 18px;
+}
+
+/* 通知の外枠は影を四角く切り取るので、縁のハイライトだけにする */
+.monaco-workbench[class*="liquid-glass-"] .notifications-toasts .notification-toast {
+	box-shadow: var(--glass-rim) !important;
+}
+
+/* OS の「透明度を下げる」がオンのときは、透けさせない --------------------------- */
+
+@media (prefers-reduced-transparency: reduce) {
+	.monaco-workbench[class*="liquid-glass-"] {
+		background-color: var(--glass-base);
+		background-image: none;
+	}
+}

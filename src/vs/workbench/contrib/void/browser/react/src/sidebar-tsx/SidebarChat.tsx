@@ -31,7 +31,7 @@ import { AgentRole, ChatMode, displayInfoOfProviderName, contextTags, contextTag
 import { ICommandService } from '../../../../../../../platform/commands/common/commands.js';
 import { WarningBox } from '../void-settings-tsx/WarningBox.js';
 import { getModelCapabilities, getIsReasoningEnabledState } from '../../../../common/modelCapabilities.js';
-import { AlertTriangle, ArrowUp, File, Ban, Check, ChevronDown, ChevronRight, Dot, FileIcon, Pencil, Undo, Undo2, X, Flag, Copy as CopyIcon, Info, CirclePlus, Ellipsis, CircleEllipsis, Folder, ALargeSmall, TypeOutline, Text, Image as ImageIcon, Paperclip, Palette, Blocks, SendHorizontal, Code, Package, RotateCcw, ListPlus, Sun, Moon, Flame, ClipboardCheck, CornerUpLeft, CheckCircle2, Circle, CircleDot, Download as DownloadIcon, ExternalLink as ExternalLinkIcon, Coins, Repeat, LogIn, Square } from 'lucide-react';
+import { AlertTriangle, ArrowUp, File, Ban, Check, ChevronDown, ChevronRight, Dot, FileIcon, Pencil, Undo, Undo2, X, Flag, Copy as CopyIcon, Info, CirclePlus, Ellipsis, CircleEllipsis, Folder, ALargeSmall, TypeOutline, Text, Image as ImageIcon, Paperclip, Palette, Blocks, SendHorizontal, Code, Package, RotateCcw, ListPlus, Sun, Moon, Flame, Droplet, ClipboardCheck, CornerUpLeft, CheckCircle2, Circle, CircleDot, Download as DownloadIcon, ExternalLink as ExternalLinkIcon, Coins, Repeat, LogIn, Square } from 'lucide-react';
 import { ChatMessage, CheckpointEntry, StagingSelectionItem, ToolMessage } from '../../../../common/chatThreadServiceTypes.js';
 import { WorkflowReview } from '../workflow-tsx/WorkflowReview.js';
 import { approvalTypeOfBuiltinToolName, ApplyPatchFileResult, BuiltinToolCallParams, BuiltinToolName, ToolName, LintErrorItem, ToolApprovalType, toolApprovalTypes } from '../../../../common/toolsServiceTypes.js';
@@ -5355,25 +5355,30 @@ const EditToolSoFar = ({ toolCallSoFar, }: { toolCallSoFar: RawToolCallObj }) =>
 
 
 // ─── Theme Switcher ──────────────────────────────────────
-// 3 つのテーマ (Light / Dark / Sun Red) をサイクル切替するボタン。
+// テーマ (Light / Dark / Sun Red / Liquid Glass) を選ぶボタン。
 // 内部的には VS Code 設定 `workbench.colorTheme` を更新するだけ。
-type OrchestraThemeMode = 'light' | 'dark' | 'sunRed'
+type OrchestraThemeMode = 'light' | 'dark' | 'sunRed' | 'glassDark' | 'glassLight'
 const ORCHESTRA_THEME_NAMES: Record<OrchestraThemeMode, string> = {
 	light: 'Orchestra Light',
 	dark: 'Orchestra Dark',
 	sunRed: 'Sun Red',
+	glassDark: 'Liquid Glass Dark',
+	glassLight: 'Liquid Glass Light',
 }
 const ORCHESTRA_THEME_LABEL_KEYS: Record<OrchestraThemeMode, TranslationKey> = {
 	light: 'theme.light',
 	dark: 'theme.dark',
 	sunRed: 'theme.sunRed',
+	glassDark: 'theme.glassDark',
+	glassLight: 'theme.glassLight',
 }
-const ORCHESTRA_THEME_ORDER: OrchestraThemeMode[] = ['light', 'dark', 'sunRed']
+const ORCHESTRA_THEME_ORDER: OrchestraThemeMode[] = ['light', 'dark', 'sunRed', 'glassDark', 'glassLight']
 
 export const detectOrchestraTheme = (currentName: string | undefined): OrchestraThemeMode => {
 	if (!currentName) return 'dark'
-	if (currentName === ORCHESTRA_THEME_NAMES.sunRed) return 'sunRed'
-	if (currentName === ORCHESTRA_THEME_NAMES.light || currentName.toLowerCase().includes('light')) return 'light'
+	const exact = ORCHESTRA_THEME_ORDER.find(mode => ORCHESTRA_THEME_NAMES[mode] === currentName)
+	if (exact) return exact
+	if (currentName.toLowerCase().includes('light')) return 'light'
 	return 'dark'
 }
 
@@ -5404,11 +5409,12 @@ export const OrchestraThemeSwitcher = () => {
 	const iconOf = (mode: OrchestraThemeMode) => {
 		if (mode === 'light') return <Sun className='w-3.5 h-3.5' />
 		if (mode === 'dark') return <Moon className='w-3.5 h-3.5' />
-		return <Flame className='w-3.5 h-3.5' />
+		if (mode === 'sunRed') return <Flame className='w-3.5 h-3.5' />
+		return <Droplet className='w-3.5 h-3.5' />
 	}
 
 	return (
-		<div className='inline-flex items-center rounded-md border border-void-border-2 bg-void-bg-2/60 p-0.5'>
+		<div className='inline-flex flex-wrap items-center rounded-md border border-void-border-2 bg-void-bg-2/60 p-0.5'>
 			{ORCHESTRA_THEME_ORDER.map(mode => {
 				const isActive = mode === current
 				return (
