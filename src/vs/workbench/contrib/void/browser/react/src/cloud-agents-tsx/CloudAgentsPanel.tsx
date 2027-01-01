@@ -1754,7 +1754,7 @@ const ChangesChip = ({ changes }: { changes: CloudChange[] }) => {
  */
 type FeatureItem = { key: TranslationKey; icon: React.ReactNode } & ({ page: VoidSettingsTab } | { command: string });
 const FEATURE_ITEMS: FeatureItem[] = [
-	{ key: 'workspace.feature.bot', icon: <Bot size={16} />, page: 'bot' },
+	{ key: 'workspace.feature.bot', icon: <Bot size={16} />, command: 'orchestra.bot.open' },
 	{ key: 'workspace.feature.division', icon: <Layers size={16} />, page: 'division' },
 	{ key: 'workspace.feature.kanban', icon: <ListChecks size={16} />, command: VOID_OPEN_KANBAN_COMMAND_ID },
 	{ key: 'workspace.feature.social', icon: <Users size={16} />, page: 'social' },

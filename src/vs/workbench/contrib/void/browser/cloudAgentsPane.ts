@@ -133,7 +133,8 @@ class AgentWorkspaceHost extends Disposable implements IWorkbenchContribution {
 		// エディタ・サイドバーなどの上、メニュー・クイック入力・通知・ダイアログの下
 		this.root = append(this.layoutService.mainContainer, $('.orchestra-agent-workspace'));
 		Object.assign(this.root.style, {
-			position: 'absolute', left: '0', right: '0', bottom: '0', zIndex: '40',
+			// 右側に固定したオーケストラボット (orchestraBotWidget.ts) が開いていれば、その分だけ空ける
+			position: 'absolute', left: '0', right: 'var(--orchestra-bot-side-width, 0px)', bottom: '0', zIndex: '40',
 			background: 'var(--vscode-sideBar-background)',
 		});
 		this._register(toDisposable(() => this.root.remove()));

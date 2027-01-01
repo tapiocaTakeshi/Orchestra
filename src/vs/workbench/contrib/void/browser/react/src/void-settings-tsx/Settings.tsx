@@ -38,7 +38,7 @@ import { UiModeSettings } from './UiModeSettings.js';
 import { ObsidianSettings } from './ObsidianSettings.js';
 import { CostManagementSettings } from './CostManagement.js';
 import { SocialSettings } from './SocialSettings.js';
-import { OrchestraBot } from './OrchestraBot.js';
+import { OrchestraBotSettings } from './OrchestraBotSettings.js';
 import { consumeRequestedVoidSettingsTab, onDidRequestVoidSettingsTab, type VoidSettingsTab } from '../../../voidSettingsTabRequest.js';
 import { uiLanguages, displayInfoOfUILanguage } from '../../../../common/voidSettingsTypes.js';
 
@@ -1909,12 +1909,12 @@ export const Settings = () => {
 								</ErrorBoundary>
 							</div>
 
-							{/* オーケストラボット (アプリ内アシスタント) とそのモデル */}
+							{/* オーケストラボット (アプリ内アシスタント) のモデルと出し方 */}
 							<div className={shouldShowTab('bot') ? `` : 'hidden'} style={sectionOrder('bot')}>
 								<ErrorBoundary>
 									<h2 className="text-3xl mb-2">{t('tab.bot')}</h2>
 									<h4 className="text-void-fg-3 mb-4">{t('bot.subtitle')}</h4>
-									<OrchestraBot />
+									<OrchestraBotSettings />
 								</ErrorBoundary>
 							</div>
 
