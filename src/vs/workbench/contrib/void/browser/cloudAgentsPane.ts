@@ -76,6 +76,7 @@ const FILE_MOVE_GRACE_MS = 1000;
 const featurePageTitle = (tab: VoidSettingsTab): string | undefined => {
 	switch (tab) {
 		case 'division': return nls.localize('orchestraFeature.division', "Division プロジェクト");
+		case 'bot': return nls.localize('orchestraFeature.bot', "オーケストラボット");
 		case 'social': return nls.localize('orchestraFeature.social', "ソーシャル");
 		case 'skills': return nls.localize('orchestraFeature.skills', "スキル");
 		case 'mcp': return nls.localize('orchestraFeature.mcp', "MCP");

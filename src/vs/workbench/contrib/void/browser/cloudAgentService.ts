@@ -48,6 +48,7 @@ import {
 	CLOUD_GOAL_LOOP_DEFAULT,
 	CLOUD_SESSIONS_API_PREFIX,
 	DECISIONS_API_PREFIX,
+	BOT_API_PREFIX,
 	decisionInboxSignature,
 	toCloudDecision,
 	CloudGoalLoopMode,
@@ -89,6 +90,7 @@ import {
 	validateCloudRepoUrl,
 	validateGitHubFullName,
 } from '../common/cloudAgentTypes.js';
+import { BOT_TIMEOUT_MS, BotChatRequest, BotChatResult, toBotAnswer } from '../common/orchestraBot.js';
 import { IEditCodeService } from './editCodeServiceInterface.js';
 import {
 	CloudAgentState,
@@ -343,6 +345,21 @@ const describePullRequestError = (res: CloudAgentResponse): string => {
 	if (code && detail) return detail;
 	if (res.status === 404 && !code) return 'この Division サーバーはプルリクエストの作成に未対応か、セッションが見つかりません。';
 	return describeCloudAgentError(res);
+};
+
+/** オーケストラボットのエラー。共通の文言はクラウドエージェント向けなので、食い違うものだけ言い直す */
+const describeBotError = (res: CloudAgentResponse): string => {
+	const detail = res.data && typeof res.data.error === 'string' ? res.data.error.trim() : '';
+	if (errorCodeOf(res) === 'model_unavailable' && detail) return detail;
+	switch (res.status) {
+		case 0: return /タイムアウト|timeout|abort/i.test(res.error ?? '') ? '時間内に答えが返りませんでした。もう一度送ってください。' : describeCloudAgentError(res);
+		case 402: return 'クレジットが不足しているため、オーケストラボットを使えません。設定の「プラン・支払い方法を管理」からクレジットを追加してください。';
+		case 403: return 'いまのプランではオーケストラボットを使えません。';
+		case 404: return 'この Division サーバーはオーケストラボットにまだ対応していません。';
+		case 429:
+		case 502: return detail || describeCloudAgentError(res);
+		default: return describeCloudAgentError(res);
+	}
 };
 
 const toApiError = (res: CloudAgentResponse, error: string): CloudApiError => ({ ok: false, error, code: errorCodeOf(res), status: res.status });
@@ -1033,14 +1050,15 @@ class CloudAgentService extends Disposable implements ICloudAgentService {
 		}
 	}
 
-	async stop(id: string): Promise<void> {
+	async stop(id: string): Promise<boolean> {
 		const res = await this._request('POST', this._sessionPath(id, '/stop'), {});
 		if (!res.ok) {
 			this._setState({ lastError: describeCloudAgentError(res) });
-			return;
+			return false;
 		}
 		if (res.data?.session) this._upsertSession(res.data.session as CloudSession);
 		void this._fetchEvents(id);
+		return true;
 	}
 
 	async stopAll(): Promise<number> {
@@ -1634,6 +1652,13 @@ class CloudAgentService extends Disposable implements ICloudAgentService {
 		if (signature === this._decisionsSignature && Date.now() - this._decisionsLoadedAt < DECISIONS_INTERVAL_MS) return;
 		this._decisionsSignature = signature;
 		void this.refreshDecisions();
+	}
+
+	async askBot(request: BotChatRequest): Promise<BotChatResult> {
+		const res = await this._request('POST', `${BOT_API_PREFIX}/chat`, request, BOT_TIMEOUT_MS);
+		if (!res.ok) return { ok: false, error: describeBotError(res) };
+		const answer = toBotAnswer(res.data);
+		return answer ? { ok: true, answer } : { ok: false, error: 'ボットから答えが返りませんでした。もう一度送ってください。' };
 	}
 
 	async refreshDecisions(): Promise<void> {
