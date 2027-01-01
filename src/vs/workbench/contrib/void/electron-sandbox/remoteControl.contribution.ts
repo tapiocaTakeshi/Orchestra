@@ -64,6 +64,7 @@ import { DivisionWorkflow, normalizeWorkflow, workflowErrors } from '../common/d
 import { AgentRole, normalizeReasoningEffort, providerNames, RoleAssignment } from '../common/voidSettingsTypes.js';
 import { DESIGN_DIR, LEGACY_DESIGN_FILE, sortDesignPageNames } from '../common/designPages.js';
 import { truncateChatTextForRemote } from '../common/parallelLog.js';
+import { localTaskGroups, localTaskSource } from '../common/taskList.js';
 import { VSBuffer } from '../../../../base/common/buffer.js';
 
 Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).registerConfiguration({
@@ -760,6 +761,7 @@ class OrchestraRemoteControlContribution extends Disposable implements IWorkbenc
 		return {
 			threadId,
 			messages: messages.slice(-MAX_MESSAGES),
+			tasks: localTaskGroups(localTaskSource(thread?.messages ?? []), stream?.llmInfo?.displayContentSoFar ?? '', !!stream?.isRunning),
 			isRunning: !!stream?.isRunning,
 			awaitingApproval,
 			pendingReview,

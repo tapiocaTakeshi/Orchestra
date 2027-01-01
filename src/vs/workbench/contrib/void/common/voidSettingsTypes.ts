@@ -652,6 +652,8 @@ export type GlobalSettings = {
 	syncErrorFixToChat: boolean;
 	enableFastApply: boolean;
 	chatMode: ChatMode;
+	/** オーケストラボットのモデル ("providerId/modelId")。'' ならサーバーの既定 */
+	orchestraBotModel: string;
 	// AI 生成コミットメッセージの出力言語
 	commitMessageLanguage: CommitMessageLanguage;
 	autoApprove: { [approvalType in ToolApprovalType]?: boolean };
@@ -730,6 +732,7 @@ export const defaultGlobalSettings: GlobalSettings = {
 	syncErrorFixToChat: true,
 	enableFastApply: true,
 	chatMode: 'agent',
+	orchestraBotModel: '',
 	commitMessageLanguage: 'auto',
 	// AI チャットが生成したターミナルコマンド (run_command / run_persistent_command) は
 	// 承認待ちで止めず、生成された瞬間に自動実行する。

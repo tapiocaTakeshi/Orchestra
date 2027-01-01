@@ -116,6 +116,8 @@ export type RemotePendingWorkflow = {
 export type RemoteChatState = {
 	threadId: string;
 	messages: RemoteChatMessage[];
+	/** いまの計画のタスクと進み具合 (無ければ空)。古い IDE は返さない */
+	tasks?: import('./taskList.js').TaskGroup[];
 	isRunning: boolean;
 	awaitingApproval: boolean;
 	/** 止まっている理由がフローのレビューなら、その中身。ツール承認なら null */

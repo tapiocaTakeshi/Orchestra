@@ -38,6 +38,7 @@ import { UiModeSettings } from './UiModeSettings.js';
 import { ObsidianSettings } from './ObsidianSettings.js';
 import { CostManagementSettings } from './CostManagement.js';
 import { SocialSettings } from './SocialSettings.js';
+import { OrchestraBot } from './OrchestraBot.js';
 import { consumeRequestedVoidSettingsTab, onDidRequestVoidSettingsTab, type VoidSettingsTab } from '../../../voidSettingsTabRequest.js';
 import { uiLanguages, displayInfoOfUILanguage } from '../../../../common/voidSettingsTypes.js';
 
@@ -1237,7 +1238,7 @@ export const Settings = () => {
 	// サイドバーは用途ごとにまとめる。「すべての設定」で縦に並べたときも、この順番で表示する。
 	const navGroups: { label: string; tabs: Tab[] }[] = [
 		{ label: t('tabGroup.ai'), tabs: ['models', 'providers', 'localProviders', 'featureOptions'] },
-		{ label: t('tabGroup.agents'), tabs: ['division', 'social', 'skills', 'mcp', 'kanban', 'obsidian'] },
+		{ label: t('tabGroup.agents'), tabs: ['bot', 'division', 'social', 'skills', 'mcp', 'kanban', 'obsidian'] },
 		{ label: t('tabGroup.app'), tabs: ['general', 'cost', 'updates'] },
 	];
 	const tabLabel: Record<Tab, string> = {
@@ -1248,6 +1249,7 @@ export const Settings = () => {
 		division: t('tab.division'),
 		cost: t('tab.cost'),
 		social: t('tab.social'),
+		bot: t('tab.bot'),
 		general: t('tab.general'),
 		mcp: t('tab.mcp'),
 		skills: t('tab.skills'),
@@ -1904,6 +1906,15 @@ export const Settings = () => {
 									<h2 className="text-3xl mb-2">{t('cost.title')}</h2>
 									<h4 className="text-void-fg-3 mb-4">{t('cost.subtitle')}</h4>
 									<CostManagementSettings onOpenBilling={() => setShowBillingPanel(true)} />
+								</ErrorBoundary>
+							</div>
+
+							{/* オーケストラボット (アプリ内アシスタント) とそのモデル */}
+							<div className={shouldShowTab('bot') ? `` : 'hidden'} style={sectionOrder('bot')}>
+								<ErrorBoundary>
+									<h2 className="text-3xl mb-2">{t('tab.bot')}</h2>
+									<h4 className="text-void-fg-3 mb-4">{t('bot.subtitle')}</h4>
+									<OrchestraBot />
 								</ErrorBoundary>
 							</div>
 
