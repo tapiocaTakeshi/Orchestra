@@ -68,6 +68,8 @@ export type RemoteChatMessage = {
 	role: 'user' | 'assistant' | 'tool' | 'system' | 'checkpoint' | 'interrupted';
 	text: string;
 	toolName?: string;
+	/** モデルの思考 (assistant のうち、思考があるものだけ)。長ければ途中で切る */
+	reasoning?: string;
 };
 
 /** 目標ループの進め方。PC のチャット欄の「ループ」と同じ設定 (divisionGoalLoopMode) */

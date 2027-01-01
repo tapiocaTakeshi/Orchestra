@@ -101,6 +101,8 @@ Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).regis
 
 /** 1 メッセージあたりの本文の上限。長いツール結果でポーリングが重くならないようにする */
 const MAX_MESSAGE_CHARS = 4_000;
+/** 思考は補足なので、本文より短く切る */
+const MAX_REASONING_CHARS = 2_000;
 /** 1 回のスナップショットに載せる直近メッセージ数 */
 const MAX_MESSAGES = 200;
 const MAX_THREADS = 50;
@@ -127,6 +129,9 @@ type Route = { method: RemoteControlIpcRequest['method']; pattern: RegExp; handl
 
 const truncate = (text: string, max = MAX_MESSAGE_CHARS): string =>
 	text.length > max ? `${text.slice(0, max)}…` : text;
+
+const remoteReasoning = (reasoning: string | undefined): { reasoning?: string } =>
+	reasoning?.trim() ? { reasoning: truncate(reasoning.trim(), MAX_REASONING_CHARS) } : {};
 
 const asObject = (body: unknown): Record<string, unknown> =>
 	body && typeof body === 'object' && !Array.isArray(body) ? body as Record<string, unknown> : {};
@@ -736,8 +741,12 @@ class OrchestraRemoteControlContribution extends Disposable implements IWorkbenc
 		const messages = (thread?.messages ?? []).map(m => this._toRemoteMessage(m)).filter((m): m is RemoteChatMessage => !!m);
 
 		// ストリーミング中の返答はまだ messages に入っていないので末尾に足す
-		if (stream?.isRunning === 'LLM' && stream.llmInfo.displayContentSoFar) {
-			messages.push({ role: 'assistant', text: truncateChatTextForRemote(stream.llmInfo.displayContentSoFar, MAX_MESSAGE_CHARS) });
+		if (stream?.isRunning === 'LLM' && (stream.llmInfo.displayContentSoFar || stream.llmInfo.reasoningSoFar)) {
+			messages.push({
+				role: 'assistant',
+				text: truncateChatTextForRemote(stream.llmInfo.displayContentSoFar, MAX_MESSAGE_CHARS),
+				...remoteReasoning(stream.llmInfo.reasoningSoFar),
+			});
 		} else if (stream?.isRunning === 'tool') {
 			messages.push({ role: 'tool', text: '実行中…', toolName: stream.toolInfo.toolName });
 		}
@@ -796,7 +805,7 @@ class OrchestraRemoteControlContribution extends Disposable implements IWorkbenc
 			case 'user':
 				return { role: 'user', text: truncate(message.displayContent || message.content) };
 			case 'assistant':
-				return { role: 'assistant', text: truncateChatTextForRemote(message.displayContent, MAX_MESSAGE_CHARS) };
+				return { role: 'assistant', text: truncateChatTextForRemote(message.displayContent, MAX_MESSAGE_CHARS), ...remoteReasoning(message.reasoning) };
 			case 'tool': {
 				const text = message.type === 'tool_request' ? '承認待ち'
 					: message.type === 'running_now' ? '実行中…'

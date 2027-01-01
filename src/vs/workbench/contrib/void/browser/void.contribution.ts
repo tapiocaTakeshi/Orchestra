@@ -101,6 +101,8 @@ import './workflowFilePane.js'
 // エージェントの画面そのもの (クラウドとローカルで共通。cloudAgentsPane.js)
 import './cloudAgentService.js'
 import './cloudAgentsPane.js'
+// 画面にいつもいるオーケストラボット (キャラクター / 右側のパネル)
+import './orchestraBotWidget.js'
 import './cloudDocumentAiEdit.js'
 
 // register Division の Web サイトでログインするためのリダイレクト (orchestra://division-auth) 受け口

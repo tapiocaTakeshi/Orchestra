@@ -3,21 +3,20 @@
  *  Licensed under the MIT License. See LICENSE.txt for more information.
  *--------------------------------------------------------------------------------------*/
 
-// オーケストラボット (アプリ内アシスタント) のページ。上にモデルの設定、下に会話。
-// ボットは答えと提案だけを返す。提案は、ここでボタンを押したときに実行する (orchestraBotChat.ts)。
+// オーケストラボット (アプリ内アシスタント) の会話。枠と見出しは OrchestraBotWidget.tsx が出す。
+// ボットは答えと提案だけを返す。提案は、ここでボタンを押したときに実行する (botChatStore.ts)。
 
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUp, Trash2 } from 'lucide-react';
+import { ArrowUp } from 'lucide-react';
 
 import { BotAction, BotActionItem, BotMessage, BotPage, isOpenAction, kanbanOutline, MAX_BOT_INPUT } from '../../../../common/orchestraBot.js';
 import { ChatMarkdownRender } from '../markdown/ChatMarkdownRender.js';
 import { ProseWrapper } from '../sidebar-tsx/SidebarChat.js';
 import { AiLoading } from '../util/AiLoading.js';
-import { useDivisionModelGroups } from '../util/divisionModels.js';
 import { TranslationKey, useTranslation } from '../util/i18n.js';
 import { VoidButtonBgDarken } from '../util/inputs.js';
 import { useAccessor, useCloudAgentState, useSettingsState } from '../util/services.js';
-import { BotRequestOptions, clearBotChat, pressBotAction, retryBot, sendToBot, useBotChat } from './orchestraBotChat.js';
+import { BotRequestOptions, pressBotAction, retryBot, sendToBot, useBotChat } from './botChatStore.js';
 
 const PAGE_KEY: Record<BotPage, TranslationKey> = {
 	projects: 'workspace.feature.division',
@@ -28,32 +27,6 @@ const PAGE_KEY: Record<BotPage, TranslationKey> = {
 	cost: 'workspace.feature.cost',
 };
 const SUGGESTIONS: TranslationKey[] = ['bot.suggest.1', 'bot.suggest.2', 'bot.suggest.3'];
-
-const ModelSelect = () => {
-	const { t } = useTranslation();
-	const settingsService = useAccessor().get('IVoidSettingsService');
-	const model = useSettingsState().globalSettings.orchestraBotModel ?? '';
-	const groups = useDivisionModelGroups();
-	const listed = !model || groups.some(g => g.models.some(m => m.name === model));
-	return (
-		<label className='flex items-center gap-2 text-xs text-void-fg-2 min-w-0'>
-			<span className='shrink-0 font-medium'>{t('bot.model')}</span>
-			<select
-				value={model}
-				onChange={e => { void settingsService.setGlobalSetting('orchestraBotModel', e.target.value); }}
-				className='min-w-0 max-w-[320px] bg-void-bg-1 border border-void-border-3 rounded-sm px-2 py-1 text-xs text-void-fg-1 focus:outline-none focus:border-[var(--vscode-focusBorder)]'
-			>
-				<option value=''>{t('bot.model.auto')}</option>
-				{!listed && <option value={model}>{t('bot.model.unlisted').replace('{model}', model)}</option>}
-				{groups.map(g => (
-					<optgroup key={g.providerId} label={g.title}>
-						{g.models.map(m => <option key={m.name} value={m.name}>{m.modelId}</option>)}
-					</optgroup>
-				))}
-			</select>
-		</label>
-	);
-};
 
 const ActionCard = ({ item, onPress, onOpenSession }: { item: BotActionItem; onPress: () => void; onOpenSession: (id: string) => void }) => {
 	const { t } = useTranslation();
@@ -101,7 +74,7 @@ const Message = ({ message, children }: { message: BotMessage; children?: React.
 		</div>
 	);
 
-export const OrchestraBot = () => {
+export const OrchestraBotChat = ({ autoFocus }: { autoFocus: boolean }) => {
 	const { t } = useTranslation();
 	const accessor = useAccessor();
 	const cloudAgentService = accessor.get('ICloudAgentService');
@@ -113,6 +86,9 @@ export const OrchestraBot = () => {
 	const { messages, busy } = useBotChat(isLoggedIn ? divisionUserId || '' : null);
 	const [draft, setDraft] = useState('');
 	const listRef = useRef<HTMLDivElement | null>(null);
+	const inputRef = useRef<HTMLTextAreaElement | null>(null);
+
+	useEffect(() => { if (autoFocus) inputRef.current?.focus(); }, []);
 
 	useEffect(() => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight; }, [messages.length, busy]);
 
@@ -127,7 +103,12 @@ export const OrchestraBot = () => {
 			},
 		};
 	};
-	const send = (text: string) => { if (sendToBot(cloudAgentService, text, options())) setDraft(''); };
+	const send = (text: string) => {
+		if (!sendToBot(cloudAgentService, text, options())) return;
+		setDraft('');
+		// 例文のボタンは押すと消えるので、フォーカスを入力欄に移す
+		inputRef.current?.focus();
+	};
 	const openSession = (id: string) => { cloudAgentService.select(id); agentWorkspaceService.reveal({ env: 'cloud' }); };
 	const press = (message: BotMessage, index: number, action: BotAction) => {
 		if (action.type === 'open_cloud_agent') { openSession(action.sessionId); return; }
@@ -141,52 +122,44 @@ export const OrchestraBot = () => {
 	};
 
 	const last = messages[messages.length - 1];
+	if (!isLoggedIn) return <div className='p-4 text-sm text-void-fg-3'>{t('bot.signedOut')}</div>;
 	return (
-		<div className='flex flex-col gap-3 max-w-[860px]'>
-			<div className='flex items-center justify-between gap-4'>
-				<ModelSelect />
-				{messages.length > 0 && (
-					<button type='button' title={t('bot.clear')} aria-label={t('bot.clear')} onClick={clearBotChat} className='shrink-0 p-1 text-void-fg-3 hover:text-void-fg-1'><Trash2 size={15} /></button>
+		<>
+			<div ref={listRef} className='flex-1 min-h-0 overflow-y-auto flex flex-col gap-4 p-4' aria-live='polite'>
+				{messages.length === 0 && (
+					<div className='flex flex-col items-start gap-2 m-auto'>
+						{SUGGESTIONS.map(key => <VoidButtonBgDarken key={key} className='px-3 py-1.5 text-xs' onClick={() => send(t(key))}>{t(key)}</VoidButtonBgDarken>)}
+					</div>
 				)}
+				{messages.map(m => (
+					<Message key={m.id} message={m}>
+						{m.actions?.map((item, i) => <ActionCard key={i} item={item} onPress={() => press(m, i, item.action)} onOpenSession={openSession} />)}
+					</Message>
+				))}
+				{busy && <div className='flex items-center gap-2 text-xs text-void-fg-3'><AiLoading size={14} />{t('bot.thinking')}</div>}
+				{!busy && last?.failed && <div><VoidButtonBgDarken className='px-3 py-1 text-xs' onClick={() => retryBot(cloudAgentService, options())}>{t('bot.retry')}</VoidButtonBgDarken></div>}
 			</div>
-			{!isLoggedIn ? <div className='text-sm text-void-fg-3'>{t('bot.signedOut')}</div> : (
-				<div className='flex flex-col border border-void-border-2 rounded-md overflow-hidden' style={{ height: 'calc(100vh - 280px)', minHeight: '360px' }}>
-					<div ref={listRef} className='flex-1 min-h-0 overflow-y-auto flex flex-col gap-4 p-4' aria-live='polite'>
-						{messages.length === 0 && (
-							<div className='flex flex-col items-start gap-2 m-auto'>
-								{SUGGESTIONS.map(key => <VoidButtonBgDarken key={key} className='px-3 py-1.5 text-xs' onClick={() => send(t(key))}>{t(key)}</VoidButtonBgDarken>)}
-							</div>
-						)}
-						{messages.map(m => (
-							<Message key={m.id} message={m}>
-								{m.actions?.map((item, i) => <ActionCard key={i} item={item} onPress={() => press(m, i, item.action)} onOpenSession={openSession} />)}
-							</Message>
-						))}
-						{busy && <div className='flex items-center gap-2 text-xs text-void-fg-3'><AiLoading size={14} />{t('bot.thinking')}</div>}
-						{!busy && last?.failed && <div><VoidButtonBgDarken className='px-3 py-1 text-xs' onClick={() => retryBot(cloudAgentService, options())}>{t('bot.retry')}</VoidButtonBgDarken></div>}
-					</div>
-					<div className='flex items-end gap-2 border-t border-void-border-2 p-2'>
-						<textarea
-							value={draft}
-							rows={2}
-							maxLength={MAX_BOT_INPUT}
-							aria-label={t('bot.placeholder')}
-							placeholder={t('bot.placeholder')}
-							onChange={e => setDraft(e.target.value)}
-							onKeyDown={e => {
-								// 変換の確定の Enter では送らない
-								if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
-								e.preventDefault();
-								send(draft);
-							}}
-							className='flex-1 min-w-0 resize-none bg-transparent px-2 py-1 text-sm text-void-fg-1 placeholder:text-void-fg-4 focus:outline-none'
-						/>
-						<VoidButtonBgDarken primary className='p-1.5' disabled={busy || !draft.trim()} onClick={() => send(draft)}>
-							<span className='inline-flex' title={t('bot.send')}><ArrowUp size={15} aria-label={t('bot.send')} /></span>
-						</VoidButtonBgDarken>
-					</div>
-				</div>
-			)}
-		</div>
+			<div className='flex items-end gap-2 border-t border-void-border-2 p-2'>
+				<textarea
+					ref={inputRef}
+					value={draft}
+					rows={2}
+					maxLength={MAX_BOT_INPUT}
+					aria-label={t('bot.placeholder')}
+					placeholder={t('bot.placeholder')}
+					onChange={e => setDraft(e.target.value)}
+					onKeyDown={e => {
+						// 変換の確定の Enter では送らない
+						if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+						e.preventDefault();
+						send(draft);
+					}}
+					className='flex-1 min-w-0 resize-none bg-transparent px-2 py-1 text-sm text-void-fg-1 placeholder:text-void-fg-4 focus:outline-none'
+				/>
+				<VoidButtonBgDarken primary className='p-1.5' disabled={busy || !draft.trim()} onClick={() => send(draft)}>
+					<span className='inline-flex' title={t('bot.send')}><ArrowUp size={15} aria-label={t('bot.send')} /></span>
+				</VoidButtonBgDarken>
+			</div>
+		</>
 	);
 };
