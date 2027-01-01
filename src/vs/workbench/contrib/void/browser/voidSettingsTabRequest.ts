@@ -21,6 +21,7 @@ export type VoidSettingsTab =
 	| 'division'
 	| 'cost'
 	| 'social'
+	| 'bot'
 	| 'general'
 	| 'mcp'
 	| 'skills'
@@ -30,7 +31,7 @@ export type VoidSettingsTab =
 	| 'all';
 
 export const VOID_SETTINGS_TABS: readonly VoidSettingsTab[] = [
-	'models', 'localProviders', 'providers', 'featureOptions', 'division', 'cost', 'social',
+	'models', 'localProviders', 'providers', 'featureOptions', 'division', 'cost', 'social', 'bot',
 	'general', 'mcp', 'skills', 'kanban', 'obsidian', 'updates', 'all',
 ];
 

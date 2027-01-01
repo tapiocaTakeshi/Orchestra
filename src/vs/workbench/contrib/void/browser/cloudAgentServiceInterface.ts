@@ -14,6 +14,7 @@
 import type { Event } from '../../../../base/common/event.js';
 import { createDecorator } from '../../../../platform/instantiation/common/instantiation.js';
 import type { CloudDocument } from './cloudDocumentFileSystem.js';
+import type { BotChatRequest, BotChatResult } from '../common/orchestraBot.js';
 import type { CloudApprovalAction, CloudChange, CloudDecision, CloudGoalLoopMode, CloudPendingApproval, CloudPullRequestInfo, CloudPullRequestResult, CloudSession, CloudSessionEvent, CreateCloudPullRequestParams, GitHubRepo } from '../common/cloudAgentTypes.js';
 
 
@@ -245,6 +246,8 @@ export interface ICloudAgentService {
 	readonly onDidChangeState: Event<void>;
 
 	refresh(): Promise<void>;
+	/** オーケストラボットに聞く。答えるだけで、提案 (actions) は実行しない */
+	askBot(request: BotChatRequest): Promise<BotChatResult>;
 	createSession(opts: CreateCloudSessionsOptions): Promise<CloudSession[]>;
 	select(id: string | null): void;
 	/** 追加の指示。continueGoal: 目標ループが「毎回確認」で止まっているとき次のラウンドへ進める (text は空でもよい) */
@@ -253,7 +256,8 @@ export interface ICloudAgentService {
 	resume(id: string): Promise<boolean>;
 	/** /compact (Codex と同じ): ここまでの会話をエージェントに要約させる。サーバーは動いていれば次のステップの前に、待機中ならすぐ要約する */
 	compact(id: string): Promise<boolean>;
-	stop(id: string): Promise<void>;
+	/** 止められなければ false (理由は state.lastError) */
+	stop(id: string): Promise<boolean>;
 	/** 動いているセッションをすべて止める。止めた数を返す */
 	stopAll(): Promise<number>;
 	archive(id: string): Promise<void>;

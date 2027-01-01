@@ -10,7 +10,8 @@
 //   左   (260px): 「新しいスレッド」・検索欄・スレッドの一覧 (クラウドとローカルを混ぜて、実行中 / 完了 / 停止・失敗)・
 //                アカウントと、コードの画面・設定へのボタン
 //   中央        : 手前のスレッドの会話と入力欄。まだ何も送っていなければ「新しいスレッド」の画面 (見出しのすぐ下に入力欄)
-//   右   (360px): 手前のスレッドの変更。クラウドは ReviewPanel (取り込む)、ローカルは LocalChangesPanel (採用 / 元に戻す)
+//   右          : 手前のスレッドのタスク一覧 (TaskList.tsx。会話を開いているあいだはいつも出す)。変更パネルを開くと、その下に
+//                並べて 360px に広げる。クラウドは ReviewPanel (取り込む)、ローカルは LocalChangesPanel (採用 / 元に戻す)
 //
 // 何が手前に出るかは、別に持たずに毎回導く:
 //   実行環境がクラウド → ICloudAgentService の selectedId があればその会話、なければ新しいスレッドの画面
@@ -18,7 +19,7 @@
 // ローカルの会話と入力欄 (SidebarChat) は、実行環境がクラウドのあいだも隠したままマウントし続ける
 // (スレッドごとの送信待ちがその中の state にあり、chatThreadService の mountedInfo もそこが解決するため)。
 //
-// 幅が狭いとき (1000px 未満) は右の変更パネルを最初は閉じ、開いたときは上に重ねる。
+// 幅が狭いとき (1000px 未満) は右の変更パネルを最初は閉じ、開いたときは上に重ねる。タスク一覧は会話の上の帯になる。
 // 一覧は左上のボタンで畳める。700px 未満は重ねて出し、広い画面での開閉状態はそのまま残す。
 //
 // クラウドの状態は ICloudAgentService、ローカルのスレッドは IChatThreadService、実行環境は IAgentWorkspaceService にある。
@@ -50,6 +51,7 @@ import {
 	FilePen,
 	FileText,
 	BookOpen,
+	Bot,
 	LayoutTemplate,
 	FileJson,
 	ExternalLink,
@@ -156,6 +158,8 @@ import { SidebarChat, OrchestraUpdateBanner } from '../sidebar-tsx/SidebarChat.j
 import { LoginScreen } from '../void-login-tsx/LoginScreen.js';
 import { C, COLUMN_MAX_WIDTH, ComposerOptionsButton, DiffView, EnvBadge, EnvIcon, EnvSwitch, HEADER_HEIGHT, NewThreadHero, type PromptExample, PromptExamples, SHARED_CSS, Spinner, ThreadHeader, ThreadStatus, buttonStyle, ellipsis, newThreadColumnStyle, newThreadPageStyle, tint, useRelativeTime, workspaceCss } from './shared.js';
 import { LocalChangesPanel, LocalThreadHeader, useCurrentLocalThread, useLocalChangedFileCount, useLocalThreadRows } from './LocalThreads.js';
+import { splitDivisionModelName, useDivisionModelGroups } from '../util/divisionModels.js';
+import { TASK_LIST_WIDTH, TaskListBar, TaskListPanel, useCloudTaskGroups, useLocalTaskGroups } from './TaskList.js';
 import type { LocalThreadRow } from './LocalThreads.js';
 
 /** Orchestra の設定画面。voidSettingsPane.ts の VOID_OPEN_SETTINGS_ACTION_ID と同じ (あちらは React の出力を読み込む側なので、ここからは読み込まず文字列で持つ) */
@@ -299,48 +303,6 @@ const useProjectLabel = () => {
 };
 
 // --- モデル (IDE のチャットのモデル選択と同じ一覧) と Division Project ---
-
-/**
- * Division API のモデル名は `<providerId>/<modelId>` 形式 (ModelDropdown.tsx と同じ分け方)。
- * "/" を含まないもの (division-orchestrator など) は providerId を null にする
- */
-const splitDivisionModelName = (modelName: string): { providerId: string | null; modelId: string } => {
-	const idx = modelName.indexOf('/');
-	if (idx > 0 && idx < modelName.length - 1) return { providerId: modelName.slice(0, idx), modelId: modelName.slice(idx + 1) };
-	return { providerId: null, modelId: modelName };
-};
-
-type DivisionModelGroup = { providerId: string; title: string; models: { name: string; modelId: string }[] };
-
-/**
- * IDE のモデル選択 (ModelDropdown) が divisionAPI について出しているのと同じモデル一覧を、プロバイダごとにまとめたもの。
- * 元は refreshModelService が Division の /api/models から取ってきて settingsOfProvider.divisionAPI.models に入れたもの
- * (`providerId/modelId`。サーバーは model にこの形をそのまま受け付ける)。プロバイダの表示名は globalSettings.divisionProviders
- */
-const useDivisionModelGroups = (): DivisionModelGroup[] => {
-	const settings = useSettingsState();
-	const models = settings.settingsOfProvider?.divisionAPI?.models;
-	const providers = settings.globalSettings?.divisionProviders;
-	return useMemo(() => {
-		const groups: DivisionModelGroup[] = [];
-		const seen = new Set<string>();
-		for (const m of models ?? []) {
-			if (!m || m.isHidden || typeof m.modelName !== 'string' || seen.has(m.modelName)) continue;
-			const { providerId, modelId } = splitDivisionModelName(m.modelName);
-			// division-orchestrator (Division Project) は上の専用の行で出す。単体のモデルは provider/model のものだけ
-			if (!providerId) continue;
-			seen.add(m.modelName);
-			let group = groups.find(g => g.providerId === providerId);
-			if (!group) {
-				const title = (providers ?? []).find(p => p.id === providerId)?.displayName || providerId;
-				group = { providerId, title, models: [] };
-				groups.push(group);
-			}
-			group.models.push({ name: m.modelName, modelId });
-		}
-		return groups;
-	}, [models, providers]);
-};
 
 const isDivisionProjectSession = (s: CloudSession) => s.model === CLOUD_DIVISION_PROJECT_MODEL;
 
@@ -1792,6 +1754,7 @@ const ChangesChip = ({ changes }: { changes: CloudChange[] }) => {
  */
 type FeatureItem = { key: TranslationKey; icon: React.ReactNode } & ({ page: VoidSettingsTab } | { command: string });
 const FEATURE_ITEMS: FeatureItem[] = [
+	{ key: 'workspace.feature.bot', icon: <Bot size={16} />, command: 'orchestra.bot.open' },
 	{ key: 'workspace.feature.division', icon: <Layers size={16} />, page: 'division' },
 	{ key: 'workspace.feature.kanban', icon: <ListChecks size={16} />, command: VOID_OPEN_KANBAN_COMMAND_ID },
 	{ key: 'workspace.feature.social', icon: <Users size={16} />, page: 'social' },
@@ -1803,7 +1766,7 @@ const FEATURE_ITEMS: FeatureItem[] = [
 	{ key: 'workspace.feature.kanbanSettings', icon: <Wrench size={16} />, page: 'kanban' },
 ];
 /** 「新しいスレッド」の下にいつも出す機能の数。残りは「その他」を開くと出る */
-const PRIMARY_FEATURE_COUNT = 4;
+const PRIMARY_FEATURE_COUNT = 5;
 const FEATURES_EXPANDED_KEY = 'orchestra.sidebar.featuresExpanded';
 
 const FeatureNav = () => {
@@ -4170,9 +4133,11 @@ const DocumentsMenu = ({ session }: { session: CloudSession }) => {
 	);
 };
 
-const Conversation = ({ session, leftSlot, reviewOpen, onToggleReview, onReview, draft, setDraft }: {
+const Conversation = ({ session, leftSlot, taskBar, reviewOpen, onToggleReview, onReview, draft, setDraft }: {
 	session: CloudSession;
 	leftSlot?: React.ReactNode;
+	/** ヘッダーと会話の間に出すもの (狭い画面のタスク一覧) */
+	taskBar?: React.ReactNode;
 	reviewOpen: boolean;
 	onToggleReview: () => void;
 	onReview: () => void;
@@ -4257,6 +4222,7 @@ const Conversation = ({ session, leftSlot, reviewOpen, onToggleReview, onReview,
 					{changedCount > 0 && <span style={{ fontFamily: C.monoFont }}>{changedCount}</span>}
 				</button>
 			</ThreadHeader>
+			{taskBar}
 			<Stream
 				session={session}
 				events={state.eventsById[session.id]}
@@ -4983,11 +4949,18 @@ const CloudAgentsPanelInner = ({ width }: { width: number }) => {
 		</>
 	);
 
+	// 手前の会話のタスク一覧。広い画面では右の列、狭い画面では会話の上の帯にいつも出す
+	const cloudTasks = useCloudTaskGroups(selected);
+	const localTasks = useLocalTaskGroups(currentLocal.id);
+	const conversationOpen = env === 'cloud' ? state.isLoggedIn && !!selected : currentLocal.hasMessages;
+	const tasks = env === 'cloud' ? cloudTasks : localTasks;
+	const taskBar = narrow ? <TaskListBar key={frontKey} groups={tasks} /> : null;
+
 	const overlayStyle: React.CSSProperties = { position: 'absolute', top: 0, bottom: 0, zIndex: 25, boxShadow: `0 0 24px ${C.shadow}` };
 	// 右の変更パネルの置き方は、クラウドでもローカルでも同じ (狭ければ重ねる)
 	const sidePanelStyle: React.CSSProperties = narrow
 		? { ...overlayStyle, right: 0, width: `min(${REVIEW_WIDTH}px, 92%)` }
-		: { width: `${REVIEW_WIDTH}px`, flexShrink: 0 };
+		: { flex: 1, minHeight: 0 };
 	const sidebarProps = { onNew: newThread, onSelectCloud: selectCloud, onSelectLocal: selectLocal, onOpenInbox: openInbox };
 
 	return (
@@ -5034,6 +5007,7 @@ const CloudAgentsPanelInner = ({ width }: { width: number }) => {
 							{currentLocal.hasMessages
 								? <LocalThreadHeader leftSlot={env === 'local' && listToggle} changesOpen={reviewOpen} onToggleChanges={toggleReview} />
 								: <ListToggleBar>{env === 'local' && listToggle}</ListToggleBar>}
+							{env === 'local' && currentLocal.hasMessages && taskBar}
 							<div style={{ flex: 1, minHeight: 0 }}>
 								<ErrorBoundary>
 									<SidebarChat composerLead={LOCAL_COMPOSER_LEAD} />
@@ -5048,6 +5022,7 @@ const CloudAgentsPanelInner = ({ width }: { width: number }) => {
 							<Conversation
 								session={selected}
 								leftSlot={listToggle}
+								taskBar={taskBar}
 								reviewOpen={reviewOpen}
 								onToggleReview={toggleReview}
 								onReview={openReview}
@@ -5060,8 +5035,15 @@ const CloudAgentsPanelInner = ({ width }: { width: number }) => {
 					</div>
 				</div>
 
-				{env === 'cloud' && state.isLoggedIn && selected && reviewOpen && <ReviewPanel session={selected} onClose={closeReview} style={sidePanelStyle} />}
-				{env === 'local' && currentLocal.hasMessages && reviewOpen && <LocalChangesPanel onClose={closeReview} style={sidePanelStyle} />}
+				{conversationOpen && (!narrow || reviewOpen) && (
+					// 狭いときは列を作らず (display: contents)、変更パネルだけを上に重ねる
+					<div style={narrow ? { display: 'contents' } : { width: `${reviewOpen ? REVIEW_WIDTH : TASK_LIST_WIDTH}px`, flexShrink: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+						{!narrow && <TaskListPanel key={frontKey} groups={tasks} shared={reviewOpen} />}
+						{reviewOpen && (env === 'cloud'
+							? selected && <ReviewPanel session={selected} onClose={closeReview} style={sidePanelStyle} />
+							: <LocalChangesPanel onClose={closeReview} style={sidePanelStyle} />)}
+					</div>
+				)}
 			</div>
 			{loginOpen && <LoginScreen onClose={closeLogin} />}
 		</div>

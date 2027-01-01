@@ -68,6 +68,8 @@ export type RemoteChatMessage = {
 	role: 'user' | 'assistant' | 'tool' | 'system' | 'checkpoint' | 'interrupted';
 	text: string;
 	toolName?: string;
+	/** モデルの思考 (assistant のうち、思考があるものだけ)。長ければ途中で切る */
+	reasoning?: string;
 };
 
 /** 目標ループの進め方。PC のチャット欄の「ループ」と同じ設定 (divisionGoalLoopMode) */
@@ -116,6 +118,8 @@ export type RemotePendingWorkflow = {
 export type RemoteChatState = {
 	threadId: string;
 	messages: RemoteChatMessage[];
+	/** いまの計画のタスクと進み具合 (無ければ空)。古い IDE は返さない */
+	tasks?: import('./taskList.js').TaskGroup[];
 	isRunning: boolean;
 	awaitingApproval: boolean;
 	/** 止まっている理由がフローのレビューなら、その中身。ツール承認なら null */

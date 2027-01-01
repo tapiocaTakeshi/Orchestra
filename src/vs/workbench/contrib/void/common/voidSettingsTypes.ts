@@ -4,6 +4,7 @@
  *  Licensed under the Apache License, Version 2.0. See LICENSE.txt for more information.
  *--------------------------------------------------------------------------------------*/
 
+import type { BotDisplay } from './orchestraBotPlacement.js';
 import { defaultModelsOfProvider, defaultProviderSettings, ModelOverrides } from './modelCapabilities.js';
 import { ToolApprovalType } from './toolsServiceTypes.js';
 import { defaultObsidianSettings, ObsidianSettings } from './obsidianServiceTypes.js';
@@ -652,6 +653,10 @@ export type GlobalSettings = {
 	syncErrorFixToChat: boolean;
 	enableFastApply: boolean;
 	chatMode: ChatMode;
+	/** オーケストラボットのモデル ("providerId/modelId")。'' ならサーバーの既定 */
+	orchestraBotModel: string;
+	/** オーケストラボットの出し方 */
+	orchestraBotDisplay: BotDisplay;
 	// AI 生成コミットメッセージの出力言語
 	commitMessageLanguage: CommitMessageLanguage;
 	autoApprove: { [approvalType in ToolApprovalType]?: boolean };
@@ -730,6 +735,8 @@ export const defaultGlobalSettings: GlobalSettings = {
 	syncErrorFixToChat: true,
 	enableFastApply: true,
 	chatMode: 'agent',
+	orchestraBotModel: '',
+	orchestraBotDisplay: 'character',
 	commitMessageLanguage: 'auto',
 	// AI チャットが生成したターミナルコマンド (run_command / run_persistent_command) は
 	// 承認待ちで止めず、生成された瞬間に自動実行する。

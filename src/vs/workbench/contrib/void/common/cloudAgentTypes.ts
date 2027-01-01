@@ -580,6 +580,8 @@ export const GITHUB_API_PREFIX = '/api/github';
 export const DIVISION_PROJECTS_API_PREFIX = '/api/projects';
 /** Decision Inbox (判断が必要な項目をセッション横断で集めたもの) */
 export const DECISIONS_API_PREFIX = '/api/decisions';
+/** オーケストラボット (アプリ内アシスタント) */
+export const BOT_API_PREFIX = '/api/bot';
 
 /** 1 回の起動で並列に走らせられるセッション数の上限 */
 export const CLOUD_AGENTS_MAX_PARALLEL = 10;

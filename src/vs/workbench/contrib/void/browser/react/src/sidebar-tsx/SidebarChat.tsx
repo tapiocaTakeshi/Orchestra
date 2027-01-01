@@ -40,6 +40,7 @@ import type { IsRunningType } from '../../../chatThreadService.js';
 import { acceptAllBg, acceptBorder, buttonFontSize, buttonTextColor, rejectAllBg, rejectBg, rejectBorder } from '../../../../common/helpers/colors.js';
 import { builtinToolNames, isABuiltinToolName, MAX_FILE_CHARS_PAGE, MAX_TERMINAL_INACTIVE_TIME } from '../../../../common/prompt/prompts.js';
 import { AgentPlanStep, agentPlanProgress } from '../../../../common/agentPlan.js';
+import { extractAssistantTodos, TodoItem } from '../../../../common/taskList.js';
 import { PatchHunk } from '../../../../common/applyPatch.js';
 import { ChatSlashCommand, matchSlashCommands } from '../../../../common/slashCommands.js';
 import { RawToolCallObj } from '../../../../common/sendLLMMessageTypes.js';
@@ -2290,7 +2291,7 @@ prose-table:text-[13px]
 	</div>
 }
 
-const ProseWrapper = ({ children }: { children: React.ReactNode }) => {
+export const ProseWrapper = ({ children }: { children: React.ReactNode }) => {
 	return <div className='
 text-void-fg-2
 prose
@@ -2480,7 +2481,7 @@ const FlowIndicator = ({ messages, isRunning, reasoningSoFar, compacting }: {
 };
 // 各フローを Cursor 風に 1 件ずつ折りたためるカード。
 // `DivisionOrchestrationComponent` と `FlowReviewComponent` で共有。
-const flowRoleLabel: Record<string, string> = {
+export const flowRoleLabel: Record<string, string> = {
 	// ロールは 7 つ: リーダー・サーチャー・リサーチャー・ライター・デザイナー・コーダー・レビュアー
 	leader: 'リーダー',
 	search: 'サーチャー',
@@ -2872,51 +2873,7 @@ const looksLikeAssistantQuestion = (content: string): boolean => {
 		|| /(どちら|どれ|どの|できますか|しますか|でしょうか|ですか|くださいか|選んで|教えて|確認してください)[。.!！\s]*$/.test(lastLine);
 }
 
-type AssistantTodoItem = {
-	text: string;
-	done: boolean;
-}
-
-const extractAssistantTodos = (content: string): AssistantTodoItem[] => {
-	const lines = content.split('\n');
-	const todos: AssistantTodoItem[] = [];
-	let inTodoSection = false;
-
-	for (const rawLine of lines) {
-		const line = rawLine.trim();
-		if (!line) continue;
-
-		const headingText = line.replace(/^#{1,6}\s*/, '').replace(/[:：]\s*$/, '').trim();
-		if (/^(to[\s-]?do|todos|todo list|やること|タスク|実行項目|作業項目|次にやること)$/i.test(headingText)) {
-			inTodoSection = true;
-			continue;
-		}
-
-		if (inTodoSection && /^#{1,6}\s+/.test(line) && !/todo|to do|やること|タスク|実行項目|作業項目/i.test(line)) {
-			inTodoSection = false;
-		}
-
-		const checkboxMatch = line.match(/^[-*]\s+\[([ xX])\]\s+(.+)$/);
-		const numberedMatch = line.match(/^\d+[.)]\s+(.+)$/);
-		const bulletMatch = line.match(/^[-*]\s+(.+)$/);
-
-		if (checkboxMatch) {
-			todos.push({ done: checkboxMatch[1].toLowerCase() === 'x', text: checkboxMatch[2].trim() });
-		}
-		else if (inTodoSection && numberedMatch) {
-			todos.push({ done: false, text: numberedMatch[1].trim() });
-		}
-		else if (inTodoSection && bulletMatch) {
-			todos.push({ done: false, text: bulletMatch[1].trim() });
-		}
-
-		if (todos.length >= 12) break;
-	}
-
-	return todos.filter(todo => todo.text && !/^判定[:：]/.test(todo.text));
-}
-
-const AssistantTodoCard = ({ todos }: { todos: AssistantTodoItem[] }) => {
+const AssistantTodoCard = ({ todos }: { todos: TodoItem[] }) => {
 	if (todos.length === 0) return null;
 	const doneCount = todos.filter(todo => todo.done).length;
 
